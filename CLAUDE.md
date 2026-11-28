@@ -46,6 +46,7 @@
 | Черновики ответов на комментарии под «Бункером» | `series/bunker/comment-replies.md` |
 | Новые заголовки для слабых роликов | `notes/retitles-2026-11-25.md` |
 | Идеи следующих роликов | `series/ideas-2026-11-25.md` |
+| Разбор референсов «После вспышки» и Yellow Croco: что берём в стиль | `notes/references-2026-11-28.md` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
