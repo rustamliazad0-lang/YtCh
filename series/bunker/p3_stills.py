@@ -3,6 +3,7 @@
 python3 p3_stills.py  -> illus_out/p3_*.png"""
 import math, os, subprocess
 import illus as I, char as C
+C.TIRED = True  # полтора года под землёй
 import a_illus as AI
 
 HERE = os.path.dirname(os.path.abspath(__file__))

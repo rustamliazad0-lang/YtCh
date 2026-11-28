@@ -45,10 +45,10 @@ def mixc(a, b, t):
     return a + (b - a) * t[..., None]
 
 
-def wasteland_ground(cam, road=(-1.4, 3.4), haze="#a99d8c", fogk=300.0, W=1080, H=1920, slabs=()):
+def wasteland_ground(cam, road=(-1.4, 3.4), haze="#a99d8c", fogk=300.0, W=1080, H=1920, slabs=(), res=1.0):
     hy = cam.vy - cam.f * math.tan(cam.pitch)
     y0 = int(max(0, math.floor(hy + 1)))
-    v, u = np.mgrid[y0:H, 0:W].astype(np.float32)
+    u, v = np.meshgrid(np.arange(0, W, 1.0 / res, dtype=np.float32), np.arange(y0, H, 1.0 / res, dtype=np.float32))
     a = (u - cam.vx) / cam.f; b = -(v - cam.vy) / cam.f; c = np.ones_like(a)
     cp, sp = math.cos(cam.pitch), math.sin(cam.pitch); cy_, sy_ = math.cos(cam.yaw), math.sin(cam.yaw)
     dy = b * cp + c * sp; fw1 = -b * sp + c * cp
@@ -57,7 +57,7 @@ def wasteland_ground(cam, road=(-1.4, 3.4), haze="#a99d8c", fogk=300.0, W=1080, 
     t = np.where(ok, -cam.y / np.where(ok, dy, -1), 1e5)
     t = np.minimum(t, 1e5)
     X = cam.x + t * dx; Z = cam.z - t * fw
-    foot = t / cam.f * np.maximum(1.0, t / max(cam.y, 0.3) * 0.5)   # размер пикселя на земле (с учётом растяжения вглубь)
+    foot = t / cam.f / res * np.maximum(1.0, t / max(cam.y, 0.3) * 0.5)   # размер пикселя на земле (с учётом растяжения вглубь)
 
     soil, burnt, ash, ash2 = _hex("#3e362e"), _hex("#1f1b18"), _hex("#aaa396"), _hex("#878075")
     gravel, grass, rutc, roadc = _hex("#6e675d"), _hex("#6a6048"), _hex("#2b2622"), _hex("#5f584e")

@@ -1043,7 +1043,10 @@ def ruin_house(pic, x0, x1, z0, z1, h, seed, col="#4e4740"):
         pic.box(bx, bx + bs, 0, bs * rnd.uniform(.4, .9), bz, bz + bs * .8, rnd.choice(["#6a4a3a", "#3a3632", "#5a504a", "#7a5a48"]))
 
 
-def wasteland(cam, t=0.0, clear=()):
+_GCACHE = {}
+
+
+def wasteland(cam, t=0.0, clear=(), gres=1.0):
     """Снаружи через 540 дней. Одна точка схода: дорога и столбы уходят к горизонту, где вместо города поле руин,
     обломки каркасов и дым. Передний план: бетонный пол гаража с люком, мятые листы, гнутые стойки.
     Справа от дома деда остались фундамент, печь с трубой и рыхлый обгоревший каркас. Дальше печные трубы деревни.
@@ -1082,7 +1085,7 @@ def wasteland(cam, t=0.0, clear=()):
             pic.poly([(x0, y, z), (x1, y, z), (x1, y, z2), (x0, y, z2)], fg(col, d), stroke=False, depth=depth, emissive=True)
             z = z2; step *= 1.22
 
-    def clipseg(a, b, near=0.6):
+    def clipseg(a, b, near=1.4):
         """Отрезок, обрезанный по ближней плоскости камеры: ничего из-за спины не рисуем."""
         A, B = cam.cs(*a), cam.cs(*b)
         if A[2] < near and B[2] < near:
@@ -1156,7 +1159,12 @@ def wasteland(cam, t=0.0, clear=()):
 
     # земля: пепел, у горизонта уходит в дымку
     import ground as GR
-    pic.raw(7900, GR.wasteland_ground(cam, road=(-1.4, 3.4), haze=HAZE))
+    key = (round(cam.x, 3), round(cam.y, 3), round(cam.z, 3), round(cam.yaw, 4), round(cam.pitch, 4), round(cam.f, 1), round(cam.vx, 1), round(cam.vy, 1), gres)
+    if key not in _GCACHE:
+        if len(_GCACHE) > 6:
+            _GCACHE.clear()
+        _GCACHE[key] = GR.wasteland_ground(cam, road=(-1.4, 3.4), haze=HAZE, res=gres)
+    pic.raw(7900, _GCACHE[key])
     # дальние холмы за городом
     pts = [(-3000, 0, -1800)] + [(x, 18 + 22 * math.sin(x / 260) + 9 * math.sin(x / 70), -1800) for x in range(-3000, 3001, 100)] + [(3000, 0, -1800)]
     fpoly(pts, "#6a5f55", stroke=False, depth=7000)
@@ -1169,7 +1177,7 @@ def wasteland(cam, t=0.0, clear=()):
         pic.defs.append(f'<filter id="{gid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>')
         cs = ""
         for i in range(30):
-            u = i / 29; X = bx + 110 * u ** 1.7; Y = hh * u; R = 10 + 60 * u
+            u = i / 29; X = bx + 110 * u ** 1.7 + t * 2.2 * u; Y = hh * u + (t * 6) % 9 * u; R = 10 + 60 * u
             q = cam.p(X, Y, bz); cs += f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{R * cam.f / q[2]:.1f}" fill="{fg("#2e2926", d, 1200)}" opacity="{.42 - .3 * u:.2f}"/>'
         pic.raw(d + 30, f'<g filter="url(#{gid})">{cs}</g>')
     for k in range(34):  # огрызки высоток с рваным верхом

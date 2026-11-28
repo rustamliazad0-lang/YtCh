@@ -47,6 +47,31 @@ def limb(P, w, col, sw=SW):
             f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w:.1f}" stroke-linecap="round" stroke-linejoin="round"/>')
 
 
+def taper(P, w0, w1, col, sw=SW, wk=None, cap0=True):
+    """Конечность, сужающаяся от w0 к w1 (бедро толще щиколотки, плечо толще запястья); wk: ширина у сгиба (колено, локоть)."""
+    Q = sub(P, 0.0, 1.0, 18); n = len(Q)
+    seg = [math.dist(P[i], P[i + 1]) for i in range(len(P) - 1)]; tot = sum(seg) or 1; kpos = seg[0] / tot if len(seg) > 1 else 0.5
+    def wid(u):
+        if wk is None:
+            return w0 + (w1 - w0) * u
+        return w0 + (wk - w0) * u / kpos if u < kpos else wk + (w1 - wk) * (u - kpos) / max(1e-3, 1 - kpos)
+    Lt, Rt = [], []
+    for i, (x, y) in enumerate(Q):
+        a = Q[max(0, i - 1)]; b = Q[min(n - 1, i + 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; ln = math.hypot(dx, dy) or 1
+        h = wid(i / (n - 1)) / 2; Lt.append((x - dy / ln * h, y + dx / ln * h)); Rt.append((x + dy / ln * h, y - dx / ln * h))
+    poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in Lt + Rt[::-1])
+    x0, y0 = Q[0]; x1, y1 = Q[-1]
+    out = ""
+    if cap0:
+        out += f'<circle cx="{x0:.1f}" cy="{y0:.1f}" r="{w0 / 2:.1f}" fill="{col}" stroke="{INK}" stroke-width="{sw}"/>'
+    out += f'<circle cx="{x1:.1f}" cy="{y1:.1f}" r="{w1 / 2:.1f}" fill="{col}" stroke="{INK}" stroke-width="{sw}"/>'
+    out += f'<polygon points="{poly}" fill="{col}" stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round"/>'
+    if cap0:
+        out += f'<circle cx="{x0:.1f}" cy="{y0:.1f}" r="{max(1, w0 / 2 - sw):.1f}" fill="{col}"/>'
+    out += f'<circle cx="{x1:.1f}" cy="{y1:.1f}" r="{max(1, w1 / 2 - sw):.1f}" fill="{col}"/>'
+    return out
+
+
 def offset(P, d):
     out = []
     for i, (x, y) in enumerate(P):
@@ -96,11 +121,13 @@ def fk(S, a1, L1, a2, L2):
 # ---------- внешность ----------
 BASE = dict(h=1000, skin="#ecdcc0", hair="short", hairc="#3b2c22", top="parka", topc="#6d8173", inner="#26292b",
             pants="#3b4866", stripes=True, boots="#a8774a", sole="#d9bb8c", hands="#2b2b2b", stubble=False,
-            mustache=None, beard=None, glasses=False, lashes=False, lips=None, apron=None, badge=False, coatlen=-478)
+            mustache=None, beard=None, glasses=False, goggles=False, mask=None, tired=False, stubble_light=False, lashes=False, lips=None, apron=None, badge=False, coatlen=-478)
 LOOKS = {
     # как в первой части: герой в красной толстовке и джинсах, дед седой в оливковой куртке, Макс в камуфляже
     "hero": dict(hair="messy", hairc="#2e221c", top="hoodie", topc="#b8322a", inner="#7a1e1a", pants="#2c3a56", stripes=False,
-                 boots="#f2f2ee", sole="#bdbdbd", hands="#ecdcc0", stubble=False),
+                 boots="#f2f2ee", sole="#bdbdbd", hands="#ecdcc0", stubble=False, coatlen=-470),
+    "hero_out": dict(hair="messy", hairc="#2e221c", top="hoodie", topc="#b8322a", inner="#7a1e1a", pants="#2c3a56", stripes=False,
+                     boots="#3a3632", sole="#6a625a", hands="#26262a", stubble=False, goggles=True, mask="#8a7a62", coatlen=-470),
     "friend": dict(h=1010, hair="buzz", hairc="#2a2420", topc="#5c6a3e", camo=True, pants="#4e5a36", stripes=False, boots="#2a2622", sole="#4a4038",
                    hands="#e4d0b0", stubble=True),
     "grandpa": dict(h=960, hair="short", hairc="#e8e6e0", top="coat", topc="#6e6a3c", inner="#efefe8", pants="#55555a", stripes=False,
@@ -143,8 +170,14 @@ FACES = {
 }
 
 
+TIRED = False  # часть 3-4: полтора года под землёй
+
+
 def look(name):
-    d = dict(BASE); d.update(LOOKS.get(name, {})); return d
+    d = dict(BASE); d.update(LOOKS.get(name, {}))
+    if TIRED and name.startswith("hero"):
+        d.update(skin="#e6d8c0", tired=True, stubble_light=True)
+    return d
 
 
 # ---------- голова ----------
@@ -316,9 +349,18 @@ def head_front(L, F, blink=False, talk=0.0, gaze=0, back=False):
         s += f'<ellipse cx="{cx + sg * 75}" cy="{cy + 4}" rx="11" ry="15" fill="{L["skin"]}" stroke="{INK}" stroke-width="{SW}"/>'
     s += f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="{L["skin"]}" stroke="{INK}" stroke-width="{SW}"/>'
     if back:
-        return s + hair_front(L, cx, cy, back=True)
+        s += hair_front(L, cx, cy, back=True)
+        if L["goggles"]:
+            s += f'<path d="M{cx - 78} {cy - 2} Q{cx} {cy + 6} {cx + 78} {cy - 2}" fill="none" stroke="{INK}" stroke-width="13"/><path d="M{cx - 78} {cy - 2} Q{cx} {cy + 6} {cx + 78} {cy - 2}" fill="none" stroke="#3a3a36" stroke-width="8"/>'
+        if L["mask"]:
+            m = L["mask"]
+            s += (f'<path d="M{cx - 74} {cy + 22} Q{cx} {cy + 34} {cx + 74} {cy + 22}" fill="none" stroke="{INK}" stroke-width="12"/><path d="M{cx - 74} {cy + 22} Q{cx} {cy + 34} {cx + 74} {cy + 22}" fill="none" stroke="{m}" stroke-width="7"/>'
+                  f'<path d="M{cx - 4} {cy + 30} l-14 30 l12 -4 l6 10 l6 -10 l12 4 l-14 -30 Z" fill="{m}" stroke="{INK}" stroke-width="{FINE}"/>')
+        return s
     if L["stubble"]:
         s += stubble_dots(cx, cy)
+    elif L.get("stubble_light"):
+        s += stubble_dots(cx, cy, n=30).replace('opacity=".55"', 'opacity=".22"')
     if L["beard"]:
         s += f'<path d="M{cx - 66} {cy + 8} Q{cx - 60} {cy + 86} {cx} {cy + 90} Q{cx + 60} {cy + 86} {cx + 66} {cy + 8} Q{cx + 40} {cy + 30} {cx + 22} {cy + 32} Q{cx} {cy + 26} {cx - 22} {cy + 32} Q{cx - 40} {cy + 30} {cx - 66} {cy + 8} Z" fill="{L["beard"]}" stroke="{INK}" stroke-width="{FINE}"/>'
     if F.get("pale"):
@@ -330,12 +372,27 @@ def head_front(L, F, blink=False, talk=0.0, gaze=0, back=False):
         s += f'<path d="M{cx - 5} {cy - 22} l2 10 M{cx + 5} {cy - 22} l-2 10" stroke="{INK}" stroke-width="2" opacity=".6"/>'
     if F.get("cheeks"):
         s += "".join(f'<ellipse cx="{cx + sg * 46}" cy="{cy + 24}" rx="13" ry="7" fill="#e8907a" opacity=".45"/>' for sg in (-1, 1))
+    if L.get("tired"):
+        s += "".join(f'<path d="M{cx + sg * 30 - 13} {cy + 16} Q{cx + sg * 30} {cy + 23} {cx + sg * 30 + 13} {cy + 16}" fill="none" stroke="#a88a78" stroke-width="3" opacity=".55" stroke-linecap="round"/>' for sg in (-1, 1))
     s += hair_front(L, cx, cy)
     for sg in (-1, 1):
         s += eye(cx, cy, F, sg, blink, gaze)
     if L["glasses"]:
         s += "".join(f'<circle cx="{cx + sg * 30}" cy="{cy + 3}" r="19" fill="#ffffff" fill-opacity=".12" stroke="{INK}" stroke-width="2.6"/>' for sg in (-1, 1))
         s += f'<line x1="{cx - 11}" y1="{cy + 1}" x2="{cx + 11}" y2="{cy + 1}" stroke="{INK}" stroke-width="2.4"/>'
+    if L["goggles"]:
+        s += f'<path d="M{cx - 78} {cy - 2} L{cx - 50} {cy - 4} M{cx + 50} {cy - 4} L{cx + 78} {cy - 2}" stroke="{INK}" stroke-width="13"/><path d="M{cx - 78} {cy - 2} L{cx - 50} {cy - 4} M{cx + 50} {cy - 4} L{cx + 78} {cy - 2}" stroke="#3a3a36" stroke-width="8"/>'
+        for sg in (-1, 1):
+            s += (f'<ellipse cx="{cx + sg * 30}" cy="{cy}" rx="24" ry="20" fill="#9ab0b4" fill-opacity=".35" stroke="{INK}" stroke-width="5"/>'
+                  f'<ellipse cx="{cx + sg * 30}" cy="{cy}" rx="18" ry="14" fill="none" stroke="#5a5a52" stroke-width="3"/>'
+                  f'<path d="M{cx + sg * 30 - 10} {cy - 8} q6 -5 14 -4" fill="none" stroke="#fff" stroke-width="3" opacity=".7" stroke-linecap="round"/>')
+        s += f'<rect x="{cx - 8}" y="{cy - 6}" width="16" height="8" rx="3" fill="#3a3a36" stroke="{INK}" stroke-width="3"/>'
+    if L["mask"]:
+        m = L["mask"]
+        s += (f'<path d="M{cx - 70} {cy + 12} Q{cx} {cy + 2} {cx + 70} {cy + 12} Q{cx + 66} {cy + 60} {cx} {cy + 84} Q{cx - 66} {cy + 60} {cx - 70} {cy + 12} Z" fill="{m}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+              f'<path d="M{cx - 50} {cy + 34} Q{cx} {cy + 44} {cx + 50} {cy + 34} M{cx - 40} {cy + 56} Q{cx} {cy + 64} {cx + 42} {cy + 54}" fill="none" stroke="{shade(m, .7)}" stroke-width="3"/>'
+              f'<path d="M{cx + 70} {cy + 12} L{cx + 92} {cy + 30} L{cx + 84} {cy + 44}" fill="{m}" stroke="{INK}" stroke-width="{FINE}"/>')
+        return s
     s += f'<path d="M{cx + 2} {cy + 10} Q{cx + 8} {cy + 19} {cx} {cy + 23}" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>'
     if L["mustache"]:
         s += f'<path d="M{cx - 26} {cy + 40} Q{cx - 14} {cy + 26} {cx} {cy + 32} Q{cx + 14} {cy + 26} {cx + 26} {cy + 40} Q{cx} {cy + 36} {cx - 26} {cy + 40} Z" fill="{L["mustache"]}" stroke="{INK}" stroke-width="{FINE}"/>'
@@ -366,6 +423,8 @@ def head_side(L, F, blink=False, talk=0.0):
     s += f'<path d="M{cx + 70} {cy - 7} Q{cx + 88} {cy + 12} {cx + 73} {cy + 19}" fill="{L["skin"]}" stroke="none"/>'
     if L["stubble"]:
         s += stubble_dots(cx, cy, side=True, n=30)
+    elif L.get("stubble_light"):
+        s += stubble_dots(cx, cy, side=True, n=20).replace('opacity=".55"', 'opacity=".22"')
     if L["beard"]:
         s += f'<path d="M{cx - 20} {cy + 10} Q{cx - 10} {cy + 80} {cx + 40} {cy + 82} Q{cx + 70} {cy + 60} {cx + 72} {cy + 30} L{cx + 40} {cy + 32} Q{cx + 10} {cy + 34} {cx - 20} {cy + 10} Z" fill="{L["beard"]}" stroke="{INK}" stroke-width="{FINE}"/>'
     Rr = R + 4
@@ -414,6 +473,17 @@ def head_side(L, F, blink=False, talk=0.0):
         s += f'<circle cx="{ex + 2}" cy="{ey + 2}" r="17" fill="#fff" fill-opacity=".12" stroke="{INK}" stroke-width="2.6"/><line x1="{ex - 15}" y1="{ey}" x2="{cx - 10}" y2="{cy - 4}" stroke="{INK}" stroke-width="2.4"/>'
     if L["mustache"]:
         s += f'<path d="M{cx + 46} {cy + 38} Q{cx + 58} {cy + 26} {cx + 74} {cy + 30} Q{cx + 66} {cy + 40} {cx + 46} {cy + 38} Z" fill="{L["mustache"]}" stroke="{INK}" stroke-width="{FINE}"/>'
+    if L.get("tired"):
+        s += f'<path d="M{ex - 9} {ey + 15} Q{ex + 2} {ey + 21} {ex + 12} {ey + 14}" fill="none" stroke="#a88a78" stroke-width="3" opacity=".55" stroke-linecap="round"/>'
+    if L["goggles"]:
+        s += (f'<path d="M{cx - 70} {cy - 6} L{ex - 16} {ey - 4}" stroke="{INK}" stroke-width="13"/><path d="M{cx - 70} {cy - 6} L{ex - 16} {ey - 4}" stroke="#3a3a36" stroke-width="8"/>'
+              f'<ellipse cx="{ex + 4}" cy="{ey}" rx="16" ry="20" fill="#9ab0b4" fill-opacity=".35" stroke="{INK}" stroke-width="5"/>'
+              f'<path d="M{ex - 2} {ey - 9} q5 -4 11 -3" fill="none" stroke="#fff" stroke-width="3" opacity=".7" stroke-linecap="round"/>')
+    if L["mask"]:
+        m = L["mask"]
+        s += (f'<path d="M{cx - 30} {cy + 10} Q{cx + 40} {cy + 2} {cx + 86} {cy + 16} Q{cx + 82} {cy + 62} {cx + 34} {cy + 84} Q{cx - 18} {cy + 70} {cx - 30} {cy + 10} Z" fill="{m}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+              f'<path d="M{cx - 30} {cy + 14} L{cx - 58} {cy + 30} L{cx - 50} {cy + 46}" fill="{m}" stroke="{INK}" stroke-width="{FINE}"/>')
+        return s
     mk = F.get("mouth", "line"); mx, my = cx + 58, cy + 42
     if talk > 0.05 or mk in ("O", "scream", "drop", "fear"):
         s += f'<ellipse cx="{mx}" cy="{my + 2}" rx="8" ry="{3 + max(talk, .9 if mk in ("O", "scream", "drop") else .4 if mk == "fear" else 0) * 9:.1f}" fill="#4a2420" stroke="{INK}" stroke-width="2.4"/>'
@@ -444,7 +514,13 @@ def torso_front(L, back=False):
     fl = 0 if yb > -460 else 0
     fl = 14 if yb > -440 else 0
     d = (f"M-44 -850 L44 -850 Q100 -838 114 -816 Q122 -800 120 -770 L{118 + fl} {yb} L{-118 - fl} {yb} L-120 -770 Q-122 -800 -114 -816 Q-100 -838 -44 -850 Z")
-    s = f'<path d="{d}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>' + camo(L, d)
+    s = ""
+    if kind == "hoodie":  # свободная толстовка: покатые плечи, ткань чуть напускается над резинкой, капюшон лежит за шеей
+        d = (f"M-44 -852 Q-98 -846 -120 -814 Q-132 -790 -128 -740 L-128 {yb - 56} Q-132 {yb - 30} -110 {yb - 26} L-108 {yb} L108 {yb} L110 {yb - 26} "
+             f"Q132 {yb - 30} 128 {yb - 56} L128 -740 Q132 -790 120 -814 Q98 -846 44 -852 Z")
+        if not back:
+            s += f'<path d="M-96 -846 Q-104 -902 -62 -916 L62 -916 Q104 -902 96 -846 Z" fill="{shade(c, .84)}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+    s += f'<path d="{d}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>' + camo(L, d)
     s += f'<path d="M60 -830 Q104 -800 106 -700 L104 {yb + 20}" fill="none" stroke="{shade(c, .78)}" stroke-width="18" opacity=".45"/>'  # тень справа
     if back:
         s += f'<path d="M-110 -760 Q0 -742 110 -760" fill="none" stroke="{INK}" stroke-width="{FINE}" opacity=".7"/>'
@@ -479,8 +555,12 @@ def torso_front(L, back=False):
         s += f'<path d="M-70 -852 Q0 -800 70 -852" fill="none" stroke="{INK}" stroke-width="{SW}"/>'
         s += f'<path d="M-62 -846 Q0 -790 62 -846 Q30 -830 0 -830 Q-30 -830 -62 -846 Z" fill="{L["inner"]}"/>'
         s += "".join(f'<line x1="{sg * 16}" y1="-826" x2="{sg * 18}" y2="-750" stroke="#f0f0f0" stroke-width="4" stroke-linecap="round"/>' for sg in (-1, 1))
-        s += f'<path d="M-70 -600 L70 -600 L88 -510 L-88 -510 Z" fill="{shade(c, .94)}" stroke="{INK}" stroke-width="{FINE}"/>'
-        s += f'<rect x="-118" y="{yb - 30}" width="236" height="30" fill="{shade(c, .9)}" stroke="{INK}" stroke-width="{FINE}"/>'
+        py0 = yb - 150
+        s += f'<path d="M-74 {py0} L74 {py0} L100 {yb - 34} L-100 {yb - 34} Z" fill="{shade(c, .95)}" stroke="{INK}" stroke-width="{FINE}" stroke-linejoin="round"/>'
+        s += f'<path d="M-74 {py0} Q-96 {py0 + 30} -100 {yb - 70} M74 {py0} Q96 {py0 + 30} 100 {yb - 70}" fill="none" stroke="{INK}" stroke-width="2.6"/>'
+        s += f'<path d="M-104 {yb - 70} Q-60 {yb - 50} -20 {yb - 64} M30 {yb - 60} Q70 {yb - 48} 104 {yb - 66} M-40 -720 Q-30 -660 -44 -620 M50 -700 Q40 -650 54 -610" fill="none" stroke="{shade(c, .72)}" stroke-width="2.4"/>'
+        s += f'<path d="M-108 {yb - 26} L108 {yb - 26} L108 {yb} L-108 {yb} Z" fill="{shade(c, .88)}" stroke="{INK}" stroke-width="{FINE}"/>' + "".join(
+            f'<line x1="{x}" y1="{yb - 23}" x2="{x}" y2="{yb - 3}" stroke="{shade(c, .7)}" stroke-width="1.6"/>' for x in range(-100, 104, 9))
     elif kind == "vest":
         s += f'<path d="M-30 -850 L30 -850 L0 -800 Z" fill="{L["inner"]}"/>'
         s += f'<path d="M-118 -800 L-60 -850 L-6 -760 L-6 {yb} L-118 {yb} Z M118 -800 L60 -850 L6 -760 L6 {yb} L118 {yb} Z" fill="{c}" stroke="{INK}" stroke-width="{FINE}" stroke-linejoin="round"/>'
@@ -530,7 +610,13 @@ def legs_draw(L, legs, view="front", far=False):
     """legs: список ломаных [бедро, колено, щиколотка]."""
     s = ""; pc = L["pants"] if not far else shade(L["pants"], .82)
     for i, P in enumerate(legs):
-        s += limb(P, 54 if L["h"] > 800 else 50, pc)
+        ad = L["h"] > 800
+        s += taper(P, 90 if ad else 72, 58 if ad else 48, pc, wk=66 if ad else 54, cap0=False)
+        # шов и потёртости джинсов
+        sg_ = -1 if (view == "front" and P[0][0] < 0) else 1
+        s += f'<path d="{pl(offset(sub(P, 0.05, 0.95), (12 if view == "front" else -6) * sg_))}" fill="none" stroke="{shade(pc, .72)}" stroke-width="2.4" opacity=".8"/>'
+        s += f'<path d="{pl(offset(sub(P, 0.08, 0.42), (-14 if view == "front" else 10) * sg_))}" fill="none" stroke="{shade(pc, 1.28)}" stroke-width="14" opacity=".22" stroke-linecap="round"/>'
+        a_ = P[-1]; s += f'<path d="M{a_[0] - 28} {a_[1] - 22} q14 6 28 0 q14 -6 28 0" fill="none" stroke="{INK}" stroke-width="1.4" opacity=".45"/>'
         if L["stripes"]:
             sg = -1 if (view == "front" and P[0][0] < 0) else 1
             off = (-17 if view == "front" else 4) * sg
@@ -567,9 +653,15 @@ def arm_draw(L, P, far=False, sleeve=None):
     if far:
         c = shade(c, .82)
     w = 40 if L["h"] > 800 else 34
-    s = limb(P, w, c)
-    cuff = sub(P, 0.9, 0.985, 2)
-    s += limb(cuff, w + 2, shade(c, .88), sw=FINE)
+    if L["top"] == "hoodie":  # свободный рукав толстовки: шире у плеча, манжета-резинка у запястья
+        s = taper(P, w + 22, w + 4, c, wk=w + 14)
+        cuff = sub(P, 0.88, 0.985, 2)
+        s += taper(cuff, w - 2, w - 4, shade(c, .86), sw=FINE)
+        e = P[1]; s += f'<path d="M{e[0] - 16} {e[1] - 14} q10 8 26 2 M{e[0] - 12} {e[1] + 2} q10 6 22 0" fill="none" stroke="{shade(c, .7)}" stroke-width="2.4"/>'
+    else:
+        s = limb(P, w, c)
+        cuff = sub(P, 0.9, 0.985, 2)
+        s += limb(cuff, w + 2, shade(c, .88), sw=FINE)
     e = P[1]
     s += f'<path d="M{e[0] - 10} {e[1] - 8} q10 4 18 -2" fill="none" stroke="{INK}" stroke-width="1.3" opacity=".5"/>'
     hx, hy = P[-1]; dx, dy = P[-1][0] - P[-2][0], P[-1][1] - P[-2][1]; Ln = math.hypot(dx, dy) or 1
@@ -629,8 +721,8 @@ def person(name="hero", view="front", face="neutral", phase=None, arms="down", b
     if view in ("front", "back"):
         if sit:
             drop = 200
-            hipL, hipR = (-36, -478 + drop), (36, -478 + drop)
-            legs = [[hipL, (-44, -300 + drop * 0.25), (-46, -70)], [hipR, (44, -300 + drop * 0.25), (46, -70)]]
+            hipL, hipR = (-46, -478 + drop), (46, -478 + drop)
+            legs = [[hipL, (-50, -300 + drop * 0.25), (-50, -70)], [hipR, (50, -300 + drop * 0.25), (50, -70)]]
         else:
             # шаг на камеру/от камеры: узкая колея, маховая нога сгибается в колене к зрителю (укорачивается),
             # стопа отрывается носком вниз, таз смещается на опорную ногу, корпус покачивается вверх-вниз
@@ -639,7 +731,7 @@ def person(name="hero", view="front", face="neutral", phase=None, arms="down", b
             lifts = [max(0.0, math.sin(ph)) * step, max(0.0, -math.sin(ph)) * step]
             legs, LIFT = [], lifts
             for li, sg in enumerate((-1, 1)):
-                hx_ = sg * 37 + sway; fx = sg * (31 if step else 40) + sway * 0.4
+                hx_ = sg * 47 + sway; fx = sg * (38 if step else 47) + sway * 0.4
                 ay = -70 - 64 * lifts[li]
                 kx = (hx_ + fx) / 2 + sg * 2; ky = (-478 + ay) / 2 + 22 * lifts[li]
                 legs.append([(hx_, -478), (kx, ky), (fx, ay)])
