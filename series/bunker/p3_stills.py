@@ -57,18 +57,18 @@ c = I.Cam(-0.3, 1.25, 1.0, 0, .06, 800); p = I.bunker(c, dim=True, lived=True)
 AI.put(p, person("hero", view="side", face="tired", arms="down", rim="#ffb060"), -1.6, -1.5, flip=True)
 files.append(save("1_den540", p, hud("ДЕНЬ 540", "4. ЕДА") + pill("ЕДА: 1 280 ПОРЦИЙ", "w", 1) + pill("= 71 ДЕНЬ", "r", 2) + cap("ЕДЫ ОСТАЛОСЬ НА *71 ДЕНЬ*", 1300), **KW))
 
-# 2. Девять человек
+# 2. Шестеро: семья и Макс
 c = I.Cam(-0.9, 1.15, 1.2, 0, .05, 820); p = I.bunker(c, dim=True, lived=True)
 for n, x, f in (("grandpa", -2.5, "tired"), ("mom", -2.0, "sad"), ("girl", -1.55, "sad"), ("kid", -1.15, "tired")):
     AI.put(p, person(n, view="side", face=f, sit=1.0, rim="#ffb060"), x, -3.25)
-for n, x, z, f in (("hero", -1.9, -2.2, "serious"), ("n3", -1.3, -2.25, "tired"), ("friend", -0.6, -2.3, "serious"), ("n1", 0.1, -2.2, "tired"), ("n2", 0.75, -2.3, "sad")):
+for n, x, z, f in (("hero", -1.5, -2.2, "serious"), ("friend", -0.4, -2.3, "tired")):
     AI.put(p, person(n, view="front", face=f, rim="#ffb060"), x, z)
-files.append(save("2_devyat", p, hud("ДЕНЬ 540") + pill("9 ЧЕЛОВЕК", "w", 1) + cap("ТЕПЕРЬ ЗДЕСЬ *ДЕВЯТЬ*", 1300), **KW))
+files.append(save("2_shestero", p, hud("ДЕНЬ 540") + pill("6 × 3 = 18 ПОРЦИЙ В ДЕНЬ", "w", 1) + cap("В БУНКЕРЕ *ШЕСТЕРО*", 1300), **KW))
 
 # 3. Воздух крутят руками
 I.FILL, I.CAL_MARKS = 1.0, 22
 c = I.Cam(0.4, 1.15, 0.9, 0, .05, 760); p = I.techroom(c, t=1.3, manual=True)
-AI.put(p, person("n1", view="front", face="tired", arms="crank", t=1.3, rim="#ffc890"), -0.1 + 0.4575, -2.65, dz=-0.5)
+AI.put(p, person("friend", view="front", face="tired", arms="crank", t=1.3, rim="#ffc890"), -0.1 + 0.4575, -2.65, dz=-0.5)
 AI.put(p, person("hero", view="front", face="serious", rim="#ffc890"), -1.3, -1.4)
 files.append(save("3_fvu_ruki", p, hud("ДЕНЬ 540", "ВОЗДУХ", "y") + cap("ВОЗДУХ КРУТЯТ *РУКАМИ*", 1300), **KW))
 
@@ -99,14 +99,13 @@ bub = (f'<g transform="translate({rx - 40:.0f} {ry - 260:.0f})"><path d="M0 0 L3
        f'<text x="170" y="82" text-anchor="middle" font-family="{FONT}" font-weight="800" font-size="56" fill="#1d1a17">ш-ш-ш…</text></g>')
 files.append(save("6_ratsiya", p, hud("ДЕНЬ 540", "НОЧЬ", "y") + bub + cap("ПОЛТОРА ГОДА — *ШИПЕНИЕ*", 1300), **KW))
 
-# 7. Девять у лестницы, герой лезет
+# 7. Пятеро у лестницы, герой лезет
 I.FILL, I.CAL_MARKS = 0.2, 35
 c = I.Cam(-0.3, 1.25, 1.2, 0, .1, 760); p = I.bunker(c, dim=True, lived=True)
-for n, x, f in (("grandpa", -2.4, "serious"), ("mom", -1.85, "worried"), ("girl", -1.35, "scared"), ("kid", -0.95, "scared"), ("friend", -0.5, "serious"),
-                ("n1", -0.05, "serious"), ("n2", 0.45, "worried"), ("n3", 0.95, "serious")):
+for n, x, f in (("grandpa", -2.2, "serious"), ("mom", -1.55, "worried"), ("girl", -1.0, "scared"), ("kid", -0.55, "scared"), ("friend", 0.15, "serious")):
     AI.put(p, person(n, view="front", face=f, rim="#ffb060"), x, -2.0)
 AI.put(p, person("hero", view="back", arms="climb", step=1.0, t=0.2, rim="#ffb060"), 1.0, -3.2, 0.9)
-files.append(save("7_lestnitsa", p, hud("ДЕНЬ 540", "УТРО", "y") + cap("ДЕВЯТЬ ЧЕЛОВЕК *МОЛЧАТ*", 1300), **KW))
+files.append(save("7_lestnitsa", p, hud("ДЕНЬ 540", "УТРО", "y") + cap("ПЯТЕРО *МОЛЧАТ*", 1300), **KW))
 
 # 8. Люк открыт: серое небо
 c = I.Cam(1.0, 1.4, -2.35, 0, 1.3, 1000); p = I.bunker_up(c, outside="ash")
