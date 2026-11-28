@@ -566,6 +566,7 @@ def arms_front(pose, t=0.0, sh=(-112, -808)):
         "money": [((-142, -452), "low"), ((150, -560), "side")],
         "phone": [((-142, -452), "low"), ((66, -920), "out")],
         "climb": [((-118, -1070 - 50 * math.sin(t * 2 * math.pi)), "rail"), ((118, -1070 + 50 * math.sin(t * 2 * math.pi)), "rail")],
+        "crank": [((-142, -452), "low"), ((150 + 34 * math.cos(t * 9), -486 + 34 * math.sin(t * 9)), "low")],
         "flashlight": [((-142, -452), "low"), ((40, -650), "side")],
     }[pose]
     out = []; dy = sh[1] + 808
@@ -649,6 +650,11 @@ def person(name="hero", view="front", face="neutral", phase=None, arms="down", b
         if prop == "phone":
             hx, hy = hands[1]
             s += f'<rect x="{hx - 30}" y="{hy - 64}" width="60" height="104" rx="9" fill="#15181d" stroke="{INK}" stroke-width="{SW}"/><rect x="{hx - 24}" y="{hy - 56}" width="48" height="86" rx="5" fill="#9ac8f0"/><ellipse cx="{hx + 6}" cy="{hy + 18}" rx="20" ry="22" fill="{L["hands"]}" stroke="{INK}" stroke-width="{SW}"/>'
+        if prop == "key":
+            hx, hy = hands[1]
+            s += (f'<circle cx="{hx}" cy="{hy - 38}" r="14" fill="none" stroke="{INK}" stroke-width="10"/><circle cx="{hx}" cy="{hy - 38}" r="14" fill="none" stroke="#d8b040" stroke-width="6"/>'
+                  f'<rect x="{hx - 3}" y="{hy - 24}" width="7" height="52" fill="#d8b040" stroke="{INK}" stroke-width="2"/><rect x="{hx + 4}" y="{hy + 8}" width="13" height="7" fill="#d8b040" stroke="{INK}" stroke-width="2"/>'
+                  f'<ellipse cx="{hx}" cy="{hy + 4}" rx="20" ry="22" fill="{L["hands"]}" stroke="{INK}" stroke-width="{SW}"/>')
         if prop == "bag1":
             hx, hy = hands[1]
             s += bag(hx, hy + 6)

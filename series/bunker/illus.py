@@ -9,6 +9,8 @@ import math, random
 
 W, H = 1080, 1920
 INK = "#2a221c"
+FILL = 1.0        # доля заполненности полок (1 = полные, 0.2 = почти пустые)
+CAL_MARKS = 22    # сколько дней зачёркнуто в календаре
 
 
 class Cam:
@@ -170,10 +172,10 @@ class Pic:
         if particles:
             kind, n = particles
             for _ in range(n):
-                x, y, r = rnd.uniform(0, W), rnd.uniform(0, H), rnd.uniform(1.5, 5) if kind == "snow" else rnd.uniform(0.8, 2.6)
-                v = r * (38 if kind == "snow" else 6); ph = rnd.uniform(0, 6.3)
-                y = (y + v * ptime) % H; x = (x + (18 if kind == "snow" else 10) * math.sin(ptime * 0.8 + ph)) % W
-                parts += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{"#ffffff" if kind == "snow" else "#ffe6b8"}" opacity="{rnd.uniform(0.35, 0.9) if kind == "snow" else rnd.uniform(0.15, 0.5):.2f}"/>'
+                x, y, r = rnd.uniform(0, W), rnd.uniform(0, H), rnd.uniform(1.5, 5) if kind in ("snow", "ash") else rnd.uniform(0.8, 2.6)
+                v = r * (38 if kind in ("snow", "ash") else 6); ph = rnd.uniform(0, 6.3)
+                y = (y + v * ptime) % H; x = (x + (18 if kind in ("snow", "ash") else 10) * math.sin(ptime * 0.8 + ph)) % W
+                parts += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{ {"snow": "#ffffff", "ash": "#cfc9bc"}.get(kind, "#ffe6b8") }" opacity="{rnd.uniform(0.35, 0.9) if kind in ("snow", "ash") else rnd.uniform(0.15, 0.5):.2f}"/>'
         gr = f'<rect width="{W}" height="{H}" filter="url(#grain)" opacity="{grain}" style="mix-blend-mode:overlay"/>' if grain else ""
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>{defs}'
                 f'<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.2 -.35"/></filter>'
@@ -218,6 +220,8 @@ def shelf_unit(pic, x, z0, z1, side=-1, levels=(0.35, 0.85, 1.35, 1.85), seed=1,
         z = z0 + 0.06
         while z < z1 - 0.08:
             t = rnd.random()
+            if rnd.random() > FILL:
+                z += 0.15; continue
             cx = xin + side * 0.18
             if kind == "pantry":
                 if t < 0.55:
@@ -244,6 +248,8 @@ def wall_rack(pic, x0, x1, zb, levels=(0.3, 0.75, 1.2, 1.65, 2.1), seed=2):
         x = x0 + 0.07
         while x < x1 - 0.07:
             t = rnd.random()
+            if rnd.random() > FILL:
+                x += 0.15; continue
             if t < 0.4:
                 r = rnd.uniform(.055, .07); pic.jar(x + r, y, zb + 0.24, r, rnd.uniform(.17, .24), rnd.choice(["#6a8a2a", "#7a9a3a", "#5a7a2a"]), lid=rnd.choice(["#e8e4d8", "#c8a03a"]), label=None, fill="pickle")
             elif t < 0.7:
@@ -326,7 +332,9 @@ def bunker_details(pic):
     crate_text(pic, 1.8, 2.22, 0, 0.34, -4.35, -3.95, "ТУШЁНКА")
     crate_text(pic, 2.25, 2.67, 0, 0.34, -4.35, -3.95, "ГРЕЧКА")
     crate_text(pic, 2.0, 2.42, 0.34, 0.68, -4.35, -3.95, "ИРП")
-    calendar(pic, 0.15, 2.05, -4.39)
+    calendar(pic, 0.15, 2.05, -4.39, marks=CAL_MARKS)
+    if CAL_MARKS >= 35:
+        ftext(pic, 0.15, 1.36, -4.37, "540 ДН.", 0.07, "#b8321e")
     wall_clock(pic, 0.15, 2.45, -4.39)
     radio_table(pic, 2.55, 1.0)
     x0, x1, z0, z1 = -1.4, 0.6, -2.4, -0.8
@@ -432,7 +440,8 @@ def fvu(pic, x, z, t=0.0, on=True, label="ФВУ-1", Hc=2.6, manual=False):
     pic.jar(x + 0.42, 0.72, z - 0.3, 0.13, 0.26, "#3a4a6a", lid="#4a5a7a", label="#2a3a5a")                 # электромотор
     pic.box(x + 0.15, x + 0.27, 1.0, Hc, z - 0.38, z - 0.24, "#a8b0b8", top="#b8c0c8")                        # воздуховод в потолок
     pic.box(x + 0.15, x + 0.27, 0.72, 1.36, z - 0.38, z - 0.24, "#a8b0b8")
-    h = cam.p(x + 0.72, 0.45, z - 0.25); hr = 0.14 * cam.f / h[2]; ang = t * 9 if manual else 0.6
+    pic.box(x + 0.69, x + 0.75, 0.72, 0.85, z - 0.28, z - 0.22, "#3a3e44")
+    h = cam.p(x + 0.72, 0.85, z - 0.25); hr = 0.14 * cam.f / h[2]; ang = t * 9 if manual else 0.6
     pic.raw(h[2] - 0.06, f'<line x1="{h[0]:.1f}" y1="{h[1]:.1f}" x2="{h[0] + hr * math.cos(ang):.1f}" y2="{h[1] + hr * math.sin(ang):.1f}" stroke="#2a2a2e" stroke-width="{max(2, hr * .18):.1f}" stroke-linecap="round"/>'
                          f'<circle cx="{h[0] + hr * math.cos(ang):.1f}" cy="{h[1] + hr * math.sin(ang):.1f}" r="{max(2, hr * .2):.1f}" fill="#a8321e" stroke="{INK}" stroke-width="1.2"/>')
     g = cam.p(x - 0.3, 1.31, z - 0.24); gr = 0.06 * cam.f / g[2]
@@ -484,11 +493,26 @@ def hanging_lamp(pic, X, Y, Z, color="#ffcf8a"):
     pic.glow(X, Y - 0.08, Z, 1.0, color, 0.5)
 
 
+
+def lived_in(pic):
+    """Бункер через 1,5 года: стопка матрасов, спальные коврики, бельё на верёвке."""
+    cols = ["#4a6a8a", "#8a5a4a", "#5a7a5a", "#7a6a8a"]
+    for k in range(4):
+        pic.box(1.75, 2.95, k * 0.14, (k + 1) * 0.14, -3.3, -2.55, cols[k], top=shade(cols[k], 1.2))
+    for (x0, x1, z0, z1, c) in ((-3.0, -1.6, -2.3, -1.45, "#4a5a4a"), (-3.0, -1.6, -1.35, -0.55, "#6a4a3a")):
+        pic.poly([(x0, 0.006, z1), (x1, 0.006, z1), (x1, 0.006, z0), (x0, 0.006, z0)], c, depth=95.8)
+        pic.box(x0 + 0.1, x0 + 0.5, 0.006, 0.12, z0 + 0.1, z0 + 0.4, "#c8c0a8", top="#e0d8c0")
+    sag(pic, (-3.1, 2.0, -1.4), (-0.4, 2.0, -1.4), col="#2a2420", drop=0.18)
+    for k, c in enumerate(("#a8321e", "#3a5a8a", "#c8b070", "#5a7a4a", "#8a8a90", "#a8321e")):
+        xk = -2.9 + k * 0.5
+        pic.box(xk, xk + 0.24, 1.5, 1.93, -1.43, -1.41, c)
+
+
 # ---------- сцены ----------
-def bunker(cam, hatch_open=False, torch=False, red=False):
+def bunker(cam, hatch_open=False, torch=False, red=False, dim=False, lived=False):
     """Бункер: бетон, стеллажи с банками слева, короб вентиляции, люк в потолке с лестницей, лампа, проём в техкомнату справа."""
-    L = [(-0.4, 2.35, -1.6, 4.2, "#ffb860")] + ([(1.0, 2.7, -3.0, 3.5, "#ff5030")] if red else [])
-    pic = Pic(cam, L, base=0.32)
+    L = [(-0.4, 2.35, -1.6, 3.0 if dim else 4.2, "#ff9a40" if dim else "#ffb860")] + ([(1.0, 2.7, -3.0, 3.5, "#ff5030")] if red else [])
+    pic = Pic(cam, L, base=0.24 if dim else 0.32)
     Wl, Wr, Hc, Zb, Zf = -3.2, 3.2, 2.8, -4.4, 2.0
     concrete_wall(pic, [(Wl, 0, Zb), (Wr, 0, Zb), (Wr, Hc, Zb), (Wl, Hc, Zb)], seams_u=(-1.6, 0, 1.6), seams_v=(1.4,), at=Zb)
     concrete_wall(pic, [(Wl, 0, Zf), (Wl, 0, Zb), (Wl, Hc, Zb), (Wl, Hc, Zf)], seams_u=(-0.4, -2.4), seams_v=(1.4,), plane="x", at=Wl)
@@ -543,6 +567,8 @@ def bunker(cam, hatch_open=False, torch=False, red=False):
     for z in [1.8 - k * 0.25 for k in range(26)]:                                  # труба по правой стене
         pic.box(3.05, 3.15, 2.45, 2.55, z - 0.25, z, "#7a6a5a", top="#8a7a6a")
     bunker_details(pic)
+    if lived:
+        lived_in(pic)
     hanging_lamp(pic, -0.4, 2.35, -1.6)
     if torch:
         x, y, d = cam.p(hx + 0.1, Hc + 0.6, hz + 0.1)
@@ -550,9 +576,9 @@ def bunker(cam, hatch_open=False, torch=False, red=False):
     return pic
 
 
-def bunker_up(cam, people_svg=""):
+def bunker_up(cam, people_svg="", outside=None):
     """Вид снизу в открытый люк: темнота, красный отсвет сирены, фонарик светит вниз, люди наверху."""
-    pic = Pic(cam, [(1.0, 3.6, -2.9, 1.2, "#ff5a3a")], base=0.3)
+    pic = Pic(cam, [(1.0, 3.6, -2.9, 1.2 if not outside else 3.2, "#ff5a3a" if not outside else "#d8d2c4")], base=0.3 if not outside else 0.42)
     Hc, hx, hz, r = 2.8, 1.0, -3.0, 0.42
     pic.poly([(-3.2, Hc, 2), (3.2, Hc, 2), (3.2, Hc, -4.4), (-3.2, Hc, -4.4)], "#3e3a35", depth=90)
     for z in (-1.6, -3.0):
@@ -560,13 +586,21 @@ def bunker_up(cam, people_svg=""):
     ring = [cam.p(hx + math.cos(a) * r, Hc, hz + math.sin(a) * r) for a in [k / 48 * math.tau for k in range(48)]]
     pts = " ".join(f"{q[0]:.1f},{q[1]:.1f}" for q in ring)
     g = pic.gid()
-    pic.defs.append(f'<radialGradient id="{g}" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#5a1410"/><stop offset=".6" stop-color="#1e0806"/><stop offset="1" stop-color="#080404"/></radialGradient>'
+    stops = ('<stop offset="0" stop-color="#5a1410"/><stop offset=".6" stop-color="#1e0806"/><stop offset="1" stop-color="#080404"/>' if not outside else
+             '<stop offset="0" stop-color="#cfc9bb"/><stop offset=".6" stop-color="#8e8a82"/><stop offset="1" stop-color="#5c5a56"/>')
+    pic.defs.append(f'<radialGradient id="{g}" cx="45%" cy="40%" r="65%">{stops}</radialGradient>'
                     f'<clipPath id="hc"><polygon points="{pts}"/></clipPath>')
     pic.raw(50, f'<polygon points="{pts}" fill="url(#{g})"/>')
     cx = sum(q[0] for q in ring) / len(ring); cy = sum(q[1] for q in ring) / len(ring)
-    pic.raw(49, f'<g clip-path="url(#hc)">{people_svg}<circle cx="{cx + 20:.1f}" cy="{cy + 10:.1f}" r="26" fill="#fffbe8"/><circle cx="{cx + 20:.1f}" cy="{cy + 10:.1f}" r="120" fill="#fff3d0" opacity=".25"/></g>')
+    if outside:
+        rad = (max(q[0] for q in ring) - min(q[0] for q in ring)) / 2; rr_ = random.Random(4)
+        flakes = "".join(f'<circle cx="{cx + rr_.uniform(-rad, rad):.1f}" cy="{cy + rr_.uniform(-rad, rad):.1f}" r="{rr_.uniform(2, 7):.1f}" fill="#e8e4da" opacity="{rr_.uniform(.3, .8):.2f}"/>' for _ in range(46))
+        pic.raw(49, f'<g clip-path="url(#hc)">{people_svg}{flakes}</g>')
+    else:
+        pic.raw(49, f'<g clip-path="url(#hc)">{people_svg}<circle cx="{cx + 20:.1f}" cy="{cy + 10:.1f}" r="26" fill="#fffbe8"/><circle cx="{cx + 20:.1f}" cy="{cy + 10:.1f}" r="120" fill="#fff3d0" opacity=".25"/></g>')
     pic.raw(48, f'<polygon points="{pts}" fill="none" stroke="#7a838c" stroke-width="22"/><polygon points="{pts}" fill="none" stroke="#3a3e44" stroke-width="8"/>')
-    pic.top.append(f'<polygon points="{cx + 2:.1f},{cy + 10:.1f} {cx + 38:.1f},{cy + 10:.1f} {cx + 520:.1f},1920 {cx - 420:.1f},1920" fill="#fff2cc" opacity=".12" style="mix-blend-mode:screen"/>')
+    if not outside:
+        pic.top.append(f'<polygon points="{cx + 2:.1f},{cy + 10:.1f} {cx + 38:.1f},{cy + 10:.1f} {cx + 520:.1f},1920 {cx - 420:.1f},1920" fill="#fff2cc" opacity=".12" style="mix-blend-mode:screen"/>')
     for dx in (-0.24, 0.24):
         pic.box(hx + dx - 0.025, hx + dx + 0.025, 0, Hc, hz - r + 0.03, hz - r + 0.08, "#6a4a48")
     for y in [0.3 + k * 0.32 for k in range(8)]:
@@ -687,7 +721,16 @@ def pharmacy(cam):
     return pic
 
 
-def techroom(cam, red=False, t=0.0, fx=None):
+def fuel_gauge(pic, x0, x1, y0, y1, z, gauge):
+    left, total = gauge; f = left / total
+    pic.box(x0, x1, y0, y1, z, z + 0.03, "#2a2e34", top="#3a3e44")
+    ftext(pic, (x0 + x1) / 2, y1 - 0.13, z + 0.04, "СОЛЯРКА", 0.075, "#e8e2d0")
+    pic.box(x0 + 0.05, x1 - 0.05, y0 + 0.22, y0 + 0.34, z + 0.03, z + 0.045, "#1a1c20", stroke=False)
+    pic.box(x0 + 0.05, x0 + 0.05 + (x1 - x0 - 0.1) * f, y0 + 0.22, y0 + 0.34, z + 0.045, z + 0.06, "#d8362b", stroke=False, emissive=True)
+    ftext(pic, (x0 + x1) / 2, y0 + 0.06, z + 0.04, f"{left} Л", 0.11, "#ffd0c8")
+
+
+def techroom(cam, red=False, t=0.0, fx=None, manual=False, gauge=None):
     """Техкомната: скважина с насосом, ФВУ с ручкой, генератор, бак солярки, трубы, лампа."""
     pic = Pic(cam, [(0.0, 2.4, -1.2, 4.0, "#ffbe70")], base=0.32)
     Wl, Wr, Hc, Zb, Zf = -3.0, 3.0, 2.6, -3.0, 2.0
@@ -704,7 +747,9 @@ def techroom(cam, red=False, t=0.0, fx=None):
     pic.box(-1.84, -0.9, 2.1, 2.18, -2.44, -2.36, "#8a9198")
     x, y, d = cam.p(-1.8, 1.2, -2.35); r = 0.12 * cam.f / d
     pic.raw(d - 0.3, f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="none" stroke="#b8321e" stroke-width="{r * 0.25:.1f}"/><line x1="{x - r:.1f}" y1="{y:.1f}" x2="{x + r:.1f}" y2="{y:.1f}" stroke="#b8321e" stroke-width="{r * 0.2:.1f}"/>')
-    fvu(pic, -0.1, -2.4, t=t, on=bool((fx or {}).get("air", 0) > 0.05), label="ФВУ-1", Hc=Hc)
+    fvu(pic, -0.1, -2.4, t=t, on=bool((fx or {}).get("air", 0) > 0.05), label="ФВУ-1", Hc=Hc, manual=manual)
+    if gauge is not None:
+        fuel_gauge(pic, -0.8, -0.2, 1.5, 2.1, -2.99, gauge)
     generator(pic, 1.05, -2.25, t=t, on=bool((fx or {}).get("light", 0) > 0.05), Hc=Hc)
     pic.box(2.2, 2.9, 0, 1.2, -2.95, -1.6, "#4a6a3a", top="#5c7c4a")
     pic.box(2.18, 2.2, 0.5, 0.75, -2.3, -2.0, "#e8e4d8")
@@ -966,4 +1011,70 @@ def cutaway(cam, red=0.0, t=0.0, open_hatch=False):
         x, y, d = cam.p(8.5, 9.5, -8.0)
         pic.top.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{0.9 * cam.f / d * (0.85 + 0.15 * math.sin(t * 6)):.1f}" fill="#ff3a2a" opacity=".9"/>')
         pic.glow(8.5, 9.5, -8.0, 3.0, "#ff3a2a", 0.6)
+    return pic
+
+
+def burnt_tree(pic, X, Z, h=4.0, seed=1):
+    rnd = random.Random(seed); c = pic.cam
+    pic.box(X - 0.1, X + 0.1, 0, h, Z - 0.1, Z + 0.1, "#241f1c", top="#241f1c")
+    for k in range(7):
+        y0 = h * rnd.uniform(.3, .9); dx = rnd.choice([-1, 1]) * rnd.uniform(.5, 1.5); dy = rnd.uniform(.3, 1.0)
+        A, B = c.p(X, y0, Z + 0.11), c.p(X + dx, y0 + dy, Z + 0.11)
+        pic.raw(min(A[2], B[2]) - 0.03, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#1c1815" stroke-width="{max(1.5, 0.06 * c.f / A[2]):.1f}" stroke-linecap="round"/>')
+
+
+def ruin_house(pic, x0, x1, z0, z1, h, seed, col="#4e4740"):
+    """Сгоревший дом: стена обрушена полосами разной высоты, проёмы, печная труба, балка, обломки."""
+    rnd = random.Random(seed); c = pic.cam
+    n = max(4, int((x1 - x0) / 0.5)); w = (x1 - x0) / n
+    for k in range(n):
+        hh = h * (rnd.uniform(.75, 1.0) if k in (0, n - 1) else rnd.uniform(.25, 1.0))
+        cc = shade(col, rnd.uniform(.82, 1.1))
+        pic.box(x0 + k * w, x0 + (k + 1) * w, 0, hh, z1 - 0.2, z1, cc)
+        if hh > 1.9 and k not in (0, n - 1):
+            pic.box(x0 + k * w + w * .15, x0 + (k + 1) * w - w * .15, 0.9, 1.7, z1 + 0.001, z1 + 0.02, "#100e0c", stroke=False)
+    pic.box(x0, x0 + 0.2, 0, h * 0.95, z0, z1, shade(col, .85))
+    pic.box(x1 - 0.2, x1, 0, h * rnd.uniform(.3, .6), z0, z1, shade(col, .85))
+    pic.box(x1 - 0.9, x1 - 0.6, 0, h + 1.2, z0 + 0.3, z0 + 0.6, "#5a3a2e")
+    A, B = c.p(x0 + 0.4, h * .95, z1 + 0.05), c.p(x0 + 1.8, h * .5, z1 + 0.05)
+    pic.raw(min(A[2], B[2]) - 0.05, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#1c1815" stroke-width="{max(2, 0.12 * c.f / A[2]):.1f}" stroke-linecap="round"/>')
+    for k in range(16):
+        bx = rnd.uniform(x0 - 0.8, x1 + 0.8); bz = rnd.uniform(z1 + 0.2, z1 + 1.8); bs = rnd.uniform(.12, .4)
+        pic.box(bx, bx + bs, 0, bs * rnd.uniform(.4, .9), bz, bz + bs * .8, rnd.choice(["#6a4a3a", "#3a3632", "#5a504a", "#7a5a48"]))
+
+
+def wasteland(cam, t=0.0):
+    """Снаружи через 540 дней: серо-рыжее небо без солнца, пепел, сгоревшие дома, мёртвые деревья, на горизонте скелеты города и дым."""
+    pic = Pic(cam, [(0.0, 6.0, 2.0, 40.0, "#d8a070")], base=0.72, soft=False)
+    rnd = random.Random(11)
+    pic.poly([(-500, -5, -400), (500, -5, -400), (500, 400, -400), (-500, 400, -400)], "#8a7060", grad=("#3e3834", "#b88a62"), stroke=False, depth=2000)
+    pic.poly([(-300, 0, 12), (300, 0, 12), (300, 0, -380), (-300, 0, -380)], "#6a645c", grad=("#a08a74", "#4a4640"), stroke=False, depth=1500)
+    for sx, sh_ in ((-45, 150), (10, 190), (75, 140), (125, 170), (-110, 120)):
+        pic.poly([(sx - 5, 0, -340), (sx + 5, 0, -340), (sx + 32, sh_, -340), (sx + 8, sh_ + 10, -340)], "#54483f", stroke=False, op=0.62, depth=1900, emissive=True)
+    for k in range(38):
+        x0 = -190 + k * 10 + rnd.uniform(-2, 2); w = rnd.uniform(5, 9); h = rnd.uniform(10, 34) if rnd.random() < .7 else rnd.uniform(40, 70); z = -300 - rnd.uniform(0, 40)
+        col = mix("#6a5a50", "#9a7a62", rnd.uniform(0, .5))
+        pic.box(x0, x0 + w, 0, h, z - 8, z, col, top=col, side=shade(col, .9), stroke=False)
+        for j in range(int(h / 6)):
+            if rnd.random() < .6:
+                pic.box(x0 + w * .2, x0 + w * .45, 2 + j * 6, 4.4 + j * 6, z + 0.02, z + 0.03, "#2a2420", stroke=False)
+    pic.poly([(-300, 0.01, 2.4), (300, 0.01, 2.4), (300, 0.01, -0.3), (-300, 0.01, -0.3)], "#8a8278", stroke=False, depth=1400)
+    for k in range(70):
+        q = cam.p(rnd.uniform(-12, 12), 0.01, rnd.uniform(-4, 4)); r_ = rnd.uniform(.04, .12) * cam.f / max(q[2], .5)
+        pic.raw(1300, f'<ellipse cx="{q[0]:.1f}" cy="{q[1]:.1f}" rx="{r_ * 2:.1f}" ry="{r_ * .5:.1f}" fill="#9a948a" opacity=".6"/>')
+    ruin_house(pic, -9.0, -3.2, -9.5, -6.0, 3.0, 3)
+    ruin_house(pic, 4.2, 9.0, -14.5, -11.0, 2.8, 7, col="#443e38")
+    ruin_house(pic, -22.0, -16.0, -22.0, -18.5, 3.2, 9)
+    ruin_house(pic, 14.0, 21.0, -26.0, -22.0, 3.0, 5, col="#48423c")
+    for (x, z, h, sd) in ((-2.0, -4.0, 4.5, 1), (3.0, -6.0, 5.5, 2), (-11.0, -8.0, 4.0, 3), (12.0, -9.0, 5.0, 4), (-5.5, -12.0, 5.5, 5)):
+        burnt_tree(pic, x, z, h, sd)
+    x = -14.0
+    while x < 16.0:
+        if rnd.random() < .6:
+            hh = rnd.uniform(.3, 1.1); pic.box(x, x + 0.08, 0, hh, -1.2, -1.17, "#3a3028")
+        x += 0.17
+    for k in range(18):
+        bx = rnd.choice([-1, 1]) * rnd.uniform(1.6, 5); bz = rnd.uniform(-0.5, 2.8); bs = rnd.uniform(.1, .35)
+        pic.box(bx, bx + bs, 0, bs * .7, bz, bz + bs, rnd.choice(["#5a3a2e", "#3a3632", "#6a5a50"]))
+    pic.top.append('<rect width="1080" height="1920" fill="#a0602a" opacity=".11" style="mix-blend-mode:screen"/>')
     return pic
