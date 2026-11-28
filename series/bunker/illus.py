@@ -1043,38 +1043,283 @@ def ruin_house(pic, x0, x1, z0, z1, h, seed, col="#4e4740"):
         pic.box(bx, bx + bs, 0, bs * rnd.uniform(.4, .9), bz, bz + bs * .8, rnd.choice(["#6a4a3a", "#3a3632", "#5a504a", "#7a5a48"]))
 
 
-def wasteland(cam, t=0.0):
-    """Снаружи через 540 дней: серо-рыжее небо без солнца, пепел, сгоревшие дома, мёртвые деревья, на горизонте скелеты города и дым."""
-    pic = Pic(cam, [(0.0, 6.0, 2.0, 40.0, "#d8a070")], base=0.72, soft=False)
+def wasteland(cam, t=0.0, clear=()):
+    """Снаружи через 540 дней. Одна точка схода: дорога и столбы уходят к горизонту, где вместо города поле руин,
+    обломки каркасов и дым. Передний план: бетонный пол гаража с люком, мятые листы, гнутые стойки.
+    Справа от дома деда остались фундамент, печь с трубой и рыхлый обгоревший каркас. Дальше печные трубы деревни.
+    Воздушная перспектива: чем дальше, тем светлее и серее, контур только у ближних предметов."""
+    pic = Pic(cam, (), soft=False, base=1.0)
     rnd = random.Random(11)
-    pic.poly([(-500, -5, -400), (500, -5, -400), (500, 400, -400), (-500, 400, -400)], "#8a7060", grad=("#3e3834", "#b88a62"), stroke=False, depth=2000)
-    pic.poly([(-300, 0, 12), (300, 0, 12), (300, 0, -380), (-300, 0, -380)], "#6a645c", grad=("#a08a74", "#4a4640"), stroke=False, depth=1500)
-    for sx, sh_ in ((-45, 150), (10, 190), (75, 140), (125, 170), (-110, 120)):
-        pic.poly([(sx - 5, 0, -340), (sx + 5, 0, -340), (sx + 32, sh_, -340), (sx + 8, sh_ + 10, -340)], "#54483f", stroke=False, op=0.62, depth=1900, emissive=True)
-    for k in range(38):
-        x0 = -190 + k * 10 + rnd.uniform(-2, 2); w = rnd.uniform(5, 9); h = rnd.uniform(10, 34) if rnd.random() < .7 else rnd.uniform(40, 70); z = -300 - rnd.uniform(0, 40)
-        col = mix("#6a5a50", "#9a7a62", rnd.uniform(0, .5))
-        pic.box(x0, x0 + w, 0, h, z - 8, z, col, top=col, side=shade(col, .9), stroke=False)
-        for j in range(int(h / 6)):
-            if rnd.random() < .6:
-                pic.box(x0 + w * .2, x0 + w * .45, 2 + j * 6, 4.4 + j * 6, z + 0.02, z + 0.03, "#2a2420", stroke=False)
-    pic.poly([(-300, 0.01, 2.4), (300, 0.01, 2.4), (300, 0.01, -0.3), (-300, 0.01, -0.3)], "#8a8278", stroke=False, depth=1400)
-    for k in range(70):
-        q = cam.p(rnd.uniform(-12, 12), 0.01, rnd.uniform(-4, 4)); r_ = rnd.uniform(.04, .12) * cam.f / max(q[2], .5)
-        pic.raw(1300, f'<ellipse cx="{q[0]:.1f}" cy="{q[1]:.1f}" rx="{r_ * 2:.1f}" ry="{r_ * .5:.1f}" fill="#9a948a" opacity=".6"/>')
-    ruin_house(pic, -9.0, -3.2, -9.5, -6.0, 3.0, 3)
-    ruin_house(pic, 4.2, 9.0, -14.5, -11.0, 2.8, 7, col="#443e38")
-    ruin_house(pic, -22.0, -16.0, -22.0, -18.5, 3.2, 9)
-    ruin_house(pic, 14.0, 21.0, -26.0, -22.0, 3.0, 5, col="#48423c")
-    for (x, z, h, sd) in ((-2.0, -4.0, 4.5, 1), (3.0, -6.0, 5.5, 2), (-11.0, -8.0, 4.0, 3), (12.0, -9.0, 5.0, 4), (-5.5, -12.0, 5.5, 5)):
-        burnt_tree(pic, x, z, h, sd)
-    x = -14.0
-    while x < 16.0:
-        if rnd.random() < .6:
-            hh = rnd.uniform(.3, 1.1); pic.box(x, x + 0.08, 0, hh, -1.2, -1.17, "#3a3028")
-        x += 0.17
+    HAZE = "#a99d8c"
+    hy = cam.p(cam.x, 0, cam.z - 1e6)[1]
+    BLOCK = []  # прямоугольники, где ничего не должно лежать на земле: фундаменты, плиты, люк
+
+    def blocked(X, Z, r=0.0):
+        if any((X - cx) ** 2 + (Z - cz) ** 2 < (rr + r) ** 2 for cx, cz, rr in clear):
+            return True
+        return any(x0 - r < X < x1 + r and z0 - r < Z < z1 + r for x0, x1, z0, z1 in BLOCK)
+
+    def dep(X, Y, Z):
+        return max(0.3, cam.p(X, Y, Z)[2])
+
+    def fg(col, d, k=300.0):
+        return mix(col, HAZE, 1 - math.exp(-d / k))
+
+    def fpoly(pts, col, stroke=None, depth=None, op=1.0):
+        n = len(pts); d = dep(sum(q[0] for q in pts) / n, sum(q[1] for q in pts) / n, sum(q[2] for q in pts) / n)
+        pic.poly(pts, fg(col, d), stroke=(d < 45) if stroke is None else stroke, depth=depth, op=op, emissive=True)
+
+    def fbox(x0, x1, y0, y1, z0, z1, col, stroke=None):
+        d = dep((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+        pic.box(x0, x1, y0, y1, z0, z1, fg(col, d), top=fg(shade(col, 1.18), d), side=fg(shade(col, .74), d),
+                stroke=(d < 45) if stroke is None else stroke, emissive=True)
+
+    def strips(x0, x1, y, col, depth, z_far=-4000.0):
+        """Плоская полоса по земле, нарезанная по глубине: каждый кусок своего цвета дымки."""
+        z = cam.z - 0.4; step = 0.6
+        while z > z_far:
+            z2 = max(z_far, z - step); d = dep(cam.x, 0, (z + z2) / 2)
+            pic.poly([(x0, y, z), (x1, y, z), (x1, y, z2), (x0, y, z2)], fg(col, d), stroke=False, depth=depth, emissive=True)
+            z = z2; step *= 1.22
+
+    def clipseg(a, b, near=0.6):
+        """Отрезок, обрезанный по ближней плоскости камеры: ничего из-за спины не рисуем."""
+        A, B = cam.cs(*a), cam.cs(*b)
+        if A[2] < near and B[2] < near:
+            return None
+        if A[2] < near:
+            t_ = (near - A[2]) / (B[2] - A[2]); A = tuple(A[k] + (B[k] - A[k]) * t_ for k in range(3))
+        if B[2] < near:
+            t_ = (near - B[2]) / (A[2] - B[2]); B = tuple(B[k] + (A[k] - B[k]) * t_ for k in range(3))
+        return cam.proj(A), cam.proj(B)
+
+    def rod(a, b, w, col, ink=True):
+        cs_ = clipseg(a, b)
+        if not cs_:
+            return
+        A, B = cs_; d = max(A[2], B[2]); px = max(1.0, w * cam.f / min(A[2], B[2]))
+        c = fg(col, d); s = ""
+        if ink and d < 45:
+            s += f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="{INK}" stroke-width="{px + 2.6:.1f}" stroke-linecap="round"/>'
+        s += f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="{c}" stroke-width="{px:.1f}" stroke-linecap="round"/>'
+        pic.raw(d - 0.01, s)
+
+    def jwall(x0, x1, z, h, col, seed, step=0.35, jag=0.45, axis="x"):
+        """Обломанная стена: верх ломаной линией."""
+        r = random.Random(seed); n = max(2, int(abs(x1 - x0) / step)); top = []; y = h
+        for k in range(n + 1):
+            y = max(0.25, min(h, y + r.uniform(-jag, jag))); u = x0 + (x1 - x0) * k / n
+            top.append((u, y))
+        if axis == "x":
+            pts = [(x0, 0, z), (x1, 0, z)] + [(u, y, z) for u, y in reversed(top)]
+        else:
+            pts = [(z, 0, x0), (z, 0, x1)] + [(z, y, u) for u, y in reversed(top)]
+        fpoly(pts, col)
+
+    def sheet(p0, p1, p2, p3, col, ribs=7):
+        """Мятый лист профнастила: четырёхугольник и рёбра."""
+        fpoly([p0, p1, p2, p3], col)
+        for k in range(1, ribs):
+            u = k / ribs; a = tuple(p0[i] + (p1[i] - p0[i]) * u for i in range(3)); b = tuple(p3[i] + (p2[i] - p3[i]) * u for i in range(3))
+            cs_ = clipseg(a, b)
+            if not cs_:
+                continue
+            A, B = cs_
+            pic.raw(max(A[2], B[2]) - 0.02, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="{fg(shade(col, .62), A[2])}" stroke-width="{max(1, 0.03 * cam.f / A[2]):.1f}"/>')
+
+    def tree(X, Z, h, seed):
+        r = random.Random(seed); col = "#221d1a"
+        rod((X, 0, Z), (X + r.uniform(-.3, .3), h, Z), 0.22, col)
+        for k in range(6):
+            y0 = h * r.uniform(.35, .9); dx = r.choice([-1, 1]) * r.uniform(.6, 1.8)
+            rod((X, y0, Z), (X + dx, y0 + r.uniform(.4, 1.3), Z), 0.07, col)
+
+    def chimney(X, Z, seed, stove=True, frame=0):
+        """Что остаётся от сгоревшего деревенского дома: фундамент, печь, труба, пара обгоревших столбов."""
+        r = random.Random(seed); w, dd = r.uniform(6, 8), r.uniform(6, 7.5)
+        fbox(X - w / 2, X + w / 2, 0, 0.35, Z - dd, Z, "#5e5650"); BLOCK.append((X - w / 2, X + w / 2, Z - dd, Z))
+        if stove:
+            fbox(X - 0.8, X + 0.8, 0.35, 1.9, Z - dd / 2 - 0.7, Z - dd / 2 + 0.7, "#8a837a")
+        fbox(X - 0.27, X + 0.27, 1.9, r.uniform(5.2, 6.4), Z - dd / 2 - 0.27, Z - dd / 2 + 0.27, "#6e3e32")
+        for k in range(frame):
+            px = X + r.choice([-1, 1]) * w / 2 * r.uniform(.6, 1); pz = Z - r.uniform(0, dd)
+            rod((px, 0.35, pz), (px + r.uniform(-.3, .3), r.uniform(1.2, 3.0), pz), 0.18, "#1f1a17")
+
+    # небо: тяжёлая серая пелена, у горизонта светлая дымка, мутное пятно вместо солнца
+    g = pic.gid()
+    pic.defs.append(f'<linearGradient id="{g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26221f"/><stop offset=".55" stop-color="#5a524b"/>'
+                    f'<stop offset="1" stop-color="#b7a998"/></linearGradient>')
+    pic.raw(9000, f'<rect x="0" y="0" width="{W}" height="{hy + 4:.0f}" fill="url(#{g})"/>')
+    pic.raw(8999, f'<ellipse cx="{W * .68:.0f}" cy="{hy * .42:.0f}" rx="120" ry="95" fill="#d8ccb8" opacity=".10"/>')
+    for k in range(9):  # полосы облаков сажи
+        yy = hy * rnd.uniform(.05, .8); pic.raw(8998, f'<ellipse cx="{rnd.uniform(0, W):.0f}" cy="{yy:.0f}" rx="{rnd.uniform(260, 600):.0f}" ry="{rnd.uniform(18, 50):.0f}" fill="#1c1917" opacity="{rnd.uniform(.12, .3):.2f}"/>')
+
+    # земля: пепел, у горизонта уходит в дымку
+    import ground as GR
+    pic.raw(7900, GR.wasteland_ground(cam, road=(-1.4, 3.4), haze=HAZE))
+    # дальние холмы за городом
+    pts = [(-3000, 0, -1800)] + [(x, 18 + 22 * math.sin(x / 260) + 9 * math.sin(x / 70), -1800) for x in range(-3000, 3001, 100)] + [(3000, 0, -1800)]
+    fpoly(pts, "#6a5f55", stroke=False, depth=7000)
+
+    # ГОРОД, которого нет: вал обломков, огрызки домов, голые каркасы, дым
+    ZC = -320
+    CK = 1500  # город в дымке, но читается
+    for (bx, bz, sp, hh) in ((-150, ZC - 40, 700, 300), (-30, ZC - 70, 600, 380), (140, ZC - 20, 500, 260), (310, ZC - 60, 600, 320)):
+        d = dep(bx, 0, bz); gid = pic.gid()
+        pic.defs.append(f'<filter id="{gid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>')
+        cs = ""
+        for i in range(30):
+            u = i / 29; X = bx + 110 * u ** 1.7; Y = hh * u; R = 10 + 60 * u
+            q = cam.p(X, Y, bz); cs += f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{R * cam.f / q[2]:.1f}" fill="{fg("#2e2926", d, 1200)}" opacity="{.42 - .3 * u:.2f}"/>'
+        pic.raw(d + 30, f'<g filter="url(#{gid})">{cs}</g>')
+    for k in range(34):  # огрызки высоток с рваным верхом
+        x0 = -560 + k * 34 + rnd.uniform(-10, 10); w = rnd.uniform(16, 34); z = ZC - rnd.uniform(0, 120)
+        h = rnd.uniform(14, 36) if rnd.random() < .55 else rnd.uniform(45, 90)
+        if rnd.random() < .3:  # голый каркас: колонны и перекрытия
+            for j in range(4):
+                xx = x0 + w * j / 3; rod((xx, 0, z), (xx, h * rnd.uniform(.55, 1), z), 1.2, "#1e1a17", ink=False)
+            for fl in range(1, int(h / 3.2)):
+                if rnd.random() < .75:
+                    fbox(x0, x0 + w * rnd.uniform(.4, 1), fl * 3.2, fl * 3.2 + 0.7, z - 1, z, "#26211d", stroke=False)
+            continue
+        n = 6; prof = [(x0 + w * i / n, h * rnd.uniform(.45, 1.0)) for i in range(n + 1)]
+        pic.poly([(x0, 0, z), (x0 + w, 0, z)] + [(u, y, z) for u, y in reversed(prof)], fg(mix("#3a332e", "#55493f", rnd.random()), dep(x0, 0, z), CK), stroke=False, emissive=True)
+        for fl in range(1, int(h / 3.2)):
+            for i in range(int(w / 4)):
+                if rnd.random() < .55:
+                    xx = x0 + 1.2 + i * 4
+                    pic.poly([(xx, fl * 3.2 - 1.8, z + .1), (xx + 2, fl * 3.2 - 1.8, z + .1), (xx + 2, fl * 3.2 - .4, z + .1), (xx, fl * 3.2 - .4, z + .1)], fg("#16130f", dep(xx, 0, z), CK), stroke=False, emissive=True)
+    prof = [(-1400, 0, ZC + 30)] + [(x, rnd.uniform(3, 12) + (8 if abs(x) < 560 else 0), ZC + 30) for x in range(-1400, 1401, 18)] + [(1400, 0, ZC + 30)]
+    pic.poly(prof, fg("#3e3731", 320, CK), stroke=False, emissive=True)
+    for k in range(40):  # тлеющие очаги у подножия
+        q = cam.p(rnd.uniform(-520, 520), rnd.uniform(.5, 4), ZC + 31)
+        pic.raw(q[2] - 1, f'<ellipse cx="{q[0]:.1f}" cy="{q[1]:.1f}" rx="{rnd.uniform(1.5, 4):.1f}" ry="1.4" fill="#e0782a" opacity="{rnd.uniform(.25, .6):.2f}"/>')
+    # дымка между городом и равниной: отделяет планы
+    gb = pic.gid()
+    pic.defs.append(f'<linearGradient id="{gb}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{HAZE}" stop-opacity="0"/><stop offset=".7" stop-color="{HAZE}" stop-opacity=".3"/><stop offset="1" stop-color="{HAZE}" stop-opacity="0"/></linearGradient>')
+    pic.raw(400, f'<rect x="0" y="{hy - 40:.0f}" width="{W}" height="60" fill="url(#{gb})"/>')
+
+    # телеграфные столбы справа вдоль дороги, провода провисают, часть оборвана
+    prev = None
     for k in range(18):
-        bx = rnd.choice([-1, 1]) * rnd.uniform(1.6, 5); bz = rnd.uniform(-0.5, 2.8); bs = rnd.uniform(.1, .35)
-        pic.box(bx, bx + bs, 0, bs * .7, bz, bz + bs, rnd.choice(["#5a3a2e", "#3a3632", "#6a5a50"]))
-    pic.top.append('<rect width="1080" height="1920" fill="#a0602a" opacity=".11" style="mix-blend-mode:screen"/>')
+        z = -6 - 28 * k; x = 4.1; lean = rnd.uniform(-.5, .5) if k % 4 == 2 else rnd.uniform(-.12, .12)
+        if k == 5:  # упавший столб
+            rod((x, 0.1, z), (x - 6.5, 0.4, z - 2.5), 0.24, "#2c2520"); prev = None; continue
+        top = (x + lean, 7.4, z)
+        rod((x, 0, z), top, 0.24, "#2c2520")
+        rod((top[0] - 0.8, 6.9, z), (top[0] + 0.8, 6.9, z), 0.12, "#2c2520")
+        if prev and k != 9:
+            for dx in (-0.7, 0.7):
+                sag(pic, (prev[0] + dx, 6.95, prev[2]), (top[0] + dx, 6.95, z), col=fg("#1a1614", dep(x, 7, z)), w=1.6, drop=0.9)
+        elif prev and k == 9:  # оборванный провод висит до земли
+            A = cam.p(prev[0] + 0.7, 6.95, prev[2]); B = cam.p(prev[0] + 2.0, 0.0, prev[2] - 4)
+            pic.raw(A[2], f'<path d="M{A[0]:.1f} {A[1]:.1f} Q{A[0] + 10:.1f} {B[1]:.1f} {B[0]:.1f} {B[1]:.1f}" fill="none" stroke="{fg("#1a1614", A[2])}" stroke-width="1.6"/>')
+        prev = top
+
+    # сгоревшая машина на обочине
+    fbox(-4.6, -2.8, 0.25, 1.0, -46, -50.2, "#5a3626"); fbox(-4.4, -3.0, 1.0, 1.55, -47, -49, "#4a2c20")
+    for wz in (-46.8, -49.4):
+        fbox(-4.75, -4.55, 0, 0.5, wz - .3, wz + .3, "#1c1816", stroke=False)
+
+    # деревня: от домов остались печи и трубы
+    for k, (X, Z) in enumerate(((-15, -24), (-24, -40), (16, -46), (-12, -62), (27, -70), (-30, -88), (13, -96), (-18, -118), (34, -128),
+                                (-40, -150), (22, -160), (-8, -185), (46, -200), (-55, -215), (8, -240))):
+        chimney(X, Z, 40 + k, stove=k % 3 != 2, frame=2 if k < 5 else 1)
+    for k, (X, Z, h) in enumerate(((-7, -16, 6.5), (10, -30, 7.5), (-21, -52, 7), (21, -84, 8), (-6, -105, 6.5), (-34, -130, 7.5), (30, -175, 7), (-26, -260, 7))):
+        tree(X, Z, h, 70 + k)
+
+    # дом деда справа: фундамент, обломок стены, печь с трубой, рыхлый обгоревший каркас
+    HX0, HX1, HZ0, HZ1 = 4.6, 11.8, -13.5, -5.5
+    fbox(HX0, HX1, 0, 0.45, HZ0, HZ1, "#6a5e55"); BLOCK.append((HX0, HX1, HZ0, HZ1))
+    jwall(HX0, HX0 + 2.6, HZ1 - 0.2, 1.6, "#7a6a5e", 5)
+    fbox(7.4, 9.0, 0.45, 2.0, -10.2, -8.8, "#8c857c"); fbox(8.0, 8.55, 2.0, 6.6, -9.8, -9.25, "#7a4436")
+    fbox(8.0, 8.55, 6.45, 6.6, -9.8, -9.25, "#3a2a24")
+    for (px, pz, ph) in ((HX0 + .1, HZ1 - .1, 3.1), (HX1 - .1, HZ1 - .1, 1.6), (HX0 + .1, HZ0 + .1, 2.6), (HX1 - .1, HZ0 + .1, 3.0), (HX0 + 3.4, HZ1 - .1, 2.2)):
+        rod((px, 0.45, pz), (px, ph, pz), 0.2, "#1f1a17")
+    rod((HX0 + .1, 3.0, HZ1 - .1), (HX0 + 3.6, 2.3, HZ1 - .1), 0.16, "#1f1a17")
+    rod((HX0 + .1, 2.9, HZ1 - .1), (HX0 + .1, 2.5, HZ0 + .1), 0.16, "#1f1a17")
+    rod((HX1 - .1, 3.0, HZ0 + .1), (HX1 - 3.5, 0.5, HZ0 + 2.2), 0.15, "#1f1a17")
+    rod((HX0 + 1.5, 0.5, HZ1 - .3), (HX0 + 2.6, 2.8, HZ1 - 2.6), 0.13, "#1f1a17")
+    rod((HX0 + 4.6, 0.5, HZ1 - .2), (HX0 + 5.4, 2.4, HZ1 - 3.4), 0.13, "#1f1a17")
+    sheet((HX0 + 2.0, 0.45, HZ1 + 0.9), (HX0 + 4.4, 0.45, HZ1 + 0.4), (HX0 + 4.2, 1.3, HZ1 - 0.6), (HX0 + 1.9, 1.0, HZ1 - 0.2), "#6e6e6c")
+
+    # забор вдоль дороги слева (обгорелые штакетины)
+    x = -2.6; z = -4.6  # забор начинается за гаражом, не из плиты
+    while z > -40:
+        if rnd.random() < .45:
+            rod((x, 0, z), (x + rnd.uniform(-.15, .15), rnd.uniform(.3, 1.2), z), 0.07, "#2e2722")
+        z -= 0.45
+
+    # ГАРАЖ, под которым бункер: бетонный пол, угол стены, гнутые стойки, листы, балки, открытый люк
+    GX0, GX1, GZ0, GZ1 = -7.5, -1.4, -4.0, 6.5
+    fbox(GX0, GX1, 0, 0.15, GZ0, GZ1, "#8d877d")
+    sl = [cam.p(x_, 0.15, z_) for x_, z_ in ((GX0, GZ0), (GX1, GZ0), (GX1, min(GZ1, cam.z - 0.3)), (GX0, min(GZ1, cam.z - 0.3)))]
+    if "stain" not in "".join(pic.defs):
+        pic.defs.append('<filter id="stain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.04" numOctaves="5" seed="4"/>'
+                        '<feColorMatrix values="0 0 0 0 .1  0 0 0 0 .09  0 0 0 0 .08  0 0 0 -2.0 1.05"/><feComposite in2="SourceAlpha" operator="in"/></filter>')
+    pic.raw(max(q[2] for q in sl) - 0.002, f'<polygon points="{" ".join(f"{q[0]:.1f},{q[1]:.1f}" for q in sl)}" fill="#000" filter="url(#stain)"/>')
+    jwall(GZ0, GZ0 + 3.2, GX0, 2.4, "#6c6560", 12, axis="z")
+    jwall(GX0, GX0 + 2.4, GZ0, 2.2, "#6c6560", 13)
+    rod((GX1, 0.15, GZ0), (GX1 + 0.1, 1.9, GZ0), 0.15, "#4a4c50"); rod((GX1 + 0.1, 1.9, GZ0), (GX1 + 1.0, 2.5, GZ0 + 0.9), 0.15, "#4a4c50")
+    rod((GX0, 0.15, GZ0 + 3.3), (GX0 + 0.4, 2.6, GZ0 + 3.4), 0.15, "#4a4c50")
+    rod((GX1 - 0.2, 0.2, -0.6), (GX1 - 3.8, 0.35, -1.4), 0.13, "#4a4c50")
+    sheet((GX0 + 0.8, 0.15, GZ0 + 0.6), (GX0 + 3.0, 0.15, GZ0 + 0.4), (GX0 + 3.2, 1.4, GZ0 + 0.1), (GX0 + 0.9, 1.6, GZ0 + 0.3), "#7a4a32")
+    sheet((GX0 + 2.6, 0.15, GZ0 + 2.6), (GX0 + 4.8, 0.3, GZ0 + 1.9), (GX0 + 5.2, 0.35, GZ0 + 3.1), (GX0 + 3.0, 0.18, GZ0 + 3.6), "#6a6a68")
+    sheet((GX1 + 0.4, 0.0, GZ1 - 0.5), (GX1 + 1.9, 0.0, GZ1 - 1.1), (GX1 + 1.6, 0.6, GZ1 - 1.8), (GX1 + 0.3, 0.9, GZ1 - 1.0), "#8a5638", ribs=5)
+    rod((GX0 + 1.0, 0.2, 0.4), (GX0 + 3.6, 0.6, -0.8), 0.13, "#231d19")
+    rod((GX0 + 0.5, 1.4, GZ0 + 0.2), (GX0 + 3.6, 0.2, GZ0 + 1.6), 0.12, "#231d19")
+    for k in range(9):
+        a = (rnd.uniform(GX0 + .3, GX1 - .3), 0.152, rnd.uniform(GZ0 + 1, GZ1 - .3)); b = (a[0] + rnd.uniform(-1.2, 1.2), 0.152, a[2] + rnd.uniform(-1.2, 1.2))
+        cs_ = clipseg(a, b)
+        if not cs_:
+            continue
+        A, B = cs_; pic.raw(max(A[2], B[2]) - .05, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#3e3a35" stroke-width="{max(1, .02 * cam.f / A[2]):.1f}"/>')
+    for k in range(10):
+        zz = rnd.uniform(GZ0, GZ1)
+        if cam.z - zz < 1.5:
+            continue
+        q = cam.p(rnd.uniform(GX0, GX1), 0.16, zz); rx = rnd.uniform(.3, .9) * cam.f / q[2]
+        pic.raw(q[2] - .04, f'<ellipse cx="{q[0]:.1f}" cy="{q[1]:.1f}" rx="{rx:.1f}" ry="{rx * cam.y / q[2]:.1f}" fill="#beb3a2" opacity=".55"/>')
+    # открытый люк в полу: кольцо, тёмный провал, крышка стоит на петле
+    HXc, HZc, R = -3.4, 1.6, 0.42
+    BLOCK.append((HXc - 0.7, HXc + 0.7, HZc - 0.9, HZc + 0.6))
+    ring = [(HXc + math.cos(a) * R, 0.17, HZc + math.sin(a) * R) for a in [k / 40 * math.tau for k in range(40)]]
+    fpoly([(HXc + math.cos(a) * (R + .12), 0.16, HZc + math.sin(a) * (R + .12)) for a in [k / 40 * math.tau for k in range(40)]], "#5a5e62")
+    fpoly(ring, "#0c0b0a")
+    lid = [(HXc + math.cos(a) * R, 0.17 + R + math.sin(a) * R, HZc - R - 0.08) for a in [k / 40 * math.tau for k in range(40)]]
+    fpoly(lid, "#6a6f74")
+    for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
+        rod((HXc, 0.17 + R, HZc - R - 0.12), (HXc + math.cos(a) * R * .6, 0.17 + R + math.sin(a) * R * .6, HZc - R - 0.12), 0.03, "#3a3d40")
+    # обломки: лежат на земле или на плите, не внутри фундаментов, не на люке и не под ногами героя
+    on_slab = lambda X, Z: GX0 < X < GX1 and GZ0 < Z < GZ1
+    BLOCK_SLAB = BLOCK[:]
+    n = 0
+    while n < 70:
+        bx = rnd.uniform(-7, 7); bz = rnd.uniform(-6, cam.z - 2.0); bs = rnd.uniform(.08, .4)
+        if (-1.2 < bx < 2.6 and rnd.random() < .7) or blocked(bx, bz, 0.5):
+            continue
+        n += 1; y0 = 0.15 if on_slab(bx, bz) else 0.0
+        kind = rnd.random()
+        if kind < .5:
+            fbox(bx, bx + bs, y0, y0 + bs * .5, bz, bz + bs * .6, rnd.choice(["#7a4436", "#6a5a50", "#5a504a"]))
+        else:
+            L = rnd.uniform(.4, 1.2); ang = rnd.uniform(0, math.pi)
+            ex, ez = bx + L * math.cos(ang), bz + L * math.sin(ang)
+            if blocked(ex, ez, 0.3) or on_slab(bx, bz) != on_slab(ex, ez):
+                continue
+            rod((bx, y0 + 0.03, bz), (ex, y0 + 0.03, ez), 0.06, "#231d19")
+    # сухая трава пучками: по обочинам, на полосе посреди старой дороги, в полях; не на плитах и фундаментах
+    BLOCK.append((GX0, GX1, GZ0, GZ1))
+    for k in range(260):
+        Z = -math.exp(rnd.uniform(math.log(1.0), math.log(70))) + cam.z - 1.0
+        X = rnd.choice([0.9 + rnd.uniform(-.45, .45), rnd.uniform(-1.9, -1.2), rnd.uniform(3.3, 4.0), rnd.uniform(-14, 18)])
+        if blocked(X, Z, 0.3) or cam.z - Z < 2.5:
+            continue
+        q = cam.p(X, 0, Z); hgt = rnd.uniform(.12, .35) * cam.f / q[2]; c_ = fg(rnd.choice(["#7a6e52", "#5e5440", "#8a7c5c"]), q[2])
+        sw_ = max(.6, .012 * cam.f / q[2]); st = ""
+        for j in range(rnd.randint(4, 8)):
+            a_ = rnd.uniform(-.6, .6); hh = hgt * rnd.uniform(.6, 1)
+            st += f'<path d="M{q[0]:.1f} {q[1]:.1f} q{a_ * hh * .3:.1f} {-hh * .6:.1f} {a_ * hh:.1f} {-hh:.1f}" fill="none" stroke="{c_}" stroke-width="{sw_:.1f}" stroke-linecap="round"/>'
+        pic.raw(q[2] - 0.01, st)
+    pic.top.append('<rect width="1080" height="1920" fill="#a0602a" opacity=".06" style="mix-blend-mode:screen"/>')
     return pic

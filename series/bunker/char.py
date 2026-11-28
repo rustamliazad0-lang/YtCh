@@ -164,15 +164,40 @@ def stubble_dots(cx, cy, side=False, n=46, seed=5):
     return s
 
 
+def _lobes(cx, cy, a0, a1, n, r0, amp, seed):
+    """Контур шапки волос волнами: n прядей от угла a0 до a1 (градусы, экран), каждая выпирает наружу."""
+    rnd = random.Random(seed); P = lambda a, r: (cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+    x, y = P(a0, r0 - 4); d = f"M{x:.1f} {y:.1f}"
+    for k in range(n):
+        am = a0 + (a1 - a0) * (k + 0.5) / n; ae = a0 + (a1 - a0) * (k + 1) / n
+        qx, qy = P(am + rnd.uniform(-3, 3), r0 + amp * rnd.uniform(.75, 1.25)); ex, ey = P(ae, r0 - (4 if k == n - 1 else 0))
+        d += f" Q{qx:.1f} {qy:.1f} {ex:.1f} {ey:.1f}"
+    return d
+
+
 def hair_front(L, cx, cy, back=False):
     h, c = L["hair"], L["hairc"]; Rr = R + 4; s = ""
-    if h == "messy" and not back:  # объём сверху и чёлка короткими прядями (как в части 1, но спокойнее)
-        Rm = R + 6
-        arc = [(cx + Rm * math.cos(math.radians(a)), cy - 2 + Rm * math.sin(math.radians(a))) for a in range(172, 369, 6)]
-        fringe = [(cx + 72, cy - 6), (cx + 63, cy - 36), (cx + 50, cy - 48), (cx + 40, cy - 42), (cx + 28, cy - 54), (cx + 16, cy - 46),
-                  (cx + 2, cy - 56), (cx - 12, cy - 47), (cx - 24, cy - 57), (cx - 36, cy - 48), (cx - 50, cy - 54), (cx - 62, cy - 36), (cx - 72, cy - 6)]
-        s += f'<polygon points="{pts(arc + fringe)}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
-        s += "".join(f'<path d="M{cx + x} {cy - 70} q{d} 14 {d * 2} 24" fill="none" stroke="{shade(c, 1.6)}" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>' for x, d in ((-30, 4), (6, 5), (34, 4)))
+    if h == "messy":  # объёмная шапка волос: верх волнами-прядями, чёлка уходит набок, тень под чёлкой, блики
+        hl, dk = shade(c, 1.75), shade(c, .62)
+        if back:
+            top = _lobes(cx, cy - 4, 165, 375, 7, R + 5, 10, 3)
+            d = top + f" L{cx + 70} {cy + 26} Q{cx + 52} {cy + 50} {cx + 30} {cy + 40} Q{cx + 14} {cy + 54} {cx} {cy + 44} Q{cx - 16} {cy + 54} {cx - 30} {cy + 40} Q{cx - 52} {cy + 50} {cx - 70} {cy + 26} Z"
+            s += f'<path d="{d}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+            s += "".join(f'<path d="M{cx + x} {cy - 52} q{q_} 26 {q_ * .4:.1f} 60" fill="none" stroke="{dk}" stroke-width="3" stroke-linecap="round" opacity=".7"/>' for x, q_ in ((-34, -8), (-6, 4), (24, 9)))
+            s += f'<path d="M{cx - 40} {cy - 70} Q{cx} {cy - 92} {cx + 36} {cy - 72}" fill="none" stroke="{hl}" stroke-width="5" stroke-linecap="round" opacity=".45"/>'
+            return s
+        top = _lobes(cx, cy - 4, 190, 350, 6, R + 6, 13, 1)
+        # чёлка справа налево: пряди изогнуты и уходят влево, кончики выше бровей
+        d = top + f" L{cx + 74} {cy - 12} Q{cx + 70} {cy - 34} {cx + 50} {cy - 40}"
+        for rx_, tx_, ty_ in ((48, 22, -38), (22, -4, -42), (-4, -32, -38), (-30, -58, -32)):
+            d += f" Q{cx + rx_ - 2} {cy - 58} {cx + rx_ - 6} {cy - 62} Q{cx + tx_ + 14} {cy + ty_ - 10} {cx + tx_} {cy + ty_}"
+        d += f" Q{cx - 70} {cy - 26} {cx - 74} {cy - 10} Z"
+        s += f'<path d="M{cx + 60} {cy - 36} L{cx + 30} {cy - 38} L{cx + 4} {cy - 40} L{cx - 22} {cy - 38} L{cx - 50} {cy - 34}" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity=".12"/>'
+        s += f'<path d="{d}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+        s += "".join(f'<path d="M{cx + x0} {cy - y0} Q{cx + x1} {cy - y1} {cx + x2} {cy - y2}" fill="none" stroke="{dk}" stroke-width="3" stroke-linecap="round" opacity=".8"/>'
+                     for x0, y0, x1, y1, x2, y2 in ((36, 72, 44, 60, 34, 46), (8, 78, 16, 64, 6, 48), (-20, 78, -16, 62, -24, 46), (-44, 68, -42, 56, -50, 44)))
+        s += f'<path d="M{cx - 44} {cy - 72} Q{cx - 6} {cy - 96} {cx + 40} {cy - 76}" fill="none" stroke="{hl}" stroke-width="6" stroke-linecap="round" opacity=".45"/>'
+        s += f'<path d="M{cx - 30} {cy - 80} q8 -6 18 -6 M{cx + 14} {cy - 86} q8 0 16 4" fill="none" stroke="{hl}" stroke-width="3" stroke-linecap="round" opacity=".6"/>'
         return s
     if h == "messy":
         h = "short"
@@ -345,10 +370,15 @@ def head_side(L, F, blink=False, talk=0.0):
         s += f'<path d="M{cx - 20} {cy + 10} Q{cx - 10} {cy + 80} {cx + 40} {cy + 82} Q{cx + 70} {cy + 60} {cx + 72} {cy + 30} L{cx + 40} {cy + 32} Q{cx + 10} {cy + 34} {cx - 20} {cy + 10} Z" fill="{L["beard"]}" stroke="{INK}" stroke-width="{FINE}"/>'
     Rr = R + 4
     if h == "messy":
-        Rm = R + 8
-        arc = [(cx + Rm * math.cos(math.radians(a)), cy - 3 + Rm * math.sin(math.radians(a))) for a in range(140, 326, 8)]
-        line = [(cx + 58, cy - 40), (cx + 44, cy - 34), (cx + 36, cy - 46), (cx + 20, cy - 36), (cx + 6, cy - 44), (cx - 14, cy - 12), (cx - 40, cy + 22), (cx - 58, cy + 48)]
-        s += f'<polygon points="{pts(arc + line)}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+        top = _lobes(cx, cy - 4, 148, 326, 6, R + 6, 13, 2)
+        fr = [(cx + 64, cy - 34), (cx + 50, cy - 34), (cx + 46, cy - 52), (cx + 28, cy - 40), (cx + 22, cy - 56), (cx + 4, cy - 46),
+              (cx - 10, cy - 26), (cx - 22, cy + 4), (cx - 38, cy + 38), (cx - 58, cy + 42)]
+        d = top + "".join(f" L{x:.1f} {y:.1f}" for x, y in fr) + " Z"
+        s += f'<path d="{d}" fill="{c}" stroke="{INK}" stroke-width="{SW}" stroke-linejoin="round"/>'
+        dk, hl = shade(c, .62), shade(c, 1.75)
+        s += "".join(f'<path d="M{cx + x0} {cy - y0} Q{cx + x1} {cy - y1} {cx + x2} {cy - y2}" fill="none" stroke="{dk}" stroke-width="3" stroke-linecap="round" opacity=".8"/>'
+                     for x0, y0, x1, y1, x2, y2 in ((28, 74, 40, 60, 36, 44), (-10, 78, 2, 62, -4, 46), (-44, 62, -40, 36, -50, 10)))
+        s += f'<path d="M{cx - 50} {cy - 64} Q{cx - 6} {cy - 98} {cx + 40} {cy - 78}" fill="none" stroke="{hl}" stroke-width="6" stroke-linecap="round" opacity=".45"/>'
     elif h in ("short", "long", "tails", "bun", "buzz"):
         arc = [(cx + Rr * math.cos(math.radians(a)), cy + Rr * math.sin(math.radians(a))) for a in range(140, 322, 8)]
         line = [(cx + 46, cy - 50), (cx + 12, cy - 40), (cx - 14, cy - 12), (cx - 40, cy + 22), (cx - 58, cy + 48)]

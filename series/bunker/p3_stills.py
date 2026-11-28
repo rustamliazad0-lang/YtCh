@@ -69,7 +69,7 @@ files.append(save("2_shestero", p, hud("ДЕНЬ 540") + pill("6 × 3 = 18 ПО�
 I.FILL, I.CAL_MARKS = 1.0, 22
 c = I.Cam(0.4, 1.15, 0.9, 0, .05, 760); p = I.techroom(c, t=1.3, manual=True)
 AI.put(p, person("friend", view="front", face="tired", arms="crank", t=1.3, rim="#ffc890"), -0.1 + 0.4575, -2.65, dz=-0.5)
-AI.put(p, person("hero", view="front", face="serious", rim="#ffc890"), -1.3, -1.4)
+AI.put(p, person("hero", view="front", face="serious", rim="#ffc890"), -0.75, -1.5)
 files.append(save("3_fvu_ruki", p, hud("ДЕНЬ 540", "ВОЗДУХ", "y") + cap("ВОЗДУХ КРУТЯТ *РУКАМИ*", 1300), **KW))
 
 # 4. Еда под замком
@@ -112,14 +112,17 @@ c = I.Cam(1.0, 1.4, -2.35, 0, 1.3, 1000); p = I.bunker_up(c, outside="ash")
 files.append(save("8_lyuk", p, hud("ДЕНЬ 540") + cap("НО ЭТО *НЕ СОЛНЦЕ*", 1180) + poll() + pill("ВЫХОДИТЬ?", "w", 1), sky="#0c0a0a", particles=("ash", 60), vignette=0.6, grain=0))
 
 # 9. Снаружи: герой, плохо
-c = I.Cam(0.0, 1.4, 4.0, 0, .02, 760); p = I.wasteland(c)
-AI.put(p, person("hero", view="front", face="anxious", arms="head", rim="#d8a070"), 0.0, 1.2)
-files.append(save("9_snaruzhi", p, hud("ДЕНЬ 540", "СНАРУЖИ") + cap("ГОЛОВА *КРУЖИТСЯ*", 1300), sky="#3a322e", particles=("ash", 260), vignette=0.65, grain=0))
+c = I.Cam(1.0, 1.4, 3.4, 0, 0, 760, 540, 860); p = I.wasteland(c, clear=((1.0, 0.8, 0.6),))
+AI.put(p, person("hero", view="front", face="anxious", arms="head", rim="#d8a070"), 1.0, 0.8)
+files.append(save("9_snaruzhi", p, hud("ДЕНЬ 540", "СНАРУЖИ") + cap("ГОЛОВА *КРУЖИТСЯ*", 1500), sky="#3a322e", particles=("ash", 260), vignette=0.65, grain=0))
 
 # 10. Снаружи: общий план
-c = I.Cam(0.0, 3.4, 6.5, 0, -.07, 700); p = I.wasteland(c)
-AI.put(p, person("hero", view="back", rim="#d8a070"), 0.6, 2.0)
-files.append(save("10_gorod", p, hud("ДЕНЬ 540", "СНАРУЖИ") + cap("ГОРОДА *БОЛЬШЕ НЕТ*", 1300), sky="#3a322e", particles=("ash", 260), vignette=0.65, grain=0))
+c = I.Cam(-1.9, 1.55, 4.6, 0, 0, 600, 540, 820); p = I.wasteland(c, clear=((0.9, -0.4, 0.6),))
+AI.put(p, person("hero", view="back", rim="#d8a070"), 0.9, -0.4)
+files.append(save("10_gorod", p, hud("ДЕНЬ 540", "СНАРУЖИ") + cap("ГОРОДА *БОЛЬШЕ НЕТ*", 1500), sky="#3a322e", particles=("ash", 260), vignette=0.65, grain=0))
 
+only = os.environ.get("ONLY")
+if only:
+    files = [f for f in files if any(o in f for o in only.split(","))]
 subprocess.run(["node", os.path.join(HERE, "render_frames.js"), "--png", *files], check=True)
 print(len(files), "кадров")

@@ -48,6 +48,8 @@
 | Идеи следующих роликов | `series/ideas-2026-11-25.md` |
 | Разбор референсов «После вспышки» и Yellow Croco: что берём в стиль | `notes/references-2026-11-28.md` |
 | Часть 3: длинный сюжет, цифры по темам и длине (@ai_earn_ru) | `notes/part3-plan-2026-11-28.md` |
+| Список тем серий: Бункер, Блэкаут, Остров, Зомби, Выживание (2026-11-28) | `series/topics-2026-11-28.md` |
+| Земля пустоши попиксельно с перспективой | `series/bunker/ground.py` (вызывает `illus.wasteland`) |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
