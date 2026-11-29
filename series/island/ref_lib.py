@@ -279,3 +279,23 @@ def grass(x, y, h, n=9, col=("#6a9a4a", "#3a6a3a"), seed=3):
         a = r.uniform(-0.5, 0.5); hh = h * r.uniform(.6, 1); ex = x + math.sin(a) * hh; ey = y - math.cos(a) * hh
         out += f'<path d="M{x + r.uniform(-8, 8):.0f} {y} Q{x + math.sin(a) * hh * .3:.0f} {y - hh * .6:.0f} {ex:.0f} {ey:.0f}" fill="none" stroke="{col[i % 2]}" stroke-width="{r.uniform(3, 6):.1f}" stroke-linecap="round"/>'
     return out
+
+
+def bush(x, y, w, h, cols=("#5a9a5a", "#3e7a4a", "#24503a"), seed=1, n=None, sun=1):
+    """Большой куст из отдельных листочков: купол, каждый лист — заострённый овал с жилкой; сверху и со стороны
+    солнца светлые, снизу и в глубине тёмные. Без контура."""
+    r = random.Random(seed); n = n or int(w * h / 900) + 40
+    out = f'<path d="M{x - w / 2:.0f} {y} C{x - w / 2:.0f} {y - h * .9:.0f} {x + w / 2:.0f} {y - h * .9:.0f} {x + w / 2:.0f} {y} Z" fill="{cols[2]}"/>'
+    leaves = []
+    for i in range(n):
+        a = r.uniform(math.pi, 2 * math.pi); rr = math.sqrt(r.random())
+        lx = x + math.cos(a) * w / 2 * rr; ly = y + math.sin(a) * h * rr * .95
+        light = (-(ly - y) / h) * .6 + (sun * (lx - x) / w) * .4 + r.uniform(-.15, .15)
+        leaves.append((ly, lx, light))
+    leaves.sort(key=lambda q: -q[0] * 0 + q[2])  # тёмные (внутри) раньше, светлые поверх
+    for ly, lx, light in leaves:
+        c = cols[0] if light > .35 else cols[1] if light > .05 else cols[2]
+        sz = r.uniform(.035, .06) * w; ang = r.uniform(0, 360)
+        out += (f'<g transform="translate({lx:.1f} {ly:.1f}) rotate({ang:.0f})"><path d="M0 {-sz:.1f} C{sz * .55:.1f} {-sz * .4:.1f} {sz * .45:.1f} {sz * .5:.1f} 0 {sz:.1f} C{-sz * .45:.1f} {sz * .5:.1f} {-sz * .55:.1f} {-sz * .4:.1f} 0 {-sz:.1f} Z" fill="{c}"/>'
+                f'<path d="M0 {-sz * .8:.1f} L0 {sz * .8:.1f}" stroke="{cols[2] if c != cols[2] else cols[1]}" stroke-width="{max(.6, sz * .06):.1f}" opacity=".6"/></g>')
+    return out

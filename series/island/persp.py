@@ -77,9 +77,7 @@ def scene(cam, t=0.0, sun_az=0.35, sun_el=0.09, palms=None, jungle=True, extra=N
                 if d > 7.0:
                     hp = hh * cam.f / d; haze = min(.85, d / 260)
                     c1, c2 = mix("#3e6a4e", HAZE, haze), mix("#18302e", HAZE, haze)
-                    sv = f'<path d="M{x0 - hp * .5:.1f} {y0:.1f} C{x0 - hp * .55:.1f} {y0 - hp * .35:.1f} {x0 + hp * .55:.1f} {y0 - hp * .35:.1f} {x0 + hp * .5:.1f} {y0:.1f} Z" fill="{c2}"/>'
-                    for q in range(9):
-                        sv += L.big_leaf(x0 + rnd.uniform(-.6, .6) * hp, y0 - hp * rnd.uniform(.05, .35), hp * rnd.uniform(.18, .32), rnd.uniform(-70, 70), col=(c1, c2), kind=rnd.choice(["banana", "monstera"]), split=False)
+                    sv = L.bush(x0, y0, hp * 1.3, hp * .8, cols=(mix("#6aa86a", HAZE, haze), mix("#3e7a4e", HAZE, haze), mix("#1e4436", HAZE, haze)), seed=k * 7 + j, n=int(min(260, 40 + hp * 1.2)))
                     items.append((d, sv))
             if k % 2 == 0:
                 X = jx + rnd.uniform(1, 3); hh = rnd.uniform(8, 11)
