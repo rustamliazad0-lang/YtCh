@@ -39,10 +39,24 @@ def scene(cam, t=0.0, sun_az=0.35, sun_el=0.09, palms=None, jungle=True, extra=N
     rnd = random.Random(2)
     for k in range(5):  # облака на небе (экранные, но за горой)
         body += f'<g transform="translate(0 0) scale(1 .7)">' + L.cloud(rnd.uniform(0, 1080), hy * rnd.uniform(.2, .9) / .7, rnd.uniform(.7, 1.4), top="#ffd8c4", bot="#b07a8a", op=.6, seed=k) + '</g>'
-    # гора острова вдали слева, в дымке
-    pts = [(-900, 0, -480)] + [(x, 40 + 90 * math.exp(-((x + 160) / 240) ** 2) + 12 * math.sin(x / 40), -480) for x in range(-900, 300, 30)] + [(300, 0, -480)]
-    P = [cam.p(*q) for q in pts]
-    body += f'<polygon points="{" ".join(f"{a:.1f},{b:.1f}" for a, b, _ in P)}" fill="{mix("#3a3a6a", HAZE, .55)}"/>'
+    # гора острова вдали: силуэт с гребнями, освещённый склон к солнцу, теневой склон, лес пятнами, дымка у подножия
+    def prof(x):
+        return 40 + 120 * math.exp(-((x + 180) / 200) ** 2) + 50 * math.exp(-((x - 40) / 120) ** 2) + 10 * math.sin(x / 23) + 6 * math.sin(x / 9)
+    xs = list(range(-900, 320, 12))
+    P = [cam.p(-900, 0, -480)] + [cam.p(x, prof(x), -480) for x in xs] + [cam.p(320, 0, -480)]
+    gm = R.uid("mt")
+    defs += R.lin(gm, [(0, mix("#4a4a7a", HAZE, .35)), (1, mix("#2e2c58", HAZE, .55))])
+    body += f'<polygon points="{" ".join(f"{a:.1f},{b:.1f}" for a, b, _ in P)}" fill="url(#{gm})"/>'
+    lit = [cam.p(x, prof(x), -479) for x in xs if x > -180] + [cam.p(x, prof(x) * 0.35, -479) for x in reversed(xs) if x > -180]
+    body += f'<polygon points="{" ".join(f"{a:.1f},{b:.1f}" for a, b, _ in lit)}" fill="{mix("#c88a7a", HAZE, .4)}" opacity=".55"/>'
+    for i in range(6):  # гребни-кулуары
+        x0 = -500 + i * 110; A, B = cam.p(x0, prof(x0) - 4, -479), cam.p(x0 + 50, 8, -479)
+        body += f'<path d="M{A[0]:.1f} {A[1]:.1f} Q{(A[0] + B[0]) / 2 - 6:.1f} {(A[1] + B[1]) / 2:.1f} {B[0]:.1f} {B[1]:.1f}" fill="none" stroke="{mix("#2a2850", HAZE, .5)}" stroke-width="2" opacity=".6"/>'
+    for i in range(70):
+        x0 = rnd.uniform(-850, 300); y0 = rnd.uniform(4, prof(x0) * .7); q = cam.p(x0, y0, -479)
+        body += f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{rnd.uniform(1.5, 3.5):.1f}" fill="{mix("#2e4a44", HAZE, .55)}" opacity=".8"/>'
+    A, B = cam.p(-900, 0, -479), cam.p(320, 12, -479)
+    body += f'<rect x="0" y="{B[1]:.1f}" width="1080" height="{A[1] - B[1] + 2:.1f}" fill="{HAZE}" opacity=".35"/>'
     for (ix, iw, ih) in ((260, 60, 9), (420, 26, 5), (-60, 40, 6)):  # скалистые островки у горизонта
         A, B, C_ = cam.p(ix - iw, 0, -900), cam.p(ix, ih, -900), cam.p(ix + iw, 0, -900)
         body += f'<path d="M{A[0]:.1f} {A[1]:.1f} Q{B[0] - (C_[0] - A[0]) * .2:.1f} {B[1]:.1f} {B[0]:.1f} {B[1]:.1f} Q{B[0] + (C_[0] - A[0]) * .25:.1f} {B[1] + 2:.1f} {C_[0]:.1f} {C_[1]:.1f} Z" fill="{mix("#3a3460", HAZE, .6)}"/>'
@@ -60,12 +74,12 @@ def scene(cam, t=0.0, sun_az=0.35, sun_el=0.09, palms=None, jungle=True, extra=N
             for j in range(2):
                 X = jx - j * 3.5 - rnd.uniform(0, 2); hh = rnd.uniform(6, 10)
                 x0, y0, d = cam.p(X, 0, Z)
-                if d > 1.0:
+                if d > 7.0:
                     hp = hh * cam.f / d; haze = min(.85, d / 260)
                     c1, c2 = mix("#3e6a4e", HAZE, haze), mix("#18302e", HAZE, haze)
-                    sv = f'<path d="M{x0 - hp * .7:.1f} {y0:.1f} C{x0 - hp * .8:.1f} {y0 - hp * .6:.1f} {x0 + hp * .8:.1f} {y0 - hp * .6:.1f} {x0 + hp * .7:.1f} {y0:.1f} Z" fill="{c2}"/>'
-                    for q in range(5):
-                        sv += L.big_leaf(x0 + rnd.uniform(-.5, .5) * hp, y0 - hp * rnd.uniform(.05, .2), hp * rnd.uniform(.55, .9), rnd.uniform(-60, 60), col=(c1, c2), kind=rnd.choice(["banana", "monstera"]), split=False)
+                    sv = f'<path d="M{x0 - hp * .5:.1f} {y0:.1f} C{x0 - hp * .55:.1f} {y0 - hp * .35:.1f} {x0 + hp * .55:.1f} {y0 - hp * .35:.1f} {x0 + hp * .5:.1f} {y0:.1f} Z" fill="{c2}"/>'
+                    for q in range(9):
+                        sv += L.big_leaf(x0 + rnd.uniform(-.6, .6) * hp, y0 - hp * rnd.uniform(.05, .35), hp * rnd.uniform(.18, .32), rnd.uniform(-70, 70), col=(c1, c2), kind=rnd.choice(["banana", "monstera"]), split=False)
                     items.append((d, sv))
             if k % 2 == 0:
                 X = jx + rnd.uniform(1, 3); hh = rnd.uniform(8, 11)
@@ -129,7 +143,8 @@ def beach_details(cam, t, rnd):
             X = sx + rnd.uniform(1.5, 12); x0, y0, dd = cam.p(X, 0, Z)
             if dd > .8:
                 rr = rnd.uniform(.3, 1.0) * cam.f / dd; c = mix("#2e2a48", HAZE, haze)
-                out.append((dd, f'<path d="M{x0 - rr:.1f} {y0:.1f} Q{x0 - rr * .6:.1f} {y0 - rr * .9:.1f} {x0:.1f} {y0 - rr:.1f} Q{x0 + rr * .7:.1f} {y0 - rr * .8:.1f} {x0 + rr:.1f} {y0:.1f} Z" fill="{c}"/>'
+                out.append((dd, f'<path d="M{x0 - rr:.1f} {y0:.1f} L{x0 - rr * .7:.1f} {y0 - rr * .7:.1f} L{x0 - rr * .1:.1f} {y0 - rr:.1f} L{x0 + rr * .6:.1f} {y0 - rr * .75:.1f} L{x0 + rr:.1f} {y0:.1f} Z" fill="{c}"/>'
+                                f'<path d="M{x0 - rr * .1:.1f} {y0 - rr:.1f} L{x0 + rr * .6:.1f} {y0 - rr * .75:.1f} L{x0 + rr:.1f} {y0:.1f} L{x0 + rr * .2:.1f} {y0:.1f} Z" fill="{mix("#c88a7a", HAZE, haze)}" opacity=".6"/>'
                                 f'<path d="M{x0 - rr * 1.3:.1f} {y0 + 1:.1f} q{rr * 1.3:.1f} {-rr * .2:.1f} {rr * 2.6:.1f} 0" fill="none" stroke="#fff0e0" stroke-width="{max(1, rr * .12):.1f}" opacity=".8"/>'))
         if rnd.random() < .5:  # кокосы и трава на опушке
             X = jx + rnd.uniform(1, 3); x0, y0, dd = cam.p(X, 0, Z)

@@ -39,14 +39,22 @@ def beach_ground(cam, t=0.0, W=1080, H=1920, res=0.5, night=0.0, wet_all=0.0, su
     sand *= (0.94 + 0.08 * rip * np.clip(1 - foot / 0.2, 0, 1) + 0.1 * (n3 - 0.5))[..., None]
     wet = sstep(-4.5, -0.3, d) + wet_all
     sand = mixc(sand, _hex(P.get("wet", "#b89a68")), np.clip(wet, 0, 1) * 0.75)
+    sheen = sstep(-1.6, -0.2, d) * (1 - sstep(-0.2, 0.0, d))
+    sand = mixc(sand, _hex(P.get("haze", "#cfe9f2")), sheen * 0.45)
     # море
     depth = np.clip(d / 40.0, 0, 1)
     sea = mixc(np.broadcast_to(_hex(P.get("shallow", "#4cc4bc")), X.shape + (3,)).copy(), _hex(P.get("deep", "#1d6a9c")), sstep(0.0, 1.0, depth) ** 0.7)
     wv = fbm(X * 0.25, Z * 1.6 + t * 0.6, 0.5, foot, 5, 21)
     sea *= (0.86 + 0.28 * wv)[..., None]
+    # гребни волн: светлые линии параллельно берегу, идут к берегу, тоньше и бледнее вдали
+    crest = np.sin(d * (2 * math.pi / 7.0) + t * 1.3 + 2.0 * (fbm(X * 0.05, Z * 0.05, 0.5, foot, 2, 51) - 0.5) * math.pi)
+    cr = sstep(0.82, 0.97, crest) * sstep(1.0, 3.0, d) * (1 - sstep(25, 60, d)) * np.clip(1.0 - foot / 0.4, 0, 1)
+    sea = mixc(sea, _hex(P.get("foam", "#f4fbfa")), cr * 0.55)
+    sea = mixc(sea, _hex(P.get("deep", "#1d6a9c")) * 0.7, (sstep(0.6, 0.8, crest) - sstep(0.8, 0.95, crest)).clip(0, 1) * sstep(1.0, 3.0, d) * 0.25)
     # блики солнца: полоса к солнцу, искры где волна выше порога
     sx_scr = W * sun_x
-    glit = sstep(0.62, 0.72, fbm(X * 0.6 + t * 0.3, Z * 2.5, 1.0, foot, 4, 31)) * np.exp(-((u - sx_scr) / 260.0) ** 2) * (1 - night)
+    glit = sstep(0.58, 0.7, fbm(X * 0.25 + t * 0.3, Z * 3.0, 1.0, foot, 4, 31)) * np.exp(-((u - sx_scr) / (180.0 + 0.25 * (v - y0))) ** 2) * (1 - night)
+    sea = mixc(sea, _hex(P.get("glit", "#ffffff")) * 0.85 + sea * 0.15, np.exp(-((u - sx_scr) / (90.0 + 0.4 * (v - y0))) ** 2) * 0.25 * (1 - night))
     sea = mixc(sea, _hex(P.get("glit", "#ffffff")), glit * 0.85)
     # пена у кромки, бежит туда-сюда
     sw = 0.6 * math.sin(t * 0.9)
