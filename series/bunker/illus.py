@@ -107,7 +107,7 @@ class Pic:
     def raw(self, depth, svg):
         self.items.append((depth, svg))
 
-    def box(self, x0, x1, y0, y1, z0, z1, color, top=None, side=None, stroke=True, emissive=False):
+    def box(self, x0, x1, y0, y1, z0, z1, color, top=None, side=None, stroke=True, emissive=False, depth=None):
         """Ящик: рисуем видимые грани (перед, верх/низ, бок к камере)."""
         c = self.cam
         faces = []
@@ -117,7 +117,7 @@ class Pic:
         if c.y < y0: faces.append(([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], shade(color, 0.7)))
         if c.x < x0: faces.append(([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], side or shade(color, 0.8)))
         if c.x > x1: faces.append(([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], side or shade(color, 0.8)))
-        dmax = max(c.p(x, y, z)[2] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1))
+        dmax = depth if depth is not None else max(c.p(x, y, z)[2] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1))
         for pts, col in faces:
             self.poly(pts, col, stroke, depth=dmax, emissive=emissive)
 

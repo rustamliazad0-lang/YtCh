@@ -45,7 +45,9 @@ def out_svg(pic, t, n=220, dof=None, overlay=""):
 def radio_objs(pic, t, amp=0.0):
     c = pic.cam
     # ящик из досок
-    pic.box(RX - 0.36, RX + 0.36, RY, RY + 0.44, RZ - 0.26, RZ + 0.26, "#6e5238", top="#80603e")
+    dcen = lambda X, Y, Z: c.p(X, Y, Z)[2]
+    d_crate = dcen(RX, RY + 0.22, RZ)
+    pic.box(RX - 0.36, RX + 0.36, RY, RY + 0.44, RZ - 0.26, RZ + 0.26, "#6e5238", top="#80603e", depth=d_crate)
     for k in range(1, 3):
         y = RY + 0.44 * k / 3; A, B = c.p(RX - 0.36, y, RZ + 0.262), c.p(RX + 0.36, y, RZ + 0.262)
         pic.raw(A[2] - 0.02, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="{K}" stroke-width="{max(1, 0.012 * c.f / A[2]):.1f}" opacity=".7"/>')
@@ -53,8 +55,8 @@ def radio_objs(pic, t, amp=0.0):
     pic.poly([(RX - 0.34, RY + 0.442, RZ - 0.24), (RX + 0.1, RY + 0.442, RZ - 0.25), (RX + 0.34, RY + 0.442, RZ + 0.1), (RX - 0.2, RY + 0.442, RZ + 0.24)], "#b4ab9c", stroke=False, emissive=True, op=.8)
     # корпус рации
     y0 = RY + 0.44; x0, x1 = RX - 0.24, RX + 0.24; zf = RZ + 0.13
-    pic.box(x0, x1, y0, y0 + 0.26, RZ - 0.13, zf, "#3e4339", top="#4c5246", side="#30342c")
-    d0 = c.p(RX, y0 + 0.13, zf)[2] - 0.01
+    pic.box(x0, x1, y0, y0 + 0.26, RZ - 0.13, zf, "#3e4339", top="#4c5246", side="#30342c", depth=d_crate - 0.06)
+    d0 = d_crate - 0.07
 
     def q(x, y):
         return c.p(RX + x, y0 + y, zf + 0.002)
@@ -92,9 +94,9 @@ def radio_objs(pic, t, amp=0.0):
     pic.raw(A[2] - 0.05, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="{K}" stroke-width="{max(1.5, 0.014 * c.f / A[2]):.1f}" stroke-linecap="round"/>'
                         f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#8a9096" stroke-width="{max(1, 0.007 * c.f / A[2]):.1f}" stroke-linecap="round"/>')
     # автомобильный аккумулятор рядом на фундаменте: старый, в пепле
-    bx0, bx1, bz0, bz1 = RX + 0.46, RX + 0.78, RZ - 0.1, RZ + 0.1
-    pic.box(bx0, bx1, RY, RY + 0.2, bz0, bz1, "#26282a", top="#9c9486", side="#1c1e20")
-    db = c.p((bx0 + bx1) / 2, RY + 0.1, bz1)[2] - 0.01; sb = c.f / db
+    bx0, bx1, bz0, bz1 = RX + 0.56, RX + 0.88, RZ - 0.1, RZ + 0.1
+    pic.box(bx0, bx1, RY, RY + 0.2, bz0, bz1, "#26282a", top="#9c9486", side="#1c1e20", depth=dcen((bx0 + bx1) / 2, RY + 0.1, (bz0 + bz1) / 2))
+    db = dcen((bx0 + bx1) / 2, RY + 0.1, (bz0 + bz1) / 2) - 0.01; sb = c.f / c.p((bx0 + bx1) / 2, RY + 0.1, bz1)[2]
     lab = c.p(bx0 + 0.03, RY + 0.15, bz1 + 0.002); lab2 = c.p(bx1 - 0.03, RY + 0.06, bz1 + 0.002)
     pic.raw(db, f'<rect x="{lab[0]:.1f}" y="{lab[1]:.1f}" width="{lab2[0] - lab[0]:.1f}" height="{lab2[1] - lab[1]:.1f}" fill="#c8a03a" opacity=".55"/>')
     term = {}

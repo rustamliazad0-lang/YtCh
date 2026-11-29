@@ -3,7 +3,12 @@
 //   node render_frames.js --png a.svg b.svg — сохраняет png рядом
 const { chromium } = require('playwright'); const { spawn } = require('child_process'); const fs = require('fs'); const readline = require('readline');
 // ждём, пока браузер полностью дорисует кадр (иначе в снимок попадают куски прошлого кадра — мерцание)
-const settle = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))));
+const settle = p => p.evaluate(async () => {
+  // большие встроенные картинки (земля, пляж) должны полностью раскодироваться, иначе на снимке они пропадают
+  const hrefs = Array.from(document.querySelectorAll('image')).map(im => im.getAttribute('href') || im.getAttribute('xlink:href')).filter(Boolean);
+  await Promise.all(hrefs.map(h => new Promise(res => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(res, res) : res()); i.onerror = res; i.src = h; })));
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
+});
 const HTML = s => `<html><body style="margin:0;overflow:hidden;background:#000">${s}</body></html>`;
 (async () => {
   const b = await chromium.launch();
