@@ -27,6 +27,18 @@ def put(pic, svg, X, Z, Y=0.0, flip=False, dz=0.0):
     return AI.put(pic, svg, X, Z, Y, flip, dz)
 
 
+def put_in_hatch(pic, svg, X, Z, Y, hx=1.0, hz=-3.0, Hc=2.8, r=0.42):
+    """Герой на лестнице в люке, вид из бункера: ниже потолка виден весь, выше только через проём люка
+    (дальше его закрывают стенки трубы). Так он уходит в трубу и пропадает, а на спуске появляется по частям."""
+    c = pic.cam
+    x, y, d = c.p(X, Y, Z)
+    g = C.place(svg, x, y, c.f / d * M)
+    ly = c.p(X, Hc, Z)[1]
+    hole = " ".join(f"{q[0]:.1f},{q[1]:.1f}" for q in (c.p(hx + math.cos(a) * r, Hc, hz + math.sin(a) * r) for a in [k_ / 48 * math.tau for k_ in range(48)]))
+    cid = C.uid("hh")
+    pic.raw(d, f'<clipPath id="{cid}"><rect x="-2000" y="{ly:.1f}" width="6000" height="8000"/><polygon points="{hole}"/></clipPath><g clip-path="url(#{cid})">{g}</g>')
+
+
 def person(name, **kw):
     return C.person(name, **kw)
 
@@ -159,7 +171,7 @@ def s_climb(t, b, u):
         p = I.bunker(c, hatch_open=True, dim=True, lived=True)
         for n, x, f in (("grandpa", -2.2, "worried"), ("mom", -1.55, "worried"), ("girl", -1.0, "scared"), ("kid", -0.55, "scared"), ("friend", 0.15, "serious")):
             put(p, person(n, view="front", face=f, rim="#c8c0b0", blink=AI.blink(t, x)), x, -2.0)
-        put(p, person("hero", view="back", arms="climb", step=1.0, t=t * 0.9, rim="#c8c0b0"), 1.0, -3.2, lerp(0.7, 1.5, w))
+        put_in_hatch(p, person("hero", view="back", arms="climb", step=1.0, t=t * 0.9, rim="#c8c0b0"), 1.0, -3.2, lerp(0.7, 2.6, ss(w)))
         p.glow(1.0, 2.6, -3.0, 1.4, "#d8d4c8", 0.5)
         I.FILL, I.CAL_MARKS = 1.0, 22
         return p.svg(sky="#101014", particles=("dust", 60), vignette=0.7, grain=0, ptime=t), 0.0, 1.0
@@ -311,8 +323,8 @@ def s_down(t, b, u):
         w = eased(b, t, 0, 1)
         c = hand(I.Cam(0.2, 0.9, 0.6, 0.15, 0.32, 720), t)
         p = I.bunker(c, hatch_open=True, dim=True, lived=True)
-        Y = lerp(1.6, 0.25, ss(w))
-        put(p, person("hero", view="back", arms="climb", step=1.0, t=t * 0.9, rim="#c8c0b0"), 1.0, -3.2, Y)
+        Y = lerp(2.7, 0.25, ss(w))
+        put_in_hatch(p, person("hero", view="back", arms="climb", step=1.0, t=t * 0.9, rim="#c8c0b0"), 1.0, -3.2, Y)
         x, y, d = c.p(1.0, Y + 1.2, -3.15)
         rnd = random.Random(3); ash = ""
         for i in range(30):

@@ -1085,7 +1085,7 @@ def wasteland(cam, t=0.0, clear=(), gres=1.0):
             pic.poly([(x0, y, z), (x1, y, z), (x1, y, z2), (x0, y, z2)], fg(col, d), stroke=False, depth=depth, emissive=True)
             z = z2; step *= 1.22
 
-    def clipseg(a, b, near=1.4):
+    def clipseg(a, b, near=0.4):
         """Отрезок, обрезанный по ближней плоскости камеры: ничего из-за спины не рисуем."""
         A, B = cam.cs(*a), cam.cs(*b)
         if A[2] < near and B[2] < near:
@@ -1283,10 +1283,11 @@ def wasteland(cam, t=0.0, clear=(), gres=1.0):
             continue
         A, B = cs_; pic.raw(max(A[2], B[2]) - .05, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#3e3a35" stroke-width="{max(1, .02 * cam.f / A[2]):.1f}"/>')
     for k in range(10):
-        zz = rnd.uniform(GZ0, GZ1)
-        if cam.z - zz < 1.5:
+        zz = rnd.uniform(GZ0, GZ1); xx = rnd.uniform(GX0, GX1); rr_ = rnd.uniform(.3, .9)
+        q = cam.p(xx, 0.16, zz)
+        if q[2] < 0.6:
             continue
-        q = cam.p(rnd.uniform(GX0, GX1), 0.16, zz); rx = rnd.uniform(.3, .9) * cam.f / q[2]
+        rx = rr_ * cam.f / q[2]
         pic.raw(q[2] - .04, f'<ellipse cx="{q[0]:.1f}" cy="{q[1]:.1f}" rx="{rx:.1f}" ry="{rx * cam.y / q[2]:.1f}" fill="#beb3a2" opacity=".55"/>')
     # открытый люк в полу: кольцо, тёмный провал, крышка стоит на петле
     HXc, HZc, R = -3.4, 1.6, 0.42
@@ -1301,17 +1302,17 @@ def wasteland(cam, t=0.0, clear=(), gres=1.0):
     # обломки: лежат на земле или на плите, не внутри фундаментов, не на люке и не под ногами героя
     on_slab = lambda X, Z: GX0 < X < GX1 and GZ0 < Z < GZ1
     BLOCK_SLAB = BLOCK[:]
+    rnd = random.Random(23)  # обломки и трава привязаны к миру, а не к камере: при движении камеры не перескакивают
     n = 0
     while n < 70:
-        bx = rnd.uniform(-7, 7); bz = rnd.uniform(-6, cam.z - 2.0); bs = rnd.uniform(.08, .4)
+        bx = rnd.uniform(-7, 7); bz = rnd.uniform(-6, 6.0); bs = rnd.uniform(.08, .4)
         if (-1.2 < bx < 2.6 and rnd.random() < .7) or blocked(bx, bz, 0.5):
             continue
         n += 1; y0 = 0.15 if on_slab(bx, bz) else 0.0
-        kind = rnd.random()
+        kind = rnd.random(); L = rnd.uniform(.4, 1.2); ang = rnd.uniform(0, math.pi)
         if kind < .5:
             fbox(bx, bx + bs, y0, y0 + bs * .5, bz, bz + bs * .6, rnd.choice(["#7a4436", "#6a5a50", "#5a504a"]))
         else:
-            L = rnd.uniform(.4, 1.2); ang = rnd.uniform(0, math.pi)
             ex, ez = bx + L * math.cos(ang), bz + L * math.sin(ang)
             if blocked(ex, ez, 0.3) or on_slab(bx, bz) != on_slab(ex, ez):
                 continue
@@ -1319,11 +1320,13 @@ def wasteland(cam, t=0.0, clear=(), gres=1.0):
     # сухая трава пучками: по обочинам, на полосе посреди старой дороги, в полях; не на плитах и фундаментах
     BLOCK.append((GX0, GX1, GZ0, GZ1))
     for k in range(260):
-        Z = -math.exp(rnd.uniform(math.log(1.0), math.log(70))) + cam.z - 1.0
+        rnd = random.Random(1000 + k)
+        Z = -math.exp(rnd.uniform(math.log(1.0), math.log(70))) + 4.0
         X = rnd.choice([0.9 + rnd.uniform(-.45, .45), rnd.uniform(-1.9, -1.2), rnd.uniform(3.3, 4.0), rnd.uniform(-14, 18)])
-        if blocked(X, Z, 0.3) or cam.z - Z < 2.5:
+        q = cam.p(X, 0, Z)
+        if blocked(X, Z, 0.3) or q[2] < 0.8:
             continue
-        q = cam.p(X, 0, Z); hgt = rnd.uniform(.12, .35) * cam.f / q[2]; c_ = fg(rnd.choice(["#7a6e52", "#5e5440", "#8a7c5c"]), q[2])
+        hgt = rnd.uniform(.12, .35) * cam.f / q[2]; c_ = fg(rnd.choice(["#7a6e52", "#5e5440", "#8a7c5c"]), q[2])
         sw_ = max(.6, .012 * cam.f / q[2]); st = ""
         for j in range(rnd.randint(4, 8)):
             a_ = rnd.uniform(-.6, .6); hh = hgt * rnd.uniform(.6, 1)
