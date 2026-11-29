@@ -46,7 +46,7 @@ def mixc(a, b, t):
 
 
 def wasteland_ground(cam, road=(-1.4, 3.4), haze="#a99d8c", fogk=300.0, W=1080, H=1920, slabs=(), res=1.0):
-    hy = cam.vy - cam.f * math.tan(cam.pitch)
+    hy = cam.vy + cam.f * math.tan(cam.pitch)
     y0 = int(max(0, math.floor(hy + 1)))
     u, v = np.meshgrid(np.arange(0, W, 1.0 / res, dtype=np.float32), np.arange(y0, H, 1.0 / res, dtype=np.float32))
     a = (u - cam.vx) / cam.f; b = -(v - cam.vy) / cam.f; c = np.ones_like(a)
