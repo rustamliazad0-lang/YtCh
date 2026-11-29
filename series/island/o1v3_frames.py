@@ -101,7 +101,7 @@ save("03_padenie", s + caption("СВЕТ *ПОГАС*. УДАР", 1240), d)
 d = blur("b14", 14) + blur("b20", 22)
 s = f'<g filter="url(#b14)">{beach_scene(760, 980, (820, 600), clouds=((300, 330, 1.2, 7),))}</g>'
 s += L.sand(1180, cols=("#e2b088", "#b07a62", "#5a3a50"))
-s += '<path d="M700 1240 C820 1180 1000 1170 1120 1200 L1120 1520 C960 1500 820 1480 700 1460 C640 1420 640 1290 700 1240 Z" fill="url(#rdf)"/><path d="M720 1280 C800 1300 860 1300 940 1290" fill="none" stroke="#5a1e34" stroke-width="8" opacity=".5"/>'
+s += '<path d="M760 1200 C860 1150 1000 1150 1120 1180 L1120 1540 C980 1520 860 1500 760 1480 C690 1440 690 1240 760 1200 Z" fill="url(#rdf)"/><path d="M730 1220 C700 1260 700 1440 730 1470 C760 1440 780 1400 790 1340 C780 1280 760 1240 730 1220 Z" fill="#5a1e34"/><path d="M720 1280 C800 1300 860 1300 940 1290" fill="none" stroke="#5a1e34" stroke-width="8" opacity=".5"/>'
 s += f'<g transform="translate(540 1330) rotate(-84) scale(3.2)">{head(0, {"sk": "skf", "rd": "rdf", "hr": "hrf"}, mowgli=False, wv=0.4, face="tired", blood=True)}</g>'
 s = s.replace('<g transform="translate(540 1330)', '<defs>' + lin("skf", [(0, R.SKIN_L), (.5, R.SKIN), (1, R.SKIN_D)], 1, 0, 0, .3) + lin("rdf", [(0, R.RED_L), (1, R.RED_D)]) + lin("hrf", [(0, R.HAIR_L), (1, R.HAIR)]) + '</defs><g transform="translate(540 1330)', 1)
 s += '<path d="M-20 1560 C200 1520 420 1580 640 1540 C820 1510 980 1560 1100 1540 L1100 1600 L-20 1600 Z" fill="#fff6ea" opacity=".55"/>'
@@ -192,7 +192,8 @@ s += ('<g transform="translate(300 1700)"><ellipse cx="0" cy="0" rx="60" ry="36"
       + '<path d="M-50 -10 q-40 -30 -30 -60 q20 10 10 30 Z M50 -10 q40 -30 30 -60 q-20 10 -10 30 Z" fill="#c8502a"/><circle cx="-14" cy="-34" r="6" fill="#111"/><circle cx="14" cy="-34" r="6" fill="#111"/></g>')
 hid = {"sk": "skj", "rd": "rdj", "hr": "hrj"}
 s += '<defs>' + lin("skj", [(0, R.SKIN_L), (.5, R.SKIN), (1, R.SKIN_D)], 0, 0, 1, .3) + lin("rdj", [(0, R.RED_L), (1, R.RED_D)]) + lin("hrj", [(0, R.HAIR_L), (1, R.HAIR)]) + '</defs>'
-s += f'<g transform="translate(760 1150) scale(1.7)">{head(0, hid, mowgli=True, wv=.2, face="calm")}</g>'
+s += '<path d="M560 1700 C560 1520 620 1420 700 1390 C730 1380 750 1360 752 1340 L800 1340 C804 1360 822 1380 852 1390 C930 1420 980 1520 980 1700 Z" fill="url(#rdj)"/><path d="M700 1388 C730 1410 820 1410 852 1388 C830 1360 720 1360 700 1388 Z" fill="#5a1e34"/>'
+s += f'<g transform="translate(776 1150) scale(1.7)">{head(0, hid, mowgli=True, wv=.2, face="calm")}</g>'
 s += f'<g filter="url(#bd2)">{L.big_leaf(1140, 1760, 900, -12, col=("#2e6a3e", "#143a24"), kind="monstera")}</g>'
 save("06b_dzhungli", s + caption("ТАМ ЖИВЁТ *ВСЁ*", 1640), d)
 

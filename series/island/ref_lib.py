@@ -16,46 +16,44 @@ def tex(id_, base_freq=0.9, octaves=3, seed=3, op=0.35, col=(0, 0, 0)):
 
 # ---------- рука, держащая телефон (вид спереди, ладонь за телефоном) ----------
 def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False, nails=True, tremble=0.0):
-    """Телефон в правой руке: четыре пальца обхватывают правый край, большой палец лежит на левом крае экрана,
-    ладонь видна снизу, запястье уходит в рукав. Возвращает svg (в нём сам телефон)."""
+    """Телефон в правой руке, вид спереди. Анатомия: ладонь за телефоном, снизу видна её пятка и запястье в рукаве;
+    справа тыльная часть пальцев, четыре пальца загибаются через правый край, на экране только кончики;
+    большой палец растёт из основания ладони снизу слева и лежит вдоль левого края. Все части одной кистью."""
     gs, gd, gr = uid("hs"), uid("hd"), uid("sl")
     defs = (lin(gs, [(0, SKIN_L), (.55, SKIN), (1, SKIN_D)], 1, 0, 0, 1) + lin(gd, [(0, SKIN), (1, SKIN_D)], 0, 0, 1, 0)
             + lin(gr, [(0, RED_L), (.5, sleeve), (1, RED_D)], 1, 0, 0, 1))
     cid = uid("pc")
-    t = f'translate({x} {y}) rotate({rot}) scale({s})'
-    out = f'<defs>{defs}</defs><g transform="{t}">'
+    out = f'<defs>{defs}</defs><g transform="translate({x} {y}) rotate({rot}) scale({s})">'
     # рукав и запястье
-    out += (f'<path d="M-40 640 C-30 520 -10 430 10 380 L200 400 C190 470 186 560 200 660 Z" fill="url(#{gr})"/>'
-            + (f'<path d="M10 380 l20 16 l18 -12 l22 18 l16 -10 l26 14 l20 -8 l26 12 l22 -6 L200 400" fill="{RED_D}"/>' if torn else
-               f'<path d="M6 384 C70 398 130 404 202 402 L200 430 C130 432 70 426 4 410 Z" fill="{RED_D}" opacity=".8"/>'))
-    out += f'<path d="M30 400 C26 340 40 290 70 250 L210 250 C220 300 214 350 200 400 Z" fill="url(#{gs})"/>'
-    # ладонь за телефоном (видна снизу и справа)
-    out += f'<path d="M20 300 C-10 250 -20 180 0 120 L230 110 C260 170 250 260 210 320 Z" fill="url(#{gd})"/>'
-    out += f'<path d="M150 -200 C200 -210 250 -170 258 -100 C268 0 262 140 240 300 L150 320 Z" fill="url(#{gd})"/>'
+    out += f'<path d="M-10 700 C0 600 20 520 30 470 L230 470 C236 540 240 610 250 700 Z" fill="url(#{gr})"/>'
+    out += (f'<path d="M30 470 l20 14 l18 -12 l22 16 l16 -10 l26 14 l20 -8 l26 12 l22 -6 L230 470" fill="{RED_D}"/>' if torn else
+            f'<path d="M28 470 C90 486 160 488 232 474 L236 500 C160 514 90 512 26 496 Z" fill="{RED_D}" opacity=".8"/>')
+    # единая кисть за телефоном: пятка ладони снизу + тыльная сторона пальцев справа
+    hand = ("M40 480 C20 430 0 380 -20 330 L170 330 L170 -210 C210 -230 262 -200 270 -140 C282 -40 280 120 262 260 C252 360 236 430 230 480 Z")
+    out += f'<path d="{hand}" fill="url(#{gd})"/>'
     # телефон
     out += (f'<rect x="-150" y="-310" width="320" height="640" rx="44" fill="#14141c"/><rect x="-150" y="-310" width="320" height="640" rx="44" fill="none" stroke="#6a6a7a" stroke-width="4"/>'
             f'<clipPath id="{cid}"><rect x="-132" y="-284" width="284" height="588" rx="30"/></clipPath><g clip-path="url(#{cid})"><g transform="translate(-132 -284) scale({284 / 300:.4f} {588 / 600:.4f})">{screen}</g></g>'
-            f'<rect x="-36" y="-298" width="72" height="12" rx="6" fill="#262634"/>'
-            f'<path d="M-120 -270 L-60 -270 L-150 120 Z" fill="#ffffff" opacity=".06"/>')
-    # четыре пальца обхватывают правый край телефона: видны кончики на экране сбоку и фаланги снаружи
-    for i in range(4):
-        fy = -150 + i * 92 + (tremble * math.sin(i * 2.1))
-        ln = 46 - abs(i - 1.2) * 6
-        out += (f'<path d="M168 {fy - 34} C220 {fy - 40} 262 {fy - 14} 258 {fy + 20} C254 {fy + 50} 214 {fy + 56} 168 {fy + 48} Z" fill="url(#{gs})"/>'
-                f'<path d="M232 {fy - 30} q18 6 22 30" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".4"/>'
-                f'<path d="M168 {fy - 26} C150 {fy - 24} {170 - ln} {fy - 18} {176 - ln} {fy} C{172 - ln} {fy + 20} 150 {fy + 34} 168 {fy + 40} Z" fill="url(#{gd})"/>'
-                f'<path d="M206 {fy - 26} q14 22 0 54" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>')
+            f'<rect x="-36" y="-298" width="72" height="12" rx="6" fill="#262634"/><path d="M-120 -270 L-60 -270 L-150 120 Z" fill="#ffffff" opacity=".06"/>')
+    # четыре пальца: каждый одной капсулой от тыльной стороны (справа) через край телефона, кончик на экране
+    for i, (fy, tip) in enumerate(((-170, 128), (-80, 122), (10, 126), (100, 136))):
+        fy += tremble * math.sin(i * 2.1)
+        w_ = 62 - i * 4
+        out += (f'<path d="M262 {fy - w_ / 2} L{tip + w_ / 2} {fy - w_ / 2 + 4} A{w_ / 2} {w_ / 2} 0 0 0 {tip + w_ / 2} {fy + w_ / 2 - 4} L262 {fy + w_ / 2} Z" fill="url(#{gs})"/>'
+                f'<path d="M214 {fy - w_ / 2 + 6} q-6 {w_ / 2 - 6} 0 {w_ - 12}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>'
+                f'<path d="M248 {fy - w_ / 2 + 4} q8 {w_ / 2 - 4} 0 {w_ - 8}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".35"/>')
         if nails:
-            out += f'<ellipse cx="{180 - ln}" cy="{fy + 4}" rx="10" ry="13" fill="#f2d4c0" opacity=".85"/>'
-    # большой палец: от основания ладони снизу слева, лежит на нижнем левом крае экрана
-    out += (f'<path d="M60 250 C10 240 -60 200 -110 150 C-140 120 -138 86 -110 80 C-84 76 -60 104 -30 130 C0 156 30 180 70 200 Z" fill="url(#{gs})"/>'
-            f'<path d="M-118 96 C-120 84 -104 78 -94 86 C-90 96 -100 108 -112 106 Z" fill="#f2d4c0" opacity=".9"/>'
-            f'<path d="M-70 120 q14 6 20 20" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".5"/>'
-            f'<path d="M-40 168 q40 26 100 34" fill="none" stroke="{SKIN_L}" stroke-width="5" opacity=".5" stroke-linecap="round"/>')
+            out += f'<path d="M{tip + 6} {fy - w_ / 2 + 12} A{w_ / 2 - 12} {w_ / 2 - 12} 0 0 0 {tip + 6} {fy + w_ / 2 - 12} L{tip + 24} {fy + w_ / 2 - 14} L{tip + 24} {fy - w_ / 2 + 14} Z" fill="#f4d8c6" opacity=".9"/>'
+    # большой палец: от основания ладони внизу слева вверх вдоль левого края, кончик на экране
+    thumb = ("M-20 330 C-60 320 -110 300 -140 250 C-170 200 -176 150 -160 120 C-148 98 -118 100 -108 126 "
+             "C-96 160 -80 200 -50 230 C-20 260 20 290 60 330 Z")
+    out += f'<path d="{thumb}" fill="url(#{gs})"/>'
+    out += f'<path d="M-150 118 C-150 104 -128 98 -118 110 C-114 124 -128 138 -144 134 Z" fill="#f4d8c6" opacity=".95"/>'
+    out += f'<path d="M-130 200 q18 6 30 22" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".5"/><path d="M-60 300 q40 10 90 4" fill="none" stroke="{SKIN_L}" stroke-width="5" opacity=".5" stroke-linecap="round"/>'
     if dirt:
         rnd = random.Random(4)
-        out += "".join(f'<ellipse cx="{rnd.uniform(-80, 220):.0f}" cy="{rnd.uniform(60, 380):.0f}" rx="{rnd.uniform(6, 22):.0f}" ry="{rnd.uniform(3, 9):.0f}" fill="#5a3e2e" opacity="{dirt * rnd.uniform(.2, .45):.2f}"/>' for _ in range(16))
-        out += f'<path d="M180 -60 l6 30 M190 40 l4 26" stroke="#4a2e24" stroke-width="5" opacity="{dirt * .6:.2f}" stroke-linecap="round"/>'
+        out += "".join(f'<ellipse cx="{rnd.uniform(-60, 250):.0f}" cy="{rnd.uniform(340, 460):.0f}" rx="{rnd.uniform(6, 20):.0f}" ry="{rnd.uniform(3, 8):.0f}" fill="#5a3e2e" opacity="{dirt * rnd.uniform(.2, .45):.2f}"/>' for _ in range(12))
+        out += "".join(f'<ellipse cx="{rnd.uniform(180, 260):.0f}" cy="{rnd.uniform(-180, 140):.0f}" rx="{rnd.uniform(5, 14):.0f}" ry="{rnd.uniform(3, 7):.0f}" fill="#5a3e2e" opacity="{dirt * rnd.uniform(.2, .4):.2f}"/>' for _ in range(8))
     return out + '</g>'
 
 
