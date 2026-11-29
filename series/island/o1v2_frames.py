@@ -150,5 +150,65 @@ u, o = hand(560, 1340, 1.3, -3, dirt=.8, torn=True)
 s += u + phone(560, 960, 1.05, -3, scr) + o
 save("9_odin", s + caption("ПОЗВОНИТЬ ИЛИ *ПОСЛУШАТЬ*?", 1620), d)
 
+# 6а. Ночь: стена джунглей, десятки глаз, внизу костёр и спина героя
+d = lin("nj", [(0, "#0a0918"), (1, "#1e1c3a")]) + blur("bj1", 10) + blur("bj2", 4) + rad("fj", [(0, "#ffb050", .9), (.5, "#ff7a2a", .35), (1, "#ff7a2a", 0)]) + rad("eg", [(0, "#fff6a0", 1), (.4, "#ffd040", .8), (1, "#ffd040", 0)])
+s = '<rect width="1080" height="1920" fill="url(#nj)"/>'
+rnd = random.Random(21)
+for layer, (col, y0, n, sc_, bl) in enumerate((("#14122a", 700, 9, 1.4, "bj1"), ("#100e22", 820, 8, 1.0, "bj2"), ("#0b0a18", 980, 7, 0.8, None))):
+    g = ""
+    for k in range(n):
+        x = rnd.uniform(-80, 1160); h_ = rnd.uniform(500, 900) * sc_
+        g += palm_sil(x, y0 + 600, h_, rnd.uniform(-80, 80), col)
+        g += f'<ellipse cx="{x + rnd.uniform(-60, 60):.0f}" cy="{y0 + rnd.uniform(200, 450):.0f}" rx="{rnd.uniform(140, 240) * sc_:.0f}" ry="{rnd.uniform(90, 160) * sc_:.0f}" fill="{col}"/>'
+    g += f'<rect y="{y0 + 400}" width="1080" height="1200" fill="{col}"/>'
+    s += f'<g filter="url(#{bl})">{g}</g>' if bl else g
+    for e in range(9 + layer * 5):  # пары глаз: чем ближе слой, тем крупнее и ярче
+        ex, ey = rnd.uniform(60, 1020), rnd.uniform(y0 - 150, y0 + 330); r = (3 + layer * 3) * rnd.uniform(.8, 1.3); gap = r * rnd.uniform(3.2, 4.2)
+        col_e = rnd.choice(["#ffe060", "#c8ff70", "#ffb040"])
+        for sx in (-gap / 2, gap / 2):
+            s += f'<circle cx="{ex + sx:.0f}" cy="{ey:.0f}" r="{r * 4:.0f}" fill="url(#eg)" opacity="{.25 + layer * .1:.2f}"/><ellipse cx="{ex + sx:.0f}" cy="{ey:.0f}" rx="{r:.1f}" ry="{r * .7:.1f}" fill="{col_e}"/>'
+s += '<rect y="1500" width="1080" height="420" fill="#0a0916"/><circle cx="540" cy="1700" r="420" fill="url(#fj)"/>'
+s += '<path d="M490 1760 L590 1760 L580 1730 L500 1730 Z" fill="#2a1e1e"/><path d="M505 1740 Q540 1600 575 1740 Z" fill="#ff8a3a"/><path d="M520 1740 Q540 1660 560 1740 Z" fill="#ffe080"/>'
+s += '<path d="M380 1920 C380 1800 420 1740 470 1730 C520 1720 560 1760 560 1800 L560 1920 Z" fill="#1a1020"/><circle cx="470" cy="1690" r="52" fill="#1a1020"/>'
+s += ''.join(f'<ellipse cx="{470 + 58 * math.cos(math.radians(a_)):.0f}" cy="{1680 + 52 * math.sin(math.radians(a_)):.0f}" rx="22" ry="15" transform="rotate({a_ + 90} {470 + 58 * math.cos(math.radians(a_)):.0f} {1680 + 52 * math.sin(math.radians(a_)):.0f})" fill="#1a1020"/>' for a_ in range(190, 350, 20))
+save("6a_glaza", s + caption("ДЕСЯТКИ *ГЛАЗ*", 1280), d)
+
+# 6б. День в джунглях: лучи сквозь листву, ящерица на бревне, змея на ветке, попугай, краб, герой за листом
+d = lin("dj", [(0, "#2e5a4a"), (.6, "#5a8a5a"), (1, "#c8a874")]) + blur("bd1", 14) + blur("bd2", 5) + lin("ray", [(0, "#fff2c0", .55), (1, "#fff2c0", 0)])
+s = '<rect width="1080" height="1920" fill="url(#dj)"/>'
+for i in range(6):
+    x = 120 + i * 170
+    s += f'<polygon points="{x},0 {x + 70},0 {x + 260},1920 {x + 120},1920" fill="url(#ray)" opacity=".5"/>'
+rnd = random.Random(31)
+g = ""
+for k in range(14):
+    x, y = rnd.uniform(-100, 1180), rnd.uniform(100, 1500); r = rnd.uniform(120, 260)
+    g += f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r * .7:.0f}" fill="{rnd.choice(["#2a5a3a", "#3a6a44", "#244e34"])}"/>'
+s += f'<g filter="url(#bd1)">{g}</g>'
+for i in range(5):  # лианы
+    x = 100 + i * 220
+    s += f'<path d="M{x} 0 C{x + 40} 400 {x - 40} 800 {x + 20} 1300" fill="none" stroke="#2e4a2a" stroke-width="10"/>'
+# бревно и ящерица (варан) на нём
+s += '<path d="M60 1420 L1020 1360 L1030 1450 L70 1510 Z" fill="#5a4030"/><path d="M60 1420 L1020 1360" stroke="#8a6a4a" stroke-width="8"/>'
+s += ('<g transform="translate(560 1370) rotate(-4)"><path d="M-260 0 C-180 -40 -60 -44 40 -30 C120 -20 180 -40 230 -24 C200 -6 140 4 60 8 C-40 14 -160 20 -260 0 Z" fill="#6a6a3a"/>'
+      '<path d="M230 -24 C260 -30 284 -24 300 -14 C284 -6 260 -4 232 -10 Z" fill="#6a6a3a"/><circle cx="276" cy="-20" r="4" fill="#1a1a10"/>'
+      '<path d="M-180 2 l-20 34 M-60 6 l-16 34 M60 4 l14 32 M140 -2 l18 30" stroke="#5a5a2e" stroke-width="12" stroke-linecap="round"/>'
+      + "".join(f'<circle cx="{-200 + i * 40}" cy="-14" r="5" fill="#8a8a4a"/>' for i in range(10)) + '</g>')
+# змея на ветке
+s += '<path d="M0 520 C200 500 420 560 700 520" stroke="#4a3424" stroke-width="30" fill="none"/>'
+s += '<path d="M120 508 C180 470 240 540 300 500 C360 460 420 540 480 500 C520 474 560 480 590 470" stroke="#3a7a3a" stroke-width="20" fill="none" stroke-linecap="round"/><circle cx="596" cy="466" r="16" fill="#3a7a3a"/><circle cx="602" cy="460" r="4" fill="#ffe060"/><path d="M610 470 l20 4 l-8 4 l10 4" stroke="#c82a2a" stroke-width="3" fill="none"/>'
+# попугай
+s += ('<g transform="translate(880 700)"><ellipse cx="0" cy="0" rx="44" ry="70" fill="#d83a2a"/><circle cx="0" cy="-80" r="34" fill="#d83a2a"/><path d="M22 -86 Q50 -76 30 -56 Z" fill="#f2d24a"/>'
+      '<circle cx="8" cy="-88" r="6" fill="#fff"/><circle cx="9" cy="-88" r="3" fill="#111"/><path d="M-40 -10 Q-80 60 -50 130 L-20 40 Z" fill="#2a6ad8"/><path d="M-10 60 L-30 190 L10 70 Z" fill="#f2d24a"/></g>')
+s += '<path d="M780 760 L1000 740" stroke="#4a3424" stroke-width="20"/>'
+s += '<path d="M0 1560 Q540 1520 1080 1580 L1080 1920 L0 1920 Z" fill="#6a5034"/>'
+# краб на земле
+s += ('<g transform="translate(300 1700)"><ellipse cx="0" cy="0" rx="60" ry="36" fill="#c8502a"/>' + "".join(f'<path d="M{sg * 40} 10 l{sg * 40} 20 l{sg * 10} 20" stroke="#a8401e" stroke-width="8" fill="none"/>' for sg in (-1, 1) for _ in range(1))
+      + '<path d="M-50 -10 q-40 -30 -30 -60 q20 10 10 30 Z M50 -10 q40 -30 30 -60 q-20 10 -10 30 Z" fill="#c8502a"/><circle cx="-14" cy="-34" r="6" fill="#111"/><circle cx="14" cy="-34" r="6" fill="#111"/></g>')
+# герой выглядывает из-за огромного листа на переднем плане (размытый лист, лицо в фокусе)
+s += f'<g transform="translate(980 1180)">{hero(0, 0, 0, mowgli=True) if False else ""}</g>'
+s += f'<g filter="url(#bd2)"><path d="M1080 900 C860 980 760 1200 820 1500 C900 1440 1000 1300 1080 1280 Z" fill="#2a6a3a"/><path d="M1080 1100 C900 1150 820 1300 830 1480" stroke="#4a9a5a" stroke-width="10" fill="none"/></g>'
+save("6b_dzhungli", s + caption("ТАМ ЖИВЁТ *ВСЁ*", 1260), d)
+
 subprocess.run(["node", os.path.join(HERE, "..", "bunker", "render_frames.js"), "--png", *files], check=True)
 print(len(files))
