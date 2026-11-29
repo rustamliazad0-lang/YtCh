@@ -20,8 +20,8 @@ def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False
     справа тыльная часть пальцев, четыре пальца загибаются через правый край, на экране только кончики;
     большой палец растёт из основания ладони снизу слева и лежит вдоль левого края. Все части одной кистью."""
     gs, gd, gr = uid("hs"), uid("hd"), uid("sl")
-    defs = (lin(gs, [(0, SKIN_L), (.55, SKIN), (1, SKIN_D)], 1, 0, 0, 1) + lin(gd, [(0, SKIN), (1, SKIN_D)], 0, 0, 1, 0)
-            + lin(gr, [(0, RED_L), (.5, sleeve), (1, RED_D)], 1, 0, 0, 1))
+    defs = (lin(gs, [(0, SKIN), (.6, SKIN), (.6, "#c08a70"), (1, "#c08a70")], 1, 0, 0, 1) + lin(gd, [(0, "#c08a70"), (1, "#c08a70")], 0, 0, 1, 0)
+            + lin(gr, [(0, sleeve), (.6, sleeve), (.6, "#8e2430"), (1, "#8e2430")], 1, 0, 0, 1))
     cid = uid("pc")
     out = f'<defs>{defs}</defs><g transform="translate({x} {y}) rotate({rot}) scale({s})">'
     # рукав и запястье
@@ -29,8 +29,8 @@ def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False
     out += (f'<path d="M30 470 l20 14 l18 -12 l22 16 l16 -10 l26 14 l20 -8 l26 12 l22 -6 L230 470" fill="{RED_D}"/>' if torn else
             f'<path d="M28 470 C90 486 160 488 232 474 L236 500 C160 514 90 512 26 496 Z" fill="{RED_D}" opacity=".8"/>')
     # кисть за телефоном: толстое основание ладони (возвышение большого пальца) выступает слева, внизу ладонь уходит под телефон к пальцам справа
-    hand = ("M40 480 C-10 450 -120 420 -200 340 C-240 300 -236 220 -200 170 L-150 150 L-150 330 L170 330 L170 -200 "
-            "C200 -214 236 -200 244 -150 C252 -60 250 100 236 240 C226 340 214 420 200 480 Z")
+    hand = ("M40 480 C-10 450 -120 420 -200 340 C-240 300 -236 220 -200 170 L-150 150 L-150 330 L170 330 "
+            "L176 380 C190 420 196 450 200 480 Z")
     out += f'<path d="{hand}" fill="url(#{gd})"/>'
     out += f'<path d="M-150 160 C-200 180 -224 240 -210 300 C-196 350 -150 390 -90 410" fill="none" stroke="{SKIN_L}" stroke-width="10" opacity=".45" stroke-linecap="round"/>'
     # телефон
@@ -40,17 +40,20 @@ def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False
     # четыре пальца: каждый одной капсулой от тыльной стороны (справа) через край телефона, кончик на экране
     for i, (fy, tip) in enumerate(((-170, 128), (-80, 122), (10, 126), (100, 136))):
         fy += tremble * math.sin(i * 2.1)
-        w_ = 62 - i * 4
-        out += (f'<path d="M244 {fy - w_ / 2} L{tip + w_ / 2} {fy - w_ / 2 + 4} A{w_ / 2} {w_ / 2} 0 0 0 {tip + w_ / 2} {fy + w_ / 2 - 4} L244 {fy + w_ / 2} Z" fill="url(#{gs})"/>'
-                f'<path d="M214 {fy - w_ / 2 + 6} q-6 {w_ / 2 - 6} 0 {w_ - 12}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>'
-                f'<path d="M248 {fy - w_ / 2 + 4} q8 {w_ / 2 - 4} 0 {w_ - 8}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".35"/>')
-        if nails:
-            out += f'<path d="M{tip + 6} {fy - w_ / 2 + 12} A{w_ / 2 - 12} {w_ / 2 - 12} 0 0 0 {tip + 6} {fy + w_ / 2 - 12} L{tip + 24} {fy + w_ / 2 - 14} L{tip + 24} {fy - w_ / 2 + 14} Z" fill="#f4d8c6" opacity=".9"/>'
+        w_ = 62 - i * 4; kn = 232 - i * 4   # согнутый палец: кончик на экране, средняя фаланга выпирает за край телефона, костяшка справа
+        out += (f'<path d="M{tip + w_ / 2} {fy - w_ / 2 + 4} L{kn - w_ * .4} {fy - w_ / 2} C{kn + w_ * .1} {fy - w_ / 2} {kn + w_ * .25} {fy - w_ * .1} {kn + w_ * .2} {fy + w_ * .15} '
+                f'C{kn + w_ * .1} {fy + w_ / 2} {kn - w_ * .3} {fy + w_ / 2} {kn - w_ * .5} {fy + w_ / 2} L{tip + w_ / 2} {fy + w_ / 2 - 4} A{w_ / 2} {w_ / 2} 0 0 1 {tip + w_ / 2} {fy - w_ / 2 + 4} Z" '
+                f'fill="{SKIN}" stroke="#a87060" stroke-width="2"/>'
+                f'<path d="M172 {fy - w_ / 2 + 6} q-5 {w_ / 2 - 6} 0 {w_ - 12}" fill="none" stroke="#a87060" stroke-width="2.5" opacity=".6"/>'
+                f'<path d="M{kn - w_ * .15} {fy - w_ * .3} q{w_ * .14} {w_ * .25} 0 {w_ * .55}" fill="none" stroke="#a87060" stroke-width="2.5" opacity=".5"/>')
+        if nails:  # ноготь лежит на последней фаланге, внутри контура пальца
+            out += f'<rect x="{tip + w_ * .22:.1f}" y="{fy - w_ * .26:.1f}" width="{w_ * .42:.1f}" height="{w_ * .52:.1f}" rx="{w_ * .2:.1f}" fill="#f2d2c0" opacity=".9"/>'
+            out += f'<path d="M{tip + w_ * .7:.1f} {fy - w_ * .3:.1f} q4 {w_ * .3:.1f} 0 {w_ * .6:.1f}" fill="none" stroke="{SKIN_D}" stroke-width="2.5" opacity=".4"/>'
     # большой палец: растёт из толстого основания ладони слева и лежит поперёк экрана слева направо, кончик смотрит вправо-вверх
     thumb = ("M-196 300 C-180 250 -150 220 -110 200 C-70 180 -20 160 20 140 C44 128 66 136 66 158 C66 178 46 190 20 200 "
              "C-20 216 -70 240 -110 270 C-140 292 -160 320 -170 350 Z")
-    out += f'<path d="{thumb}" fill="url(#{gs})"/>'
-    out += f'<path d="M30 146 C46 140 60 146 60 160 C58 172 46 178 32 176 Z" fill="#f4d8c6" opacity=".95"/>'
+    out += f'<path d="{thumb}" fill="{SKIN}" stroke="#a87060" stroke-width="2"/>'
+    out += f'<path d="M24 148 C36 144 50 148 52 158 C52 168 40 174 28 172 C22 166 20 154 24 148 Z" fill="#f2d2c0" opacity=".9"/>'
     out += f'<path d="M-60 196 q8 14 4 30" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".5"/><path d="M-170 300 q40 -50 120 -86" fill="none" stroke="{SKIN_L}" stroke-width="5" opacity=".5" stroke-linecap="round"/>'
     if dirt:
         rnd = random.Random(4)
@@ -194,4 +197,85 @@ def sparks(cx, cy, n=30, t=0.0, seed=5, col="#ffd080"):
         ph = (t * r.uniform(.3, .8) + r.random()) % 1
         x = cx + r.uniform(-60, 60) + 30 * math.sin(ph * 6 + i); y = cy - ph * r.uniform(200, 500)
         out += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r.uniform(1.5, 4):.1f}" fill="{col}" opacity="{(1 - ph) * .9:.2f}"/>'
+    return out
+
+
+
+# ---------- подробная листва джунглей ----------
+def fern(x, y, L, rot=0.0, col=("#5a9a5a", "#2e5a3a"), n=18, droop=0.35):
+    """Папоротник: изогнутый стебель, по обе стороны перья, каждое перо из мелких долек."""
+    out = f'<g transform="translate({x} {y}) rotate({rot})">'
+    P = [(L * u * 0.15 * math.sin(u * 2.4), -L * u + L * droop * u * u) for u in [k / 20 for k in range(21)]]
+    out += f'<path d="M{" L".join(f"{a:.1f} {b:.1f}" for a, b in P)}" fill="none" stroke="{col[1]}" stroke-width="{L * .012:.1f}"/>'
+    for k in range(2, 20):
+        px, py = P[k]; qx, qy = P[k + 1]; dx, dy = qx - px, qy - py; nn = math.hypot(dx, dy) or 1; nx, ny = -dy / nn, dx / nn
+        ln = L * 0.22 * math.sin(math.pi * k / 20) ** .8
+        for sd in (-1, 1):
+            ex, ey = px + nx * ln * sd + dx * 1.5, py + ny * ln * sd + ln * .25
+            out += f'<path d="M{px:.1f} {py:.1f} L{ex:.1f} {ey:.1f}" stroke="{col[1]}" stroke-width="{max(1, L * .004):.1f}"/>'
+            for j in range(1, 7):  # дольки пера
+                u = j / 7; cx, cy = px + (ex - px) * u, py + (ey - py) * u; w_ = ln * .11 * (1 - u * .6)
+                out += f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{w_:.1f}" ry="{w_ * .5:.1f}" transform="rotate({math.degrees(math.atan2(ey - py, ex - px)) + 70 * sd:.0f} {cx:.1f} {cy:.1f})" fill="{col[0] if (j + k) % 3 else col[1]}"/>'
+    return out + '</g>'
+
+
+def monstera(x, y, L, rot=0.0, col=("#3e7a4e", "#1e4a34"), seed=1):
+    """Лист монстеры: сердцевидная пластина, глубокие разрезы до середины, дырочки вдоль жилки, жилки, черешок."""
+    r = random.Random(seed); g = uid("ms")
+    out = f'<defs>{lin(g, [(0, col[0]), (.62, col[0]), (.62, col[1]), (1, col[1])], 0, 0, 1, 1)}</defs><g transform="translate({x} {y}) rotate({rot})">'
+    out += f'<path d="M0 0 C{L * .02} {L * .3} {L * .04} {L * .45} 0 {L * .55}" fill="none" stroke="{col[1]}" stroke-width="{L * .03:.1f}" transform="scale(1 -1)"/>'
+    w = L * .55; top = -L * 1.0; base = -L * .45
+    pts = []
+    for i in range(41):
+        a = math.pi * i / 40; px = w * math.sin(a) * (1 if i <= 20 else 1); py = base + (top - base) * (1 - math.cos(a)) / 2
+        pts.append((px, py))
+    right = [(px, py) for px, py in pts]; left = [(-px, py) for px, py in reversed(pts)]
+    out += f'<path d="M0 {base} ' + " ".join(f"L{a:.1f} {b:.1f}" for a, b in right) + " " + " ".join(f"L{a:.1f} {b:.1f}" for a, b in left) + f' Z" fill="url(#{g})"/>'
+    for k in range(1, 7):  # разрезы с обеих сторон
+        u = k / 7; py = base + (top - base) * u
+        for sd in (-1, 1):
+            ex = sd * w * math.sin(math.pi * u) * 1.05
+            out += f'<path d="M{ex:.1f} {py - L * .02:.1f} L{sd * w * .32:.1f} {py + L * .01:.1f} L{ex:.1f} {py + L * .04:.1f} Z" fill="{BGCOL[0]}"/>'
+    for k in range(1, 6):  # дырочки
+        u = k / 6; py = base + (top - base) * u
+        for sd in (-1, 1):
+            out += f'<ellipse cx="{sd * w * .2:.1f}" cy="{py:.1f}" rx="{L * .025:.1f}" ry="{L * .045:.1f}" fill="{BGCOL[0]}"/>'
+    out += f'<path d="M0 {base} L0 {top * .98}" stroke="{col[0]}" stroke-width="{L * .012:.1f}" opacity=".8"/>'
+    for k in range(1, 8):
+        u = k / 8; py = base + (top - base) * u
+        for sd in (-1, 1):
+            out += f'<path d="M0 {py:.1f} Q{sd * w * .3:.1f} {py - L * .03:.1f} {sd * w * .7 * math.sin(math.pi * u):.1f} {py + L * .02:.1f}" fill="none" stroke="{col[0]}" stroke-width="{L * .006:.1f}" opacity=".7"/>'
+    return out + '</g>'
+
+
+BGCOL = ["#4e7a54"]  # цвет фона за разрезами монстеры (задаётся сценой)
+
+
+def heart_vine(x0, y0, x1, y1, n=10, col=("#5a9a4a", "#2e5a2e"), seed=2):
+    """Лиана с листьями-сердечками: изогнутый стебель, листья поочерёдно, каждый с жилкой."""
+    r = random.Random(seed)
+    mx = (x0 + x1) / 2 + r.uniform(-80, 80)
+    out = f'<path d="M{x0} {y0} Q{mx:.0f} {(y0 + y1) / 2:.0f} {x1} {y1}" fill="none" stroke="#3a4a2a" stroke-width="7"/>'
+    for k in range(1, n):
+        u = k / n; px = (1 - u) ** 2 * x0 + 2 * (1 - u) * u * mx + u * u * x1; py = (1 - u) ** 2 * y0 + 2 * (1 - u) * u * (y0 + y1) / 2 + u * u * y1
+        sd = 1 if k % 2 else -1; sz = r.uniform(18, 30); ang = sd * r.uniform(30, 60)
+        out += (f'<g transform="translate({px:.0f} {py:.0f}) rotate({ang:.0f})"><path d="M0 0 C{sz * .9:.0f} {-sz * .2:.0f} {sz * .8:.0f} {sz * 1.1:.0f} 0 {sz * 1.4:.0f} C{-sz * .8:.0f} {sz * 1.1:.0f} {-sz * .9:.0f} {-sz * .2:.0f} 0 0 Z" fill="{col[0] if k % 3 else col[1]}"/>'
+                f'<path d="M0 2 L0 {sz * 1.3:.0f}" stroke="{col[1]}" stroke-width="2"/></g>')
+    return out
+
+
+def heliconia(x, y, h, col="#e04a2a"):
+    """Геликония: стебель и зигзаг из красных «клювов» с жёлтыми кончиками."""
+    out = f'<path d="M{x} {y} L{x + 6} {y - h}" stroke="#3a6a3a" stroke-width="8"/>'
+    for k in range(6):
+        yy = y - h + k * h * .1; sd = 1 if k % 2 else -1
+        out += f'<path d="M{x + 3} {yy:.0f} L{x + sd * 60} {yy - 20:.0f} L{x + sd * 50} {yy + 10:.0f} Z" fill="{col}"/><path d="M{x + sd * 60} {yy - 20:.0f} l{-sd * 10} 6" stroke="#f2d24a" stroke-width="6"/>'
+    return out
+
+
+def grass(x, y, h, n=9, col=("#6a9a4a", "#3a6a3a"), seed=3):
+    r = random.Random(seed); out = ""
+    for i in range(n):
+        a = r.uniform(-0.5, 0.5); hh = h * r.uniform(.6, 1); ex = x + math.sin(a) * hh; ey = y - math.cos(a) * hh
+        out += f'<path d="M{x + r.uniform(-8, 8):.0f} {y} Q{x + math.sin(a) * hh * .3:.0f} {y - hh * .6:.0f} {ex:.0f} {ey:.0f}" fill="none" stroke="{col[i % 2]}" stroke-width="{r.uniform(3, 6):.1f}" stroke-linecap="round"/>'
     return out

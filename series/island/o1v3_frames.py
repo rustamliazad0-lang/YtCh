@@ -106,7 +106,7 @@ s = f'<defs>{_d}</defs><g filter="url(#b14)">{_b}</g>'
 s += L.sand(1180, cols=("#e2b088", "#b07a62", "#5a3a50"))
 s += '<path d="M760 1200 C860 1150 1000 1150 1120 1180 L1120 1540 C980 1520 860 1500 760 1480 C690 1440 690 1240 760 1200 Z" fill="url(#rdf)"/><path d="M730 1220 C700 1260 700 1440 730 1470 C760 1440 780 1400 790 1340 C780 1280 760 1240 730 1220 Z" fill="#5a1e34"/><path d="M720 1280 C800 1300 860 1300 940 1290" fill="none" stroke="#5a1e34" stroke-width="8" opacity=".5"/>'
 s += f'<g transform="translate(540 1330) rotate(-84) scale(3.2)">{head(0, {"sk": "skf", "rd": "rdf", "hr": "hrf"}, mowgli=False, wv=0.4, face="tired", blood=True)}</g>'
-s = s.replace('<g transform="translate(540 1330)', '<defs>' + lin("skf", [(0, R.SKIN_L), (.5, R.SKIN), (1, R.SKIN_D)], 1, 0, 0, .3) + lin("rdf", [(0, R.RED_L), (1, R.RED_D)]) + lin("hrf", [(0, R.HAIR_L), (1, R.HAIR)]) + '</defs><g transform="translate(540 1330)', 1)
+s = s.replace('<g transform="translate(540 1330)', '<defs>' + lin("skf", [(0, R.SKIN), (.62, R.SKIN), (.62, "#b88068"), (1, "#b88068")], 1, 0, 0, 0) + lin("rdf", [(0, R.RED_L), (1, R.RED_D)]) + lin("hrf", [(0, R.HAIR), (1, R.HAIR)]) + '</defs><g transform="translate(540 1330)', 1)
 s += '<path d="M-20 1560 C200 1520 420 1580 640 1540 C820 1510 980 1560 1100 1540 L1100 1600 L-20 1600 Z" fill="#fff6ea" opacity=".55"/>'
 rnd = random.Random(3)
 s += '<g filter="url(#b20)">' + "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(1720, 1920):.0f}" r="{rnd.uniform(10, 30):.0f}" fill="#f0c8a0" opacity=".7"/>' for _ in range(40)) + '</g>'
@@ -167,17 +167,31 @@ s += '<path d="M430 1600 C450 1588 510 1588 530 1600" fill="none" stroke="#8a242
 s += '<path d="M546 1560 C556 1600 552 1640 540 1660" fill="none" stroke="#ff9a4a" stroke-width="4" opacity=".7"/>'
 save("06a_glaza", s + caption("ДЕСЯТКИ *ГЛАЗ*", 1240), d)
 
-# 6б. День в джунглях: лучи, лианы, большие листья в несколько планов, ящерица, змея, попугай, краб, герой выглядывает
-d = lin("dj", [(0, "#24483e"), (.6, "#4e7a54"), (1, "#a8946a")]) + blur("bd1", 14) + blur("bd2", 6) + lin("ray", [(0, "#fff2c0", .6), (1, "#fff2c0", 0)])
+# 6б. День в джунглях: каждый лист прорисован — дальний план в дымке, средний резкий, передний размыт
+d = lin("dj", [(0, "#24483e"), (.6, "#4e7a54"), (1, "#a8946a")]) + blur("bd1", 6) + blur("bd3", 2) + blur("bd2", 9) + lin("ray", [(0, "#fff2c0", .6), (1, "#fff2c0", 0)])
+L.BGCOL[0] = "#4e7a54"
 s = '<rect width="1080" height="1920" fill="url(#dj)"/>'
 for i in range(6):
-    x = 80 + i * 180; s += f'<polygon points="{x},0 {x + 80},0 {x + 300},1920 {x + 140},1920" fill="url(#ray)" opacity=".45"/>'
+    x = 80 + i * 180; s += f'<polygon points="{x},0 {x + 80},0 {x + 300},1920 {x + 140},1920" fill="url(#ray)" opacity=".4"/>'
 rnd = random.Random(31)
-g = "".join(L.big_leaf(rnd.uniform(-100, 1180), rnd.uniform(500, 1500), rnd.uniform(400, 700), rnd.uniform(-60, 60), col=("#3a6a4a", "#1e3e32"), kind=rnd.choice(["banana", "monstera"])) for _ in range(12))
-s += f'<g filter="url(#bd1)">{g}</g>'
-for i in range(5):
-    x = 100 + i * 220; s += f'<path d="M{x} 0 C{x + 50} 380 {x - 50} 820 {x + 20} 1320" fill="none" stroke="#2a4428" stroke-width="12"/>' + "".join(f'<ellipse cx="{x + 10 * math.sin(j):.0f}" cy="{200 + j * 220}" rx="18" ry="9" fill="#3a6a3a" transform="rotate(30 {x} {200 + j * 220})"/>' for j in range(5))
+far = ""
+for k in range(9):  # дальний план: стволы и пальмы в дымке
+    x0 = rnd.uniform(-50, 1130); far += f'<rect x="{x0:.0f}" y="0" width="{rnd.uniform(20, 46):.0f}" height="1500" fill="#3e6a54" opacity=".6"/>'
+for k in range(5):
+    far += L.palm(rnd.uniform(0, 1080), 1500, rnd.uniform(900, 1300), rnd.uniform(-120, 120), light="#5a8a6a", dark="#3e6a54", trunk=("#4e6a5a", "#3e5a4e"), seed=40 + k)
+s += f'<g filter="url(#bd1)" opacity=".75">{far}</g>'
+mid = ""
+L.BGCOL[0] = "#466e50"
+for k in range(5):
+    mid += L.monstera(rnd.uniform(60, 1020), rnd.uniform(1100, 1480), rnd.uniform(260, 380), rnd.uniform(-40, 40), col=("#3e7a4e", "#244e36"), seed=k)
+for k in range(6):
+    mid += L.fern(rnd.uniform(0, 1080), rnd.uniform(1380, 1560), rnd.uniform(300, 460), rnd.uniform(-50, 50), col=("#5a9a5a", "#2e5a3a"))
+s += f'<g filter="url(#bd3)">{mid}</g>'
+for i in range(5):  # лианы с листьями-сердечками
+    x = 100 + i * 220; s += L.heart_vine(x, -20, x + rnd.uniform(-60, 60), 1250, 12, seed=i)
+s += L.heliconia(160, 1480, 360) + L.heliconia(980, 1460, 300, "#f05a3a")
 s += '<path d="M40 1420 L1040 1350 L1050 1450 L50 1520 Z" fill="#5a4030"/><path d="M40 1420 L1040 1350" stroke="#8a6a4a" stroke-width="8"/>'
+s += "".join(f'<ellipse cx="{120 + i * 90}" cy="{1412 - i * 6}" rx="{rnd.uniform(20, 40):.0f}" ry="8" fill="#5a8a3a" opacity=".8"/>' for i in range(10))  # мох на бревне
 s += ('<g transform="translate(560 1372) rotate(-4)"><path d="M-300 6 C-200 -30 -70 -40 40 -30 C130 -22 190 -40 240 -26 C210 -6 140 6 60 10 C-40 16 -180 24 -300 6 Z" fill="#6e6c3e"/>'
       '<path d="M240 -26 C272 -34 298 -26 316 -14 C298 -4 272 -2 244 -10 Z" fill="#6e6c3e"/><circle cx="292" cy="-20" r="4" fill="#1a1a10"/><path d="M316 -14 l18 2" stroke="#c82a2a" stroke-width="3"/>'
       '<path d="M-200 6 l-22 36 M-70 8 l-18 36 M60 6 l16 34 M150 0 l20 32" stroke="#5a5a2e" stroke-width="12" stroke-linecap="round"/>'
@@ -188,13 +202,16 @@ s += ('<g transform="translate(880 700)"><ellipse cx="0" cy="0" rx="44" ry="70" 
       '<circle cx="8" cy="-88" r="7" fill="#fff"/><circle cx="9" cy="-88" r="3.5" fill="#111"/><path d="M-40 -10 Q-80 60 -50 130 L-20 40 Z" fill="#2a6ad8"/><path d="M-30 20 Q-60 70 -40 110" stroke="#5a9af0" stroke-width="5" fill="none"/><path d="M-10 60 L-30 200 L10 70 Z" fill="#f2d24a"/></g>')
 s += '<path d="M780 760 L1000 740" stroke="#4a3424" stroke-width="20"/>'
 s += '<path d="M0 1560 Q540 1520 1080 1580 L1080 1920 L0 1920 Z" fill="#6a5034"/>'
+s += "".join(L.grass(rnd.uniform(0, 1080), rnd.uniform(1580, 1900), rnd.uniform(60, 120), seed=50 + i) for i in range(14))
+s += "".join(f'<ellipse cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(1600, 1900):.0f}" rx="{rnd.uniform(14, 30):.0f}" ry="{rnd.uniform(5, 10):.0f}" fill="{rnd.choice(["#8a6a3a", "#a8803a", "#6a4a2a"])}" transform="rotate({rnd.uniform(-40, 40):.0f})" opacity=".8"/>' for _ in range(24))  # опавшие листья
 s += ('<g transform="translate(300 1700)"><ellipse cx="0" cy="0" rx="60" ry="36" fill="#c8502a"/>' + "".join(f'<path d="M{sg * 40} {6 + k * 8} l{sg * 40} {16 + k * 4} l{sg * 8} {18}" stroke="#a8401e" stroke-width="7" fill="none"/>' for sg in (-1, 1) for k in range(3))
       + '<path d="M-50 -10 q-40 -30 -30 -60 q20 10 10 30 Z M50 -10 q40 -30 30 -60 q-20 10 -10 30 Z" fill="#c8502a"/><circle cx="-14" cy="-34" r="6" fill="#111"/><circle cx="14" cy="-34" r="6" fill="#111"/></g>')
 hid = {"sk": "skj", "rd": "rdj", "hr": "hrj"}
-s += '<defs>' + lin("skj", [(0, R.SKIN_L), (.5, R.SKIN), (1, R.SKIN_D)], 0, 0, 1, .3) + lin("rdj", [(0, R.RED_L), (1, R.RED_D)]) + lin("hrj", [(0, R.HAIR_L), (1, R.HAIR)]) + '</defs>'
+s += '<defs>' + lin("skj", [(0, R.SKIN), (.62, R.SKIN), (.62, "#b88068"), (1, "#b88068")], 1, 0, 0, 0) + lin("rdj", [(0, R.RED), (.62, R.RED), (.62, "#8e2430"), (1, "#8e2430")], 1, 0, 0, 0) + lin("hrj", [(0, R.HAIR), (1, R.HAIR)]) + '</defs>'
 s += '<path d="M560 1700 C560 1520 620 1420 700 1390 C730 1380 750 1360 752 1340 L800 1340 C804 1360 822 1380 852 1390 C930 1420 980 1520 980 1700 Z" fill="url(#rdj)"/><path d="M700 1388 C730 1410 820 1410 852 1388 C830 1360 720 1360 700 1388 Z" fill="#5a1e34"/>'
 s += f'<g transform="translate(776 1150) scale(1.7)">{head(0, hid, mowgli=True, wv=.2, face="calm")}</g>'
-s += f'<g filter="url(#bd2)">{L.big_leaf(1140, 1760, 900, -12, col=("#2e6a3e", "#143a24"), kind="monstera")}</g>'
+L.BGCOL[0] = "#2a5a3a"
+s += f'<g filter="url(#bd2)">{L.monstera(1060, 1900, 760, -18, col=("#2e6a3e", "#143a24"), seed=9)}{L.fern(40, 1920, 700, 20, col=("#3e7a4a", "#1e4a2e"))}</g>'
 save("06b_dzhungli", s + caption("ТАМ ЖИВЁТ *ВСЁ*", 1640), d)
 
 # 7. Ночь: лист свёрнут воронкой, капля падает в обрезанную бутылку, звёзды в боке

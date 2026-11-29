@@ -103,10 +103,11 @@ def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False
     повязка на лбу из того же красного рукава, грязь, закатанные рваные джинсы, босиком."""
     k = h / 1000.0; ids = {n: uid(n) for n in ("sk", "rd", "jn", "hr", "rim", "ft")}
     sg = 1 if light == "right" else -1
-    defs = (lin(ids["sk"], [(0, SKIN_L), (.5, SKIN), (1, SKIN_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .3)
-            + lin(ids["rd"], [(0, RED_L), (.45, RED), (1, RED_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .2)
-            + lin(ids["jn"], [(0, JEAN_L), (.5, JEAN), (1, JEAN_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .1)
-            + lin(ids["hr"], [(0, HAIR_L), (1, HAIR)], 0, 0, 0, 1)
+    # плоская 2D-заливка: основной цвет и тень одним тоном с чёткой границей (как в референсе), без объёмного градиента
+    defs = (lin(ids["sk"], [(0, SKIN), (.62, SKIN), (.62, "#b88068"), (1, "#b88068")], .5 + .5 * sg, 0, .5 - .5 * sg, 0)
+            + lin(ids["rd"], [(0, RED), (.64, RED), (.64, "#8e2430"), (1, "#8e2430")], .5 + .5 * sg, 0, .5 - .5 * sg, 0)
+            + lin(ids["jn"], [(0, JEAN), (.62, JEAN), (.62, "#2a3a68"), (1, "#2a3a68")], .5 + .5 * sg, 0, .5 - .5 * sg, 0)
+            + lin(ids["hr"], [(0, HAIR), (1, HAIR)], 0, 0, 0, 1)
             + rimf(ids["rim"], SUN, -4 * sg, 1, .9))
     wv = wind * math.sin(t * 2.3)
     s = ""
