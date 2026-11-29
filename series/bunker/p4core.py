@@ -83,6 +83,27 @@ def voiced_intervals(audio):
         cur = max(cur, b)
     if cur < T - 0.02:
         voiced.append((cur, T))
+    if len(voiced) < 8:  # под голосом музыка: ищем речь по энергии в полосе голоса 300-3400 Гц с порогом по распределению
+        import numpy as np
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", audio, "-af", "highpass=f=300,lowpass=f=3400", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True).stdout
+        x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768; w = 320; n = len(x) // w
+        e = np.convolve(20 * np.log10(np.sqrt((x[:n * w].reshape(n, w) ** 2).mean(1)) + 1e-9), np.ones(5) / 5, "same")
+        th = np.percentile(e, 25) + 4; v = e > th; segs = []; i = 0
+        while i < n:
+            if v[i]:
+                j = i
+                while j < n and v[j]:
+                    j += 1
+                segs.append([i * 0.02, j * 0.02]); i = j
+            else:
+                i += 1
+        voiced = []
+        for a_, b_ in segs:
+            if voiced and a_ - voiced[-1][1] < 0.18:
+                voiced[-1][1] = b_
+            else:
+                voiced.append([a_, b_])
+        voiced = [tuple(s_) for s_ in voiced if s_[1] - s_[0] > 0.12]
     return T, voiced
 
 

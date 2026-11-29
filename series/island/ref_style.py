@@ -177,9 +177,13 @@ def head(hy, ids, mowgli=False, wv=0.0, face="calm", blood=False):
     brow_in = {"calm": 0, "sad": -6, "tired": -2, "shock": -10}.get(face, 0)
     for sg in (-1, 1):
         ex = 23 * sg
-        s += (f'<path d="M{ex - 13} {ey + 1} Q{ex} {ey - 9} {ex + 13} {ey + 1} Q{ex} {ey + 6} {ex - 13} {ey + 1} Z" fill="#2a1c1e"/>'          # глаз тёмным миндалём
-              f'<circle cx="{ex + 3 * sg}" cy="{ey - 2}" r="2.4" fill="#fff" opacity=".85"/>'
-              f'<path d="M{ex - 15} {ey - 1} Q{ex} {ey - 12} {ex + 15} {ey}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".7"/>'       # веко
+        ec = uid("ec")
+        s += (f'<clipPath id="{ec}"><path d="M{ex - 14} {ey + 1} Q{ex} {ey - 10} {ex + 14} {ey + 1} Q{ex} {ey + 8} {ex - 14} {ey + 1} Z"/></clipPath>'
+              f'<path d="M{ex - 14} {ey + 1} Q{ex} {ey - 10} {ex + 14} {ey + 1} Q{ex} {ey + 8} {ex - 14} {ey + 1} Z" fill="#f2ebe2"/>'            # белок
+              f'<g clip-path="url(#{ec})"><circle cx="{ex + 1 * sg}" cy="{ey - 1}" r="7.5" fill="#6a4630"/><circle cx="{ex + 1 * sg}" cy="{ey - 1}" r="3.6" fill="#1a1012"/>'
+              f'<path d="M{ex - 14} {ey - 4} Q{ex} {ey - 12} {ex + 14} {ey - 4} L{ex + 14} {ey - 10} L{ex - 14} {ey - 10} Z" fill="{SKIN_D}" opacity=".35"/></g>'
+              f'<circle cx="{ex + 3.5 * sg}" cy="{ey - 3.5}" r="1.8" fill="#fff" opacity=".9"/>'
+              f'<path d="M{ex - 15} {ey + 1} Q{ex} {ey - 11} {ex + 15} {ey + 1}" fill="none" stroke="#24161a" stroke-width="3.6" stroke-linecap="round"/>'       # веко с ресницами
               f'<path d="M{ex - 17 * sg} {ey - 18 + (brow_in if sg < 0 else 0) * (-1 if face == "sad" else 1)} Q{ex} {ey - 25} {ex + 17 * sg} {ey - 19 + (brow_in if sg > 0 else 0)}" fill="none" stroke="{HAIR}" stroke-width="7" stroke-linecap="round"/>')
         if face in ("tired", "sad"):
             s += f'<path d="M{ex - 11} {ey + 9} Q{ex} {ey + 14} {ex + 11} {ey + 9}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>'
