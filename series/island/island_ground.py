@@ -15,7 +15,10 @@ def shore_x(Z, t=0.0):
     return 2.0 + 1.6 * np.sin(Z / 9.0) + 0.8 * np.sin(Z / 3.7 + 1.0)
 
 
-def beach_ground(cam, t=0.0, W=1080, H=1920, res=0.5, night=0.0, wet_all=0.0, sun_x=0.7):
+SUNSET = dict(sand1="#e8b48a", sand2="#c8907a", wet="#8a6070", shallow="#c8907a", deep="#3a3468", foam="#fff0e0", haze="#f4c8a0", glit="#fff2d8")
+
+
+def beach_ground(cam, t=0.0, W=1080, H=1920, res=0.5, night=0.0, wet_all=0.0, sun_x=0.7, pal=None):
     hy = cam.vy + cam.f * math.tan(cam.pitch)
     y0 = int(max(0, math.floor(hy + 1)))
     u, v = np.meshgrid(np.arange(0, W, 1.0 / res, dtype=np.float32), np.arange(y0, H, 1.0 / res, dtype=np.float32))
@@ -30,28 +33,29 @@ def beach_ground(cam, t=0.0, W=1080, H=1920, res=0.5, night=0.0, wet_all=0.0, su
     sx = shore_x(Z, t); d = X - sx            # >0 море, <0 песок
     # песок
     n1 = fbm(X, Z, 0.08, foot, 5, 3); n2 = fbm(X, Z, 1.2, foot, 4, 7); n3 = fbm(X, Z, 6.0, foot, 3, 11)
-    sand = mixc(np.broadcast_to(_hex("#ead6a4"), X.shape + (3,)).copy(), _hex("#d8bf88"), n1)
+    P = pal or {}
+    sand = mixc(np.broadcast_to(_hex(P.get("sand1", "#ead6a4")), X.shape + (3,)).copy(), _hex(P.get("sand2", "#d8bf88")), n1)
     rip = 0.5 + 0.5 * np.sin((X * 0.6 + Z * 2.2) * 3.0 + 3 * n2)
     sand *= (0.94 + 0.08 * rip * np.clip(1 - foot / 0.2, 0, 1) + 0.1 * (n3 - 0.5))[..., None]
     wet = sstep(-4.5, -0.3, d) + wet_all
-    sand = mixc(sand, _hex("#b89a68"), np.clip(wet, 0, 1) * 0.75)
+    sand = mixc(sand, _hex(P.get("wet", "#b89a68")), np.clip(wet, 0, 1) * 0.75)
     # море
     depth = np.clip(d / 40.0, 0, 1)
-    sea = mixc(np.broadcast_to(_hex("#4cc4bc"), X.shape + (3,)).copy(), _hex("#1d6a9c"), sstep(0.0, 1.0, depth) ** 0.7)
+    sea = mixc(np.broadcast_to(_hex(P.get("shallow", "#4cc4bc")), X.shape + (3,)).copy(), _hex(P.get("deep", "#1d6a9c")), sstep(0.0, 1.0, depth) ** 0.7)
     wv = fbm(X * 0.25, Z * 1.6 + t * 0.6, 0.5, foot, 5, 21)
     sea *= (0.86 + 0.28 * wv)[..., None]
     # блики солнца: полоса к солнцу, искры где волна выше порога
     sx_scr = W * sun_x
     glit = sstep(0.62, 0.72, fbm(X * 0.6 + t * 0.3, Z * 2.5, 1.0, foot, 4, 31)) * np.exp(-((u - sx_scr) / 260.0) ** 2) * (1 - night)
-    sea = mixc(sea, _hex("#ffffff"), glit * 0.85)
+    sea = mixc(sea, _hex(P.get("glit", "#ffffff")), glit * 0.85)
     # пена у кромки, бежит туда-сюда
     sw = 0.6 * math.sin(t * 0.9)
     foam = sstep(0.55, 0.0, np.abs(d - sw - 0.4 * (wv - 0.5))) * sstep(0.35, 0.6, fbm(X, Z + t, 2.0, foot, 3, 41))
     col = np.where((d > 0)[..., None], sea, sand)
-    col = mixc(col, _hex("#f4fbfa"), foam * 0.9)
+    col = mixc(col, _hex(P.get("foam", "#f4fbfa")), foam * 0.9)
     # дымка к горизонту
     haze = 1.0 - np.exp(-tt / 260.0)
-    col = mixc(col, _hex("#cfe9f2" if night < 0.5 else "#1a2438"), haze * 0.85)
+    col = mixc(col, _hex(P.get("haze", "#cfe9f2") if night < 0.5 else "#1a2438"), haze * 0.85)
     if night > 0:
         col = col * (1 - 0.72 * night) + np.array([10, 16, 40], dtype=np.float32) * night * 0.4
     alpha = np.where(ok, 255, 0).astype(np.uint8)

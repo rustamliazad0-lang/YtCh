@@ -2,7 +2,7 @@
 """Остров «212 чёрточек»: ключевые кадры, версия 3 (качественнее: несколько планов глубины, фактуры, анатомичная рука).
 -> out/v3_*.png"""
 import math, os, random, subprocess
-import ref_style as R, ref_lib as L
+import ref_style as R, ref_lib as L, persp as PS
 from ref_style import lin, rad, blur, caption, bignum, svg, hero, head, W, H
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "out")
@@ -43,8 +43,10 @@ def hut(x, y, s=1.0, col=("#7a5a44", "#3a2a34")):
 
 
 # 1. Камень с вырезанными чёрточками, 212; за ним размытый пляж с шалашом и дымком
-s = f'<g filter="url(#bk1)">{beach_scene(940, 1120, (330, 690), palms=((120, 1260, 760, 90, 1, False), (980, 1240, 680, -110, 2, False)), clouds=((760, 300, 1.4, 3), (240, 420, .9, 5)))}'
-s += hut(620, 1180, .9) + ''.join(f'<circle cx="{520 + i * 6}" cy="{1080 - i * 34}" r="{14 + i * 4}" fill="#e8d8d0" opacity="{.35 - i * .03:.2f}"/>' for i in range(9)) + '</g>'
+_b, _d = PS.scene(PS.Cam(-3.0, 1.5, 8.0, 0.25, 0.0, 760, 540, 960), palms=((-6.0, 1.0, 9, 1.5, 1), (1.0, -14.0, 10, -1.2, 2)))
+x_, y_, sc_, _ = PS.project(PS.Cam(-3.0, 1.5, 8.0, 0.25, 0.0, 760, 540, 960), -4.0, -6.0)
+s = f'<defs>{_d}</defs><g filter="url(#bk1)">{_b}'
+s += hut(x_, y_, sc_ / 110) + ''.join(f'<circle cx="{x_ + 40 + i * 6:.0f}" cy="{y_ - 60 - i * 34:.0f}" r="{14 + i * 4}" fill="#e8d8d0" opacity="{.35 - i * .03:.2f}"/>' for i in range(9)) + '</g>'
 d = blur("bk1", 7) + lin("rk", [(0, "#c8a088"), (.45, "#8a6a74"), (1, "#2e2848")], 1, 0, 0, 1) + L.tex("rkt", .55, 4, 9, .45, (.12, .08, .1))
 s += '<path d="M-60 1920 L-60 1230 C40 1120 300 1060 600 1090 C840 1110 1020 1190 1140 1320 L1140 1920 Z" fill="url(#rk)" filter="url(#rkt)"/>'
 s += '<path d="M-60 1230 C40 1120 300 1060 600 1090 C840 1110 1020 1190 1140 1320" fill="none" stroke="#ffe0b8" stroke-width="10" opacity=".5"/>'
@@ -99,7 +101,8 @@ save("03_padenie", s + caption("СВЕТ *ПОГАС*. УДАР", 1240), d)
 
 # 4. Лицо на песке крупно: щека на песке, кровь на брови, пена прибоя касается, море размыто
 d = blur("b14", 14) + blur("b20", 22)
-s = f'<g filter="url(#b14)">{beach_scene(760, 980, (820, 600), clouds=((300, 330, 1.2, 7),))}</g>'
+_b, _d = PS.scene(PS.Cam(-1.0, 0.35, 4.0, 0.45, 0.03, 900, 540, 860))
+s = f'<defs>{_d}</defs><g filter="url(#b14)">{_b}</g>'
 s += L.sand(1180, cols=("#e2b088", "#b07a62", "#5a3a50"))
 s += '<path d="M760 1200 C860 1150 1000 1150 1120 1180 L1120 1540 C980 1520 860 1500 760 1480 C690 1440 690 1240 760 1200 Z" fill="url(#rdf)"/><path d="M730 1220 C700 1260 700 1440 730 1470 C760 1440 780 1400 790 1340 C780 1280 760 1240 730 1220 Z" fill="#5a1e34"/><path d="M720 1280 C800 1300 860 1300 940 1290" fill="none" stroke="#5a1e34" stroke-width="8" opacity=".5"/>'
 s += f'<g transform="translate(540 1330) rotate(-84) scale(3.2)">{head(0, {"sk": "skf", "rd": "rdf", "hr": "hrf"}, mowgli=False, wv=0.4, face="tired", blood=True)}</g>'
@@ -111,7 +114,8 @@ save("04_ochnulsya", s + caption("Я ОЧНУЛСЯ *НА ПЕСКЕ*", 1820, 70
 
 # 5. Ладонь с телефоном: 3%, пляж и пальмы в боке
 d = blur("b16", 16)
-s = f'<g filter="url(#b16)">{beach_scene(980, 1200, (800, 700), palms=((140, 1400, 900, 110, 3, False), (980, 1380, 800, -90, 4, False)), clouds=((300, 360, 1.3, 2),))}</g>'
+_b, _d = PS.scene(PS.Cam(-3.5, 1.4, 6.0, 0.3, 0.0, 760, 540, 980), palms=((-1.0, 1.5, 9, 1.2, 3),))
+s = f'<defs>{_d}</defs><g filter="url(#b16)">{_b}</g>'
 rnd = random.Random(5)
 s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(400, 1300):.0f}" r="{rnd.uniform(16, 60):.0f}" fill="#fff0d0" opacity="{rnd.uniform(.08, .25):.2f}"/>' for _ in range(22))
 scr = (f'<rect width="300" height="600" fill="#0e0f16"/><rect x="88" y="220" width="114" height="58" rx="12" fill="none" stroke="#fff" stroke-width="6"/><rect x="202" y="236" width="9" height="26" rx="3" fill="#fff"/>'
@@ -121,17 +125,13 @@ save("05_tri", s + caption("ТРИ *ПРОЦЕНТА*", 1720), d)
 
 # 6. Три правила: море слева (1), костёр на переднем плане (2), тёмные джунгли справа (3)
 d = blur("b4", 4) + rad("fire", [(0, "#ffe080", 1), (.35, "#ff8a3a", .6), (1, "#ff6a2a", 0)])
-s = beach_scene(900, 1120, (260, 700), clouds=((300, 360, 1.0, 9),))
-s += '<path d="M600 1920 L600 1000 C680 900 760 860 840 840 C930 820 1020 850 1100 900 L1100 1920 Z" fill="#14122a"/>'
-for i in range(6):
-    s += L.palm(640 + i * 80, 1020 + (i % 2) * 50, 520 + i * 25, -50 + i * 16, seed=20 + i, sil=True, dark="#0c0a1e")
-for i in range(3):
-    s += L.big_leaf(680 + i * 150, 1500 + i * 60, 420, -30 + i * 20, col=("#141230", "#0a0918"))
+_b, _d = PS.scene(PS.Cam(-5.5, 1.6, 10.0, 0.1, 0.0, 760, 540, 920), sun_az=-0.1)
+s = f'<defs>{_d}</defs>' + _b
 s += '<circle cx="380" cy="1560" r="330" fill="url(#fire)"/>'
 s += '<path d="M290 1660 L470 1660 L456 1620 L304 1620 Z" fill="#2a1e1e"/><path d="M300 1640 L460 1600 M300 1600 L460 1640" stroke="#4a2e24" stroke-width="18" stroke-linecap="round"/>'
 s += '<path d="M318 1630 Q380 1380 442 1630 Z" fill="#ff7a2a"/><path d="M340 1630 Q380 1460 420 1630 Z" fill="#ffc040"/><path d="M360 1630 Q380 1530 400 1630 Z" fill="#fff0a0"/>'
 s += L.sparks(380, 1440, 26, 0.0, 7)
-for num, x, y, lab, col in (("1", 170, 1080, "НЕ ПИТЬ ИЗ МОРЯ", "#fff4e2"), ("2", 380, 1350, "ОГОНЬ НЕ ГАСНЕТ", "#fff4e2"), ("3", 880, 1180, "НОЧЬЮ НЕ ХОДИТЬ", "#c8c0f0")):
+for num, x, y, lab, col in (("1", 860, 1060, "НЕ ПИТЬ ИЗ МОРЯ", "#fff4e2"), ("2", 380, 1350, "ОГОНЬ НЕ ГАСНЕТ", "#fff4e2"), ("3", 190, 1060, "НОЧЬЮ НЕ ХОДИТЬ", "#fff4e2")):
     s += bignum(num, x, y, 180, col, .95) + f'<text x="{x}" y="{y + 54}" text-anchor="middle" font-family="{R.FONT}" font-weight="800" font-size="30" fill="{col}">{lab}</text>'
 save("06_pravila", s + caption("У МЕНЯ *ТРИ ПРАВИЛА*", 1820, 70), d)
 
@@ -216,9 +216,10 @@ save("07_voda", s + caption("КАПЛИ СТЕКАЮТ *В БУТЫЛКУ*", 136
 
 # 8. День 212: «Маугли» в полный рост на закате; шалаш, копьё, следы, пальмы, море
 d = ""
-s = beach_scene(1060, 1320, (300, 830), palms=((990, 1580, 980, -130, 5, False), (70, 1560, 760, 90, 6, False)), clouds=((800, 300, 1.2, 4),))
-s += hut(860, 1430, .7)
-s += L.footprints([(300 + i * 34, 1880 - i * 46, 1.4 - i * .07, -10 + (i % 2) * 16) for i in range(10)], 1.0, "#7a5a4a", .5)
+C8 = PS.Cam(-3.6, 1.5, 9.0, 0.3, 0.0, 760, 540, 1040)
+_b, _d = PS.scene(C8, palms=((-1.2, 0.5, 10, -1.6, 5),), trail=[(-2.4 + 0.08 * i, 4.6 - 0.95 * i) for i in range(24)])
+x_, y_, sc_, _ = PS.project(C8, -6.5, -3.0)
+s = f'<defs>{_d}</defs>' + _b + hut(x_, y_, sc_ / 110)
 s += f'<ellipse cx="560" cy="1800" rx="420" ry="40" fill="#16142e" opacity=".35"/>'
 s += '<path d="M760 1810 L700 560" stroke="#5a4030" stroke-width="16" stroke-linecap="round"/><path d="M700 560 l-12 -60 l26 4 Z" fill="#c8c0b0"/>'
 s += hero(560, 1800, 1240, mowgli=True, wind=1.2, t=0.8, light="left", face="tired")
