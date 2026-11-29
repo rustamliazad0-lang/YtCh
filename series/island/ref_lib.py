@@ -28,9 +28,11 @@ def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False
     out += f'<path d="M-10 700 C0 600 20 520 30 470 L230 470 C236 540 240 610 250 700 Z" fill="url(#{gr})"/>'
     out += (f'<path d="M30 470 l20 14 l18 -12 l22 16 l16 -10 l26 14 l20 -8 l26 12 l22 -6 L230 470" fill="{RED_D}"/>' if torn else
             f'<path d="M28 470 C90 486 160 488 232 474 L236 500 C160 514 90 512 26 496 Z" fill="{RED_D}" opacity=".8"/>')
-    # единая кисть за телефоном: пятка ладони снизу + тыльная сторона пальцев справа
-    hand = ("M40 480 C20 430 0 380 -20 330 L170 330 L170 -210 C210 -230 262 -200 270 -140 C282 -40 280 120 262 260 C252 360 236 430 230 480 Z")
+    # кисть за телефоном: толстое основание ладони (возвышение большого пальца) выступает слева, внизу ладонь уходит под телефон к пальцам справа
+    hand = ("M40 480 C-10 450 -120 420 -200 340 C-240 300 -236 220 -200 170 L-150 150 L-150 330 L170 330 L170 -200 "
+            "C200 -214 236 -200 244 -150 C252 -60 250 100 236 240 C226 340 214 420 200 480 Z")
     out += f'<path d="{hand}" fill="url(#{gd})"/>'
+    out += f'<path d="M-150 160 C-200 180 -224 240 -210 300 C-196 350 -150 390 -90 410" fill="none" stroke="{SKIN_L}" stroke-width="10" opacity=".45" stroke-linecap="round"/>'
     # телефон
     out += (f'<rect x="-150" y="-310" width="320" height="640" rx="44" fill="#14141c"/><rect x="-150" y="-310" width="320" height="640" rx="44" fill="none" stroke="#6a6a7a" stroke-width="4"/>'
             f'<clipPath id="{cid}"><rect x="-132" y="-284" width="284" height="588" rx="30"/></clipPath><g clip-path="url(#{cid})"><g transform="translate(-132 -284) scale({284 / 300:.4f} {588 / 600:.4f})">{screen}</g></g>'
@@ -39,17 +41,17 @@ def hand_phone(x, y, s=1.0, rot=0.0, screen="", dirt=0.0, sleeve=RED, torn=False
     for i, (fy, tip) in enumerate(((-170, 128), (-80, 122), (10, 126), (100, 136))):
         fy += tremble * math.sin(i * 2.1)
         w_ = 62 - i * 4
-        out += (f'<path d="M262 {fy - w_ / 2} L{tip + w_ / 2} {fy - w_ / 2 + 4} A{w_ / 2} {w_ / 2} 0 0 0 {tip + w_ / 2} {fy + w_ / 2 - 4} L262 {fy + w_ / 2} Z" fill="url(#{gs})"/>'
+        out += (f'<path d="M244 {fy - w_ / 2} L{tip + w_ / 2} {fy - w_ / 2 + 4} A{w_ / 2} {w_ / 2} 0 0 0 {tip + w_ / 2} {fy + w_ / 2 - 4} L244 {fy + w_ / 2} Z" fill="url(#{gs})"/>'
                 f'<path d="M214 {fy - w_ / 2 + 6} q-6 {w_ / 2 - 6} 0 {w_ - 12}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>'
                 f'<path d="M248 {fy - w_ / 2 + 4} q8 {w_ / 2 - 4} 0 {w_ - 8}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".35"/>')
         if nails:
             out += f'<path d="M{tip + 6} {fy - w_ / 2 + 12} A{w_ / 2 - 12} {w_ / 2 - 12} 0 0 0 {tip + 6} {fy + w_ / 2 - 12} L{tip + 24} {fy + w_ / 2 - 14} L{tip + 24} {fy - w_ / 2 + 14} Z" fill="#f4d8c6" opacity=".9"/>'
-    # большой палец: от основания ладони внизу слева вверх вдоль левого края, кончик на экране
-    thumb = ("M-20 330 C-60 320 -110 300 -140 250 C-170 200 -176 150 -160 120 C-148 98 -118 100 -108 126 "
-             "C-96 160 -80 200 -50 230 C-20 260 20 290 60 330 Z")
+    # большой палец: растёт из толстого основания ладони слева и лежит поперёк экрана слева направо, кончик смотрит вправо-вверх
+    thumb = ("M-196 300 C-180 250 -150 220 -110 200 C-70 180 -20 160 20 140 C44 128 66 136 66 158 C66 178 46 190 20 200 "
+             "C-20 216 -70 240 -110 270 C-140 292 -160 320 -170 350 Z")
     out += f'<path d="{thumb}" fill="url(#{gs})"/>'
-    out += f'<path d="M-150 118 C-150 104 -128 98 -118 110 C-114 124 -128 138 -144 134 Z" fill="#f4d8c6" opacity=".95"/>'
-    out += f'<path d="M-130 200 q18 6 30 22" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".5"/><path d="M-60 300 q40 10 90 4" fill="none" stroke="{SKIN_L}" stroke-width="5" opacity=".5" stroke-linecap="round"/>'
+    out += f'<path d="M30 146 C46 140 60 146 60 160 C58 172 46 178 32 176 Z" fill="#f4d8c6" opacity=".95"/>'
+    out += f'<path d="M-60 196 q8 14 4 30" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".5"/><path d="M-170 300 q40 -50 120 -86" fill="none" stroke="{SKIN_L}" stroke-width="5" opacity=".5" stroke-linecap="round"/>'
     if dirt:
         rnd = random.Random(4)
         out += "".join(f'<ellipse cx="{rnd.uniform(-60, 250):.0f}" cy="{rnd.uniform(340, 460):.0f}" rx="{rnd.uniform(6, 20):.0f}" ry="{rnd.uniform(3, 8):.0f}" fill="#5a3e2e" opacity="{dirt * rnd.uniform(.2, .45):.2f}"/>' for _ in range(12))

@@ -112,31 +112,59 @@ def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False
     s = ""
     # тень на песке
     s += f'<ellipse cx="0" cy="0" rx="150" ry="18" fill="{DEEP}" opacity=".35"/>'
-    # ноги: джинсы (у Маугли закатаны и порваны до середины голени), ступни
+    # ноги: бедро шире, колено уже с мягким выступом, икра, тонкая щиколотка; джинсы собираются складками у колена и щиколотки
     for sgn in (-1, 1):
-        hx = 40 * sgn
+        hx = 44 * sgn
+        o = lambda v: hx + v * sgn  # наружная сторона ноги — по знаку
+        leg = (f"M{o(-46)} -470 C{o(-50)} -400 {o(-44)} -320 {o(-36)} -262 "     # внутренняя линия бедра
+               f"C{o(-34)} -246 {o(-36)} -232 {o(-32)} -214 "                     # колено внутри
+               f"C{o(-30)} -160 {o(-26)} -100 {o(-20)} -52 "                      # голень внутри
+               f"L{o(22)} -52 C{o(30)} -110 {o(40)} -170 {o(36)} -214 "           # икра снаружи
+               f"C{o(40)} -232 {o(42)} -248 {o(38)} -264 "                        # колено снаружи
+               f"C{o(48)} -330 {o(52)} -410 {o(48)} -470 Z")
         if mowgli:
-            s += (f'<path d="M{hx - 48} -470 L{hx + 46} -470 L{hx + 36 + 6 * sgn} -250 L{hx + 30} -200 L{hx + 18} -215 L{hx + 8} -195 L{hx - 6} -214 L{hx - 22} -196 L{hx - 34} -212 L{hx - 40 - 6 * sgn} -250 Z" fill="url(#{ids["jn"]})"/>'
-                  f'<path d="M{hx - 30} -200 L{hx + 26} -200 L{hx + 20} -40 L{hx - 22} -40 Z" fill="url(#{ids["sk"]})"/>'
-                  f'<path d="M{hx - 26} -150 q20 10 44 0 M{hx - 18} -90 q16 8 34 -2" fill="none" stroke="#5a3e2e" stroke-width="8" opacity=".45"/>'
-                  f'<path d="M{hx - 24} -44 C{hx - 30} -10 {hx - 10} 4 {hx + 38 * sgn} 2 C{hx + 50 * sgn} -2 {hx + 30} -30 {hx + 22} -44 Z" fill="url(#{ids["sk"]})"/>'
-                  f'<path d="M{hx - 16} -330 l14 -12 l12 14 l10 -10 l12 12" fill="none" stroke="{JEAN_D}" stroke-width="5"/>')
+            # закатанные до середины голени рваные джинсы, голая голень и ступня
+            jean = (f"M{o(-46)} -470 C{o(-50)} -400 {o(-44)} -320 {o(-36)} -262 C{o(-34)} -246 {o(-36)} -232 {o(-32)} -214 "
+                    f"C{o(-31)} -190 {o(-30)} -175 {o(-29)} -160 L{o(38)} -160 C{o(38)} -190 {o(37)} -200 {o(36)} -214 "
+                    f"C{o(40)} -232 {o(42)} -248 {o(38)} -264 C{o(48)} -330 {o(52)} -410 {o(48)} -470 Z")
+            s += f'<path d="{leg}" fill="url(#{ids["sk"]})"/>'
+            s += f'<path d="{jean}" fill="url(#{ids["jn"]})"/>'
+            s += f'<path d="M{o(-31)} -168 L{o(39)} -168 L{o(40)} -150 L{o(-30)} -150 Z" fill="{JEAN_L}"/>'   # подвёрнутая манжета
+            s += f'<path d="M{o(-30)} -150 l8 8 l8 -6 l8 8 l9 -7 l9 8 l9 -6 l9 7 l8 -8" fill="none" stroke="{JEAN_D}" stroke-width="3"/>'
+            s += f'<path d="M{o(-26)} -262 C{o(-10)} -276 {o(20)} -276 {o(32)} -258 C{o(24)} -238 {o(-14)} -236 {o(-26)} -262 Z" fill="url(#{ids["sk"]})"/>'  # дыра на колене
+            s += f'<path d="M{o(-26)} -262 l6 -6 l6 4 l7 -6 l7 5 l7 -6 l7 5 l7 -4" fill="none" stroke="#e8e0d0" stroke-width="2.5"/>'
+            s += f'<path d="M{o(-20)} -120 q{20 * sgn} 6 {38 * sgn} 0 M{o(-14)} -80 q{16 * sgn} 6 {30 * sgn} -2" fill="none" stroke="#5a3e2e" stroke-width="6" opacity=".35"/>'
+            # ступня босая: пятка, свод, пальцы
+            s += (f'<path d="M{o(-20)} -54 C{o(-24)} -20 {o(-16)} -2 {o(0)} 0 L{o(54)} 0 C{o(66)} -2 {o(66)} -14 {o(54)} -20 C{o(40)} -26 {o(28)} -34 {o(22)} -54 Z" fill="url(#{ids["sk"]})"/>'
+                  + "".join(f'<circle cx="{o(34 + j * 7)}" cy="-6" r="{5 - j * .6:.1f}" fill="{SKIN}"/>' for j in range(4)))
         else:
-            s += (f'<path d="M{hx - 48} -470 L{hx + 46} -470 L{hx + 32} -60 L{hx - 30} -60 Z" fill="url(#{ids["jn"]})"/>'
-                  f'<path d="M{hx - 34} -64 L{hx + 34} -64 L{hx + 40 * sgn + 10} -8 L{hx - 30} 0 Z" fill="#f0eee8"/>')
-    # толстовка: свободная, у Маугли рваный подол и дыры
-    if mowgli:  # рваный подол слева направо
-        xs = list(range(-120, 121, 20)); hem = " ".join(f"L{x_} {-440 + (14 if i % 2 else -6)}" for i, x_ in enumerate(xs))
-    else:
-        hem = "L-118 -440 L118 -440"
-    s += (f'<path d="M-46 -864 C-100 -858 -126 -834 -128 -790 C-126 -700 -118 -560 -124 -490 C-126 -470 -122 -456 -118 -452 {hem} L118 -452 C122 -456 126 -470 124 -490 C118 -560 126 -700 128 -790 C126 -834 100 -858 46 -864 Z" fill="url(#{ids["rd"]})"/>')
-    s += f'<path d="M-40 -740 Q-30 -660 -46 -600 M50 -720 Q40 -650 56 -590 M-100 -500 Q-50 -484 -10 -496 M20 -494 Q70 -482 104 -498" fill="none" stroke="{RED_D}" stroke-width="5" opacity=".55"/>'
+            s += f'<path d="{leg}" fill="url(#{ids["jn"]})"/>'
+            s += f'<path d="M{o(-30)} -240 q{30 * sgn} 10 {62 * sgn} -2 M{o(-28)} -226 q{26 * sgn} 6 {54 * sgn} 0" fill="none" stroke="{JEAN_D}" stroke-width="4" opacity=".6"/>'  # складки у колена
+            s += f'<path d="M{o(-22)} -92 q{24 * sgn} 8 {44 * sgn} 0 M{o(-22)} -74 q{22 * sgn} 6 {44 * sgn} 0" fill="none" stroke="{JEAN_D}" stroke-width="4" opacity=".6"/>'    # гармошка у щиколотки
+            s += f'<path d="M{o(4)} -460 L{o(2)} -60" fill="none" stroke="{JEAN_L}" stroke-width="3" opacity=".5"/>'   # боковой шов
+            s += (f'<path d="M{o(-28)} -56 L{o(30)} -56 C{o(38)} -40 {o(60)} -26 {o(66)} -12 L{o(66)} 0 L{o(-28)} 0 Z" fill="#f0eee8"/>'
+                  f'<path d="M{o(-28)} -6 L{o(66)} -6 L{o(66)} 0 L{o(-28)} 0 Z" fill="#c8c4bc"/><path d="M{o(-14)} -44 l{30 * sgn} 0 M{o(-12)} -34 l{30 * sgn} 0" stroke="#9a968e" stroke-width="3"/>')
+    # толстовка: свободная, подол на резинке собирается, карман-кенгуру, шнурки, складки; у Маугли рваная и в пятнах
     if mowgli:
-        for hx_, hy_, r_ in ((-60, -620, 22), (70, -540, 16)):
-            s += f'<path d="M{hx_ - r_} {hy_} l{r_ * .4} {-r_ * .8} l{r_ * .5} {r_ * .3} l{r_ * .6} {-r_ * .4} l{r_ * .4} {r_ * .9} l{-r_ * .6} {r_ * .5} l{-r_ * .7} {-r_ * .2} Z" fill="url(#{ids["sk"]})"/>'
-        s += f'<path d="M-90 -700 q30 20 60 6 M40 -760 q30 14 56 0 M-20 -560 q40 18 80 4" fill="none" stroke="#3a2a2a" stroke-width="10" opacity=".35" stroke-linecap="round"/>'
+        xs = list(range(-118, 119, 18)); hem = " ".join(f"L{x_} {-440 + (12 if i % 2 else -4)}" for i, x_ in enumerate(xs))
     else:
-        s += f'<path d="M-70 -600 L70 -600 L92 -500 L-92 -500 Z" fill="{RED_D}" opacity=".35"/>'
+        hem = "C-110 -436 -60 -432 0 -432 C60 -432 110 -436 118 -440"
+    s += (f'<path d="M-46 -866 C-100 -860 -128 -836 -132 -792 C-132 -700 -124 -580 -128 -500 C-130 -476 -126 -456 -118 -444 {hem} '
+          f'C126 -456 130 -476 128 -500 C124 -580 132 -700 132 -792 C128 -836 100 -860 46 -866 Z" fill="url(#{ids["rd"]})"/>')
+    if not mowgli:
+        s += f'<path d="M-118 -470 C-60 -462 60 -462 118 -470 L118 -442 C60 -434 -60 -434 -118 -442 Z" fill="{RED_D}" opacity=".55"/>'   # резинка
+        s += "".join(f'<line x1="{x_}" y1="-466" x2="{x_}" y2="-440" stroke="{RED_D}" stroke-width="2" opacity=".6"/>' for x_ in range(-110, 112, 12))
+    s += f'<path d="M-78 -620 L78 -620 L98 -500 L-98 -500 Z" fill="{RED}" opacity=".9"/><path d="M-78 -620 Q-96 -570 -98 -500 M78 -620 Q96 -570 98 -500" fill="none" stroke="{RED_D}" stroke-width="5"/>'
+    s += f'<path d="M-78 -620 L78 -620" stroke="{RED_D}" stroke-width="4" opacity=".7"/>'
+    s += f'<path d="M-40 -760 Q-28 -690 -44 -630 M48 -748 Q38 -680 54 -628 M-118 -560 Q-104 -520 -112 -486 M118 -560 Q104 -520 112 -486" fill="none" stroke="{RED_D}" stroke-width="5" opacity=".5"/>'
+    s += f'<path d="M-96 -800 Q-112 -790 -128 -760 M96 -800 Q112 -790 128 -760" fill="none" stroke="{RED_D}" stroke-width="4" opacity=".6"/>'  # плечевые швы
+    for sgn in (-1, 1):  # шнурки капюшона
+        s += f'<path d="M{18 * sgn} -836 C{20 * sgn} -800 {14 * sgn} -770 {20 * sgn} -730" fill="none" stroke="#f0ece4" stroke-width="5" stroke-linecap="round"/><rect x="{18 * sgn - 4}" y="-734" width="8" height="16" rx="3" fill="#c8c4bc"/>'
+    if mowgli:
+        for hx_, hy_, r_ in ((-62, -690, 20), (60, -560, 15), (-30, -520, 11)):
+            s += (f'<path d="M{hx_ - r_} {hy_} l{r_ * .4} {-r_ * .8} l{r_ * .5} {r_ * .3} l{r_ * .6} {-r_ * .4} l{r_ * .4} {r_ * .9} l{-r_ * .6} {r_ * .5} l{-r_ * .7} {-r_ * .2} Z" fill="url(#{ids["sk"]})"/>'
+                  f'<path d="M{hx_ - r_} {hy_} l{r_ * .4} {-r_ * .8} l{r_ * .5} {r_ * .3} l{r_ * .6} {-r_ * .4} l{r_ * .4} {r_ * .9}" fill="none" stroke="{RED_D}" stroke-width="3"/>')
+        s += f'<ellipse cx="40" cy="-700" rx="34" ry="14" fill="#4a2e26" opacity=".25"/><ellipse cx="-70" cy="-540" rx="26" ry="12" fill="#4a2e26" opacity=".22"/>'
     # капюшон за шеей
     s += f'<path d="M-92 -856 C-100 -910 -60 -930 0 -930 C60 -930 100 -910 92 -856 C60 -830 -60 -830 -92 -856 Z" fill="{RED_D}"/>'
     # руки: плечо скруглено, локоть чуть согнут, предплечье сужается; левая у Маугли голая ниже локтя (рукав ушёл на повязку)
