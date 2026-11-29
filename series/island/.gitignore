@@ -1,3 +1,5 @@
 __pycache__/
 out/*.svg
 out/test_*
+illus_out/
+video/
