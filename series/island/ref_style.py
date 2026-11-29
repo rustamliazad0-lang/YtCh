@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Рисовка по референсу «Поля»: свет в два тона (тёплый свет, индиговая тень), без чёрного контура, мягкие градиенты,
+светлая кромка по краю силуэта, глубина резкости. Герой: красная толстовка, тёмные растрёпанные волосы.
+Здесь: палитры, текст, размытие, герой во весь рост (обычный и «Маугли»), кисть руки, телефон."""
+import math, random
+
+W, H = 1080, 1920
+FONT = "'Inter Display', Inter, 'DejaVu Sans', sans-serif"
+
+# палитра острова: тёплый закатный свет и индиговые тени
+SUN = "#ffe6b8"; WARM = "#f2c98c"; PEACH = "#e8a874"; DUSK = "#c87a6a"
+IND = "#2a2850"; IND2 = "#3e3a70"; IND3 = "#5a5490"; DEEP = "#16142e"
+SKIN_L, SKIN, SKIN_D = "#f0c6a0", "#d89c78", "#6e4a5e"
+RED_L, RED, RED_D = "#e0563e", "#b8322a", "#5a1e34"
+HAIR, HAIR_L = "#1e1824", "#4a3a4a"
+JEAN_L, JEAN, JEAN_D = "#5a76a8", "#3a5080", "#1e2448"
+
+
+def uid(p, _c=[0]):
+    _c[0] += 1; return f"{p}{_c[0]}"
+
+
+def lin(id_, stops, x1=0, y1=0, x2=0, y2=1):
+    s = "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a}"' if a is not None else "") + "/>" for o, c, a in [(st + (None,))[:3] for st in stops])
+    return f'<linearGradient id="{id_}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{s}</linearGradient>'
+
+
+def rad(id_, stops, cx=.5, cy=.5, r=.5):
+    s = "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a}"' if a is not None else "") + "/>" for o, c, a in [(st + (None,))[:3] for st in stops])
+    return f'<radialGradient id="{id_}" cx="{cx}" cy="{cy}" r="{r}">{s}</radialGradient>'
+
+
+def blur(id_, sd):
+    return f'<filter id="{id_}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="{sd}" edgeMode="duplicate"/></filter>'
+
+
+def rimf(id_, col=SUN, dx=-4, dy=2, op=.85):
+    """Светлая кромка со стороны света и мягкая индиговая тень с другой стороны, без контура."""
+    return (f'<filter id="{id_}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="erode" radius="2" result="i"/>'
+            f'<feOffset in="i" dx="{dx}" dy="{dy}" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="e"/>'
+            f'<feFlood flood-color="{col}" flood-opacity="{op}"/><feComposite in2="e" operator="in" result="r"/>'
+            f'<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="r"/></feMerge></filter>')
+
+
+def caption(text, y=1240, size=78):
+    """Подпись как в референсе: белые узкие жирные буквы, мягкая тень, без жирной обводки; *слово* выделяется тёплым."""
+    parts = text.split("*")
+    sp = "".join(f'<tspan fill="{"#ffd28a" if k % 2 else "#ffffff"}">{p}</tspan>' for k, p in enumerate(parts) if p)
+    n = len(text.replace("*", "")); sc = min(1.0, 900 / (n * size * 0.5))
+    return (f'<g transform="translate(540 {y}) scale({0.82 * sc:.3f} {sc:.3f})"><text x="0" y="0" text-anchor="middle" font-family="{FONT}" font-weight="800" font-size="{size}" '
+            f'letter-spacing="1" style="paint-order:stroke" stroke="#000" stroke-opacity=".35" stroke-width="6">{sp}</text></g>')
+
+
+def bignum(text, x=540, y=520, size=300, col="#2a2850", op=.9, sub=None):
+    s = f'<text x="{x}" y="{y}" text-anchor="middle" font-family="{FONT}" font-weight="800" font-size="{size}" fill="{col}" opacity="{op}" transform="translate({x} 0) scale(.82 1) translate({-x} 0)">{text}</text>'
+    if sub:
+        s += f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-family="{FONT}" font-weight="700" font-size="56" letter-spacing="14" fill="{col}" opacity="{op}">{sub}</text>'
+    return s
+
+
+def svg(body, defs=""):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>{defs}</defs>{body}</svg>'
+
+
+# ---------- кисть руки (вид сбоку/сверху), держит предмет ----------
+def hand(x, y, s=1.0, rot=0.0, skin=(SKIN_L, SKIN, SKIN_D), dirt=0.0, sleeve=RED, sleeve_d=RED_D, torn=False):
+    """Правая кисть снизу кадра, держит предмет большим пальцем сверху. Возвращает (svg_под_предметом, svg_над_предметом)."""
+    g = uid("hg"); g2 = uid("hs")
+    defs = (lin(g, [(0, skin[0]), (.55, skin[1]), (1, skin[2])], 1, 0, 0, 1) + lin(g2, [(0, sleeve), (1, sleeve_d)], 0, 0, 1, 0))
+    T = f'transform="translate({x} {y}) rotate({rot}) scale({s})"'
+    # предплечье и рукав
+    under = (f'<defs>{defs}</defs><g {T}>'
+             f'<path d="M-120 520 C-110 380 -60 250 -20 170 L90 190 C70 280 60 400 70 520 Z" fill="url(#{g})"/>'
+             f'<path d="M-160 620 C-150 470 -120 380 -100 340 L110 360 C100 420 100 520 110 620 Z" fill="url(#{g2})"/>'
+             + (f'<path d="M-100 340 l20 18 l18 -14 l22 20 l16 -12 l26 16 l18 -10 l30 14 l20 -8 L110 360 Z" fill="{sleeve_d}"/>' if torn else
+                f'<path d="M-104 338 C-20 356 40 364 112 360" fill="none" stroke="{sleeve_d}" stroke-width="14"/>')
+             # ладонь и пальцы, обхватывающие предмет снизу
+             + f'<path d="M-40 190 C-90 120 -96 40 -70 -10 L120 -20 C150 40 140 140 100 200 Z" fill="url(#{g})"/>'
+             + "".join(f'<path d="M{-60 + i * 46} {-10 + i * 4} C{-80 + i * 46} {-60} {-70 + i * 46} {-110} {-40 + i * 46} {-120} C{-20 + i * 46} {-122} {-10 + i * 46} {-100} {-14 + i * 46} {-60} L{-10 + i * 46} {0} Z" fill="url(#{g})"/>'
+                       f'<path d="M{-44 + i * 46} {-112} q10 -4 18 4" fill="none" stroke="{skin[0]}" stroke-width="5" stroke-linecap="round" opacity=".8"/>'
+                       for i in range(4))
+             + "</g>")
+    # большой палец поверх предмета
+    over = (f'<g {T}><path d="M-60 120 C-130 60 -150 -40 -110 -90 C-96 -108 -70 -104 -66 -84 C-64 -40 -40 20 0 70 Z" fill="url(#{g})"/>'
+            f'<path d="M-116 -86 q12 -10 30 -2" fill="none" stroke="{skin[0]}" stroke-width="6" stroke-linecap="round" opacity=".85"/>'
+            + (f'<path d="M-50 150 q20 -10 50 4 M10 80 q30 -6 50 10" fill="none" stroke="#5a3e2e" stroke-width="10" opacity="{dirt:.2f}" stroke-linecap="round"/>' if dirt else "")
+            + "</g>")
+    return under, over
+
+
+def phone(x, y, s=1.0, rot=0.0, screen=""):
+    """Телефон с экраном; screen: svg в координатах экрана 300x600."""
+    cid = uid("pc")
+    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({s})"><rect x="-170" y="-330" width="340" height="660" rx="46" fill="#121218"/>'
+            f'<rect x="-170" y="-330" width="340" height="660" rx="46" fill="none" stroke="#5a5a6a" stroke-width="4"/>'
+            f'<clipPath id="{cid}"><rect x="-150" y="-300" width="300" height="600" rx="30"/></clipPath><g clip-path="url(#{cid})"><g transform="translate(-150 -300)">{screen}</g></g>'
+            f'<rect x="-40" y="-318" width="80" height="12" rx="6" fill="#222230"/></g>')
+
+
+# ---------- герой во весь рост (фронт) в стиле референса ----------
+def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False, face="calm"):
+    """Ступни в (x, y), рост h пикселей. Пропорции ~7.5 голов. mowgli: рваная толстовка без левого рукава ниже локтя,
+    повязка на лбу из того же красного рукава, грязь, закатанные рваные джинсы, босиком."""
+    k = h / 1000.0; ids = {n: uid(n) for n in ("sk", "rd", "jn", "hr", "rim", "ft")}
+    sg = 1 if light == "right" else -1
+    defs = (lin(ids["sk"], [(0, SKIN_L), (.5, SKIN), (1, SKIN_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .3)
+            + lin(ids["rd"], [(0, RED_L), (.45, RED), (1, RED_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .2)
+            + lin(ids["jn"], [(0, JEAN_L), (.5, JEAN), (1, JEAN_D)], .5 + .5 * sg, 0, .5 - .5 * sg, .1)
+            + lin(ids["hr"], [(0, HAIR_L), (1, HAIR)], 0, 0, 0, 1)
+            + rimf(ids["rim"], SUN, -4 * sg, 1, .9))
+    wv = wind * math.sin(t * 2.3)
+    s = ""
+    # тень на песке
+    s += f'<ellipse cx="0" cy="0" rx="150" ry="18" fill="{DEEP}" opacity=".35"/>'
+    # ноги: джинсы (у Маугли закатаны и порваны до середины голени), ступни
+    for sgn in (-1, 1):
+        hx = 40 * sgn
+        if mowgli:
+            s += (f'<path d="M{hx - 48} -470 L{hx + 46} -470 L{hx + 36 + 6 * sgn} -250 L{hx + 30} -200 L{hx + 18} -215 L{hx + 8} -195 L{hx - 6} -214 L{hx - 22} -196 L{hx - 34} -212 L{hx - 40 - 6 * sgn} -250 Z" fill="url(#{ids["jn"]})"/>'
+                  f'<path d="M{hx - 30} -200 L{hx + 26} -200 L{hx + 20} -40 L{hx - 22} -40 Z" fill="url(#{ids["sk"]})"/>'
+                  f'<path d="M{hx - 26} -150 q20 10 44 0 M{hx - 18} -90 q16 8 34 -2" fill="none" stroke="#5a3e2e" stroke-width="8" opacity=".45"/>'
+                  f'<path d="M{hx - 24} -44 C{hx - 30} -10 {hx - 10} 4 {hx + 38 * sgn} 2 C{hx + 50 * sgn} -2 {hx + 30} -30 {hx + 22} -44 Z" fill="url(#{ids["sk"]})"/>'
+                  f'<path d="M{hx - 16} -330 l14 -12 l12 14 l10 -10 l12 12" fill="none" stroke="{JEAN_D}" stroke-width="5"/>')
+        else:
+            s += (f'<path d="M{hx - 48} -470 L{hx + 46} -470 L{hx + 32} -60 L{hx - 30} -60 Z" fill="url(#{ids["jn"]})"/>'
+                  f'<path d="M{hx - 34} -64 L{hx + 34} -64 L{hx + 40 * sgn + 10} -8 L{hx - 30} 0 Z" fill="#f0eee8"/>')
+    # толстовка: свободная, у Маугли рваный подол и дыры
+    if mowgli:  # рваный подол слева направо
+        xs = list(range(-120, 121, 20)); hem = " ".join(f"L{x_} {-440 + (14 if i % 2 else -6)}" for i, x_ in enumerate(xs))
+    else:
+        hem = "L-118 -440 L118 -440"
+    s += (f'<path d="M-46 -864 C-100 -858 -126 -834 -128 -790 C-126 -700 -118 -560 -124 -490 C-126 -470 -122 -456 -118 -452 {hem} L118 -452 C122 -456 126 -470 124 -490 C118 -560 126 -700 128 -790 C126 -834 100 -858 46 -864 Z" fill="url(#{ids["rd"]})"/>')
+    s += f'<path d="M-40 -740 Q-30 -660 -46 -600 M50 -720 Q40 -650 56 -590 M-100 -500 Q-50 -484 -10 -496 M20 -494 Q70 -482 104 -498" fill="none" stroke="{RED_D}" stroke-width="5" opacity=".55"/>'
+    if mowgli:
+        for hx_, hy_, r_ in ((-60, -620, 22), (70, -540, 16)):
+            s += f'<path d="M{hx_ - r_} {hy_} l{r_ * .4} {-r_ * .8} l{r_ * .5} {r_ * .3} l{r_ * .6} {-r_ * .4} l{r_ * .4} {r_ * .9} l{-r_ * .6} {r_ * .5} l{-r_ * .7} {-r_ * .2} Z" fill="url(#{ids["sk"]})"/>'
+        s += f'<path d="M-90 -700 q30 20 60 6 M40 -760 q30 14 56 0 M-20 -560 q40 18 80 4" fill="none" stroke="#3a2a2a" stroke-width="10" opacity=".35" stroke-linecap="round"/>'
+    else:
+        s += f'<path d="M-70 -600 L70 -600 L92 -500 L-92 -500 Z" fill="{RED_D}" opacity=".35"/>'
+    # капюшон за шеей
+    s += f'<path d="M-92 -856 C-100 -910 -60 -930 0 -930 C60 -930 100 -910 92 -856 C60 -830 -60 -830 -92 -856 Z" fill="{RED_D}"/>'
+    # руки: плечо скруглено, локоть чуть согнут, предплечье сужается; левая у Маугли голая ниже локтя (рукав ушёл на повязку)
+    for sgn in (-1, 1):
+        sh = 122 * sgn
+        up = (f'M{sh - 30 * sgn} -836 C{sh + 20 * sgn} -836 {sh + 40 * sgn} -800 {sh + 40 * sgn} -760 C{sh + 42 * sgn} -700 {sh + 36 * sgn} -650 {sh + 34 * sgn} -610 '
+              f'L{sh - 16 * sgn} -606 C{sh - 18 * sgn} -660 {sh - 24 * sgn} -720 {sh - 30 * sgn} -836 Z')
+        s += f'<path d="{up}" fill="url(#{ids["rd"]})"/>'
+        fo = (f'M{sh - 16 * sgn} -610 L{sh + 34 * sgn} -614 C{sh + 32 * sgn} -560 {sh + 26 * sgn} -500 {sh + 22 * sgn} -462 L{sh - 8 * sgn} -462 C{sh - 12 * sgn} -500 {sh - 16 * sgn} -560 {sh - 16 * sgn} -610 Z')
+        bare = mowgli and sgn < 0
+        s += f'<path d="{fo}" fill="url(#{ids["sk" if bare else "rd"]})"/>'
+        if bare:
+            s += f'<path d="M{sh - 18 * sgn} -612 l8 14 l9 -12 l9 14 l9 -12 l9 14 l8 -14" fill="{RED}" stroke="{RED_D}" stroke-width="3"/>'
+        else:
+            s += f'<path d="M{sh - 10 * sgn} -476 L{sh + 24 * sgn} -478 L{sh + 23 * sgn} -458 L{sh - 9 * sgn} -456 Z" fill="{RED_D}"/>'
+        hx0 = sh + 7 * sgn
+        s += (f'<path d="M{hx0 - 18} -460 C{hx0 - 26} -420 {hx0 - 22} -384 {hx0 - 6} -372 C{hx0 + 8} -366 {hx0 + 22} -380 {hx0 + 22} -410 C{hx0 + 22} -432 {hx0 + 18} -450 {hx0 + 16} -460 Z" fill="url(#{ids["sk"]})"/>'
+              f'<path d="M{hx0 - 20 * sgn} -452 C{hx0 - 34 * sgn} -430 {hx0 - 34 * sgn} -412 {hx0 - 24 * sgn} -404" fill="none" stroke="{SKIN}" stroke-width="12" stroke-linecap="round"/>'
+              + "".join(f'<path d="M{hx0 - 10 + i * 8} -400 L{hx0 - 9 + i * 8} -378" stroke="{SKIN_D}" stroke-width="2.4" opacity=".5" stroke-linecap="round"/>' for i in range(4)))
+    # шея и голова (голова ~ 1/7.5 роста)
+    s += f'<path d="M-26 -880 L26 -880 L30 -840 L-30 -840 Z" fill="url(#{ids["sk"]})"/>'
+    hy = -960
+    s += f'<path d="M0 {hy - 74} C46 {hy - 74} 62 {hy - 30} 60 {hy + 6} C58 {hy + 46} 34 {hy + 78} 0 {hy + 82} C-34 {hy + 78} -58 {hy + 46} -60 {hy + 6} C-62 {hy - 30} -46 {hy - 74} 0 {hy - 74} Z" fill="url(#{ids["sk"]})"/>'
+    s += f'<ellipse cx="-60" cy="{hy + 10}" rx="10" ry="16" fill="{SKIN}"/><ellipse cx="60" cy="{hy + 10}" rx="10" ry="16" fill="{SKIN}"/>'
+    # лицо: брови, глаза с радужкой, нос тенью, губы
+    ey = hy + 8; brow = {"calm": 0, "sad": 4, "tired": 3, "shock": -6}.get(face, 0)
+    for sgn in (-1, 1):
+        ex = 24 * sgn
+        s += (f'<path d="M{ex - 14} {ey} Q{ex} {ey - 9} {ex + 14} {ey} Q{ex} {ey + 6} {ex - 14} {ey} Z" fill="#f6efe6"/>'
+              f'<circle cx="{ex + 1}" cy="{ey - 1}" r="6" fill="#3a2a22"/><circle cx="{ex + 2}" cy="{ey - 3}" r="2" fill="#fff" opacity=".8"/>'
+              f'<path d="M{ex - 15} {ey - 1} Q{ex} {ey - 11} {ex + 15} {ey - 1}" fill="none" stroke="#2a1e1e" stroke-width="3"/>'
+              f'<path d="M{ex - 16} {ey - 20 + (brow if sgn > 0 else brow)} Q{ex} {ey - 28 + (brow * sgn if face == "sad" else 0)} {ex + 16} {ey - 22}" fill="none" stroke="{HAIR}" stroke-width="6" stroke-linecap="round"/>')
+    s += f'<path d="M4 {ey + 4} Q10 {ey + 30} 2 {ey + 36} Q-6 {ey + 38} -10 {ey + 34}" fill="none" stroke="{SKIN_D}" stroke-width="4" opacity=".6"/>'
+    s += f'<path d="M-16 {ey + 54} Q0 {ey + 58 + (-3 if face == "sad" else 2)} 16 {ey + 54}" fill="none" stroke="#8a4a4a" stroke-width="5" stroke-linecap="round"/>'
+    if mowgli:
+        s += f'<path d="M-40 {ey + 30} q10 30 40 44 q30 -14 40 -44" fill="none" stroke="{HAIR}" stroke-width="10" opacity=".25"/>'  # щетина
+        s += f'<path d="M-50 {ey + 20} q14 8 24 0 M30 {ey - 50} q10 6 20 0" fill="none" stroke="#5a3e2e" stroke-width="7" opacity=".4" stroke-linecap="round"/>'
+    if blood:
+        s += f'<path d="M30 {ey - 30} q-4 20 4 36 q6 -10 4 -36 Z" fill="#a8202a" opacity=".85"/>'
+    # волосы: объёмная растрёпанная шапка из прядей, выходит за контур головы, качается на ветру
+    s += f'<path d="M-66 {hy + 6} C-76 {hy - 70} -34 {hy - 104} 4 {hy - 102} C52 {hy - 102} 78 {hy - 68} 68 {hy + 2} C60 {hy - 34} 34 {hy - 52} 0 {hy - 52} C-34 {hy - 50} -56 {hy - 34} -66 {hy + 6} Z" fill="url(#{ids["hr"]})"/>'
+    rnd = random.Random(7)
+    for i in range(22):
+        a_ = math.radians(195 + i * (150 / 21)); r0 = 70
+        bx, by = r0 * math.cos(a_) * 0.95, hy - 26 + r0 * math.sin(a_) * 1.08
+        L = rnd.uniform(24, 38) * (1.25 if mowgli else 1.0)
+        out = a_ + rnd.uniform(-0.25, 0.25) + 0.3 * wv
+        ex_, ey_ = bx + L * math.cos(out) + 10 * math.cos(a_), by + L * math.sin(out) * 0.55 + L * 0.55
+        nx, ny = -math.sin(out) * 15, math.cos(out) * 15
+        s += f'<path d="M{bx - nx:.1f} {by - ny:.1f} Q{(bx + ex_) / 2 - nx * .5:.1f} {(by + ey_) / 2 - ny * .5:.1f} {ex_:.1f} {ey_:.1f} Q{(bx + ex_) / 2 + nx * .8:.1f} {(by + ey_) / 2 + ny * .8:.1f} {bx + nx:.1f} {by + ny:.1f} Z" fill="{HAIR if i % 4 else HAIR_L}"/>'
+    for i in range(6):  # чёлка на лоб набок
+        bx = -40 + i * 15; by = hy - 56
+        ex_, ey_ = bx - 18 + wv * 14, hy - 22 + (i % 2) * 8 + rnd.uniform(-4, 6)
+        s += f'<path d="M{bx - 8} {by} Q{bx - 6} {by + 18} {ex_:.1f} {ey_:.1f} Q{bx + 4} {by + 16} {bx + 9} {by} Z" fill="{HAIR}"/>'
+    if mowgli:  # повязка из красного рукава с узлом и пятном
+        s += (f'<path d="M-66 {hy - 30} C-30 {hy - 44} 30 {hy - 44} 66 {hy - 30} L64 {hy - 8} C30 {hy - 20} -30 {hy - 20} -64 {hy - 8} Z" fill="url(#{ids["rd"]})"/>'
+              f'<path d="M-66 {hy - 22} l-30 {10 + wv * 8:.1f} l-8 30 l30 -18 Z M-66 {hy - 18} l-22 36 l14 6 l16 -30 Z" fill="{RED_D}"/>'
+              f'<ellipse cx="28" cy="{hy - 24}" rx="14" ry="8" fill="#6a1420" opacity=".7"/>')
+    return (f'<g transform="translate({x} {y}) scale({k:.4f})"><defs>{defs}</defs><g filter="url(#{ids["rim"]})">{s}</g></g>')
