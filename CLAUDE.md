@@ -52,6 +52,7 @@
 | Земля пустоши попиксельно с перспективой | `series/bunker/ground.py` (вызывает `illus.wasteland`) |
 | Части 3 и 4: сборка роликов (`p3.py`, `p4.py`, ядро `p3core.py`/`p4core.py`, сцены `p3_scenes.py`/`p4_scenes.py`, звук `p_audio.py`); голос кладётся в `video/voice-P3.mp3` / `voice-P4.mp3`, тайминг пересчитывается сам | `series/bunker/` |
 | Текст для озвучки частей 3 и 4 с таймингом фраз | `series/bunker/voice-P3-P4.md` |
+| Новая рубрика «Остров»: сценарии, факты с источниками | `series/island/scripts.md` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
