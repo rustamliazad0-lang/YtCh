@@ -156,43 +156,77 @@ def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False
         s += (f'<path d="M{hx0 - 18} -460 C{hx0 - 26} -420 {hx0 - 22} -384 {hx0 - 6} -372 C{hx0 + 8} -366 {hx0 + 22} -380 {hx0 + 22} -410 C{hx0 + 22} -432 {hx0 + 18} -450 {hx0 + 16} -460 Z" fill="url(#{ids["sk"]})"/>'
               f'<path d="M{hx0 - 20 * sgn} -452 C{hx0 - 34 * sgn} -430 {hx0 - 34 * sgn} -412 {hx0 - 24 * sgn} -404" fill="none" stroke="{SKIN}" stroke-width="12" stroke-linecap="round"/>'
               + "".join(f'<path d="M{hx0 - 10 + i * 8} -400 L{hx0 - 9 + i * 8} -378" stroke="{SKIN_D}" stroke-width="2.4" opacity=".5" stroke-linecap="round"/>' for i in range(4)))
-    # шея и голова (голова ~ 1/7.5 роста)
-    s += f'<path d="M-26 -880 L26 -880 L30 -840 L-30 -840 Z" fill="url(#{ids["sk"]})"/>'
-    hy = -960
-    s += f'<path d="M0 {hy - 74} C46 {hy - 74} 62 {hy - 30} 60 {hy + 6} C58 {hy + 46} 34 {hy + 78} 0 {hy + 82} C-34 {hy + 78} -58 {hy + 46} -60 {hy + 6} C-62 {hy - 30} -46 {hy - 74} 0 {hy - 74} Z" fill="url(#{ids["sk"]})"/>'
-    s += f'<ellipse cx="-60" cy="{hy + 10}" rx="10" ry="16" fill="{SKIN}"/><ellipse cx="60" cy="{hy + 10}" rx="10" ry="16" fill="{SKIN}"/>'
-    # лицо: брови, глаза с радужкой, нос тенью, губы
-    ey = hy + 8; brow = {"calm": 0, "sad": 4, "tired": 3, "shock": -6}.get(face, 0)
-    for sgn in (-1, 1):
-        ex = 24 * sgn
-        s += (f'<path d="M{ex - 14} {ey} Q{ex} {ey - 9} {ex + 14} {ey} Q{ex} {ey + 6} {ex - 14} {ey} Z" fill="#f6efe6"/>'
-              f'<circle cx="{ex + 1}" cy="{ey - 1}" r="6" fill="#3a2a22"/><circle cx="{ex + 2}" cy="{ey - 3}" r="2" fill="#fff" opacity=".8"/>'
-              f'<path d="M{ex - 15} {ey - 1} Q{ex} {ey - 11} {ex + 15} {ey - 1}" fill="none" stroke="#2a1e1e" stroke-width="3"/>'
-              f'<path d="M{ex - 16} {ey - 20 + (brow if sgn > 0 else brow)} Q{ex} {ey - 28 + (brow * sgn if face == "sad" else 0)} {ex + 16} {ey - 22}" fill="none" stroke="{HAIR}" stroke-width="6" stroke-linecap="round"/>')
-    s += f'<path d="M4 {ey + 4} Q10 {ey + 30} 2 {ey + 36} Q-6 {ey + 38} -10 {ey + 34}" fill="none" stroke="{SKIN_D}" stroke-width="4" opacity=".6"/>'
-    s += f'<path d="M-16 {ey + 54} Q0 {ey + 58 + (-3 if face == "sad" else 2)} 16 {ey + 54}" fill="none" stroke="#8a4a4a" stroke-width="5" stroke-linecap="round"/>'
-    if mowgli:
-        s += f'<path d="M-40 {ey + 30} q10 30 40 44 q30 -14 40 -44" fill="none" stroke="{HAIR}" stroke-width="10" opacity=".25"/>'  # щетина
-        s += f'<path d="M-50 {ey + 20} q14 8 24 0 M30 {ey - 50} q10 6 20 0" fill="none" stroke="#5a3e2e" stroke-width="7" opacity=".4" stroke-linecap="round"/>'
-    if blood:
-        s += f'<path d="M30 {ey - 30} q-4 20 4 36 q6 -10 4 -36 Z" fill="#a8202a" opacity=".85"/>'
-    # волосы: объёмная растрёпанная шапка из прядей, выходит за контур головы, качается на ветру
-    s += f'<path d="M-66 {hy + 6} C-76 {hy - 70} -34 {hy - 104} 4 {hy - 102} C52 {hy - 102} 78 {hy - 68} 68 {hy + 2} C60 {hy - 34} 34 {hy - 52} 0 {hy - 52} C-34 {hy - 50} -56 {hy - 34} -66 {hy + 6} Z" fill="url(#{ids["hr"]})"/>'
-    rnd = random.Random(7)
-    for i in range(22):
-        a_ = math.radians(195 + i * (150 / 21)); r0 = 70
-        bx, by = r0 * math.cos(a_) * 0.95, hy - 26 + r0 * math.sin(a_) * 1.08
-        L = rnd.uniform(24, 38) * (1.25 if mowgli else 1.0)
-        out = a_ + rnd.uniform(-0.25, 0.25) + 0.3 * wv
-        ex_, ey_ = bx + L * math.cos(out) + 10 * math.cos(a_), by + L * math.sin(out) * 0.55 + L * 0.55
-        nx, ny = -math.sin(out) * 15, math.cos(out) * 15
-        s += f'<path d="M{bx - nx:.1f} {by - ny:.1f} Q{(bx + ex_) / 2 - nx * .5:.1f} {(by + ey_) / 2 - ny * .5:.1f} {ex_:.1f} {ey_:.1f} Q{(bx + ex_) / 2 + nx * .8:.1f} {(by + ey_) / 2 + ny * .8:.1f} {bx + nx:.1f} {by + ny:.1f} Z" fill="{HAIR if i % 4 else HAIR_L}"/>'
-    for i in range(6):  # чёлка на лоб набок
-        bx = -40 + i * 15; by = hy - 56
-        ex_, ey_ = bx - 18 + wv * 14, hy - 22 + (i % 2) * 8 + rnd.uniform(-4, 6)
-        s += f'<path d="M{bx - 8} {by} Q{bx - 6} {by + 18} {ex_:.1f} {ey_:.1f} Q{bx + 4} {by + 16} {bx + 9} {by} Z" fill="{HAIR}"/>'
-    if mowgli:  # повязка из красного рукава с узлом и пятном
-        s += (f'<path d="M-66 {hy - 30} C-30 {hy - 44} 30 {hy - 44} 66 {hy - 30} L64 {hy - 8} C30 {hy - 20} -30 {hy - 20} -64 {hy - 8} Z" fill="url(#{ids["rd"]})"/>'
-              f'<path d="M-66 {hy - 22} l-30 {10 + wv * 8:.1f} l-8 30 l30 -18 Z M-66 {hy - 18} l-22 36 l14 6 l16 -30 Z" fill="{RED_D}"/>'
-              f'<ellipse cx="28" cy="{hy - 24}" rx="14" ry="8" fill="#6a1420" opacity=".7"/>')
+    s += head(-960, ids, mowgli=mowgli, wv=wv, face=face, blood=blood)
     return (f'<g transform="translate({x} {y}) scale({k:.4f})"><defs>{defs}</defs><g filter="url(#{ids["rim"]})">{s}</g></g>')
+
+
+def head(hy, ids, mowgli=False, wv=0.0, face="calm", blood=False):
+    """Голова в манере референса: череп шире у висков, скулы, мягкий подбородок; глаза тёмным миндалём с веком,
+    нос тенью, губы; густая растрёпанная шевелюра крупными прядями со светлыми бликами, чёлка набок, пряди на ветру."""
+    s = f'<path d="M-24 {hy + 70} L24 {hy + 70} L28 {hy + 120} L-28 {hy + 120} Z" fill="url(#{ids["sk"]})"/>'   # шея
+    s += f'<path d="M-24 {hy + 96} Q0 {hy + 112} 24 {hy + 96} L24 {hy + 110} Q0 {hy + 124} -24 {hy + 110} Z" fill="{SKIN_D}" opacity=".35"/>'
+    # уши
+    for sg in (-1, 1):
+        s += f'<path d="M{56 * sg} {hy + 2} C{70 * sg} {hy - 6} {74 * sg} {hy + 26} {58 * sg} {hy + 34} Z" fill="{SKIN}"/>'
+    # лицо: виски, скулы, сужение к подбородку
+    face_d = (f"M0 {hy - 84} C38 {hy - 84} 60 {hy - 58} 60 {hy - 16} C60 {hy + 14} 54 {hy + 40} 40 {hy + 60} "
+              f"C28 {hy + 76} 14 {hy + 84} 0 {hy + 84} C-14 {hy + 84} -28 {hy + 76} -40 {hy + 60} C-54 {hy + 40} -60 {hy + 14} -60 {hy - 16} C-60 {hy - 58} -38 {hy - 84} 0 {hy - 84} Z")
+    s += f'<path d="{face_d}" fill="url(#{ids["sk"]})"/>'
+    s += f'<path d="M-50 {hy + 30} C-40 {hy + 56} -20 {hy + 74} 0 {hy + 78}" fill="none" stroke="{SKIN_D}" stroke-width="10" opacity=".18"/>'   # тень на скуле
+    ey = hy + 4
+    brow_in = {"calm": 0, "sad": -6, "tired": -2, "shock": -10}.get(face, 0)
+    for sg in (-1, 1):
+        ex = 23 * sg
+        s += (f'<path d="M{ex - 13} {ey + 1} Q{ex} {ey - 9} {ex + 13} {ey + 1} Q{ex} {ey + 6} {ex - 13} {ey + 1} Z" fill="#2a1c1e"/>'          # глаз тёмным миндалём
+              f'<circle cx="{ex + 3 * sg}" cy="{ey - 2}" r="2.4" fill="#fff" opacity=".85"/>'
+              f'<path d="M{ex - 15} {ey - 1} Q{ex} {ey - 12} {ex + 15} {ey}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".7"/>'       # веко
+              f'<path d="M{ex - 17 * sg} {ey - 18 + (brow_in if sg < 0 else 0) * (-1 if face == "sad" else 1)} Q{ex} {ey - 25} {ex + 17 * sg} {ey - 19 + (brow_in if sg > 0 else 0)}" fill="none" stroke="{HAIR}" stroke-width="7" stroke-linecap="round"/>')
+        if face in ("tired", "sad"):
+            s += f'<path d="M{ex - 11} {ey + 9} Q{ex} {ey + 14} {ex + 11} {ey + 9}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".45"/>'
+    s += f'<path d="M3 {ey + 2} C6 {ey + 18} 12 {ey + 28} 6 {ey + 34} C2 {ey + 37} -6 {ey + 36} -9 {ey + 33}" fill="none" stroke="{SKIN_D}" stroke-width="4" opacity=".55" stroke-linecap="round"/>'
+    s += f'<path d="M-1 {ey + 14} C3 {ey + 22} 4 {ey + 28} 1 {ey + 32} L-6 {ey + 32} C-4 {ey + 24} -3 {ey + 18} -1 {ey + 14} Z" fill="{SKIN_D}" opacity=".18"/>'
+    my = ey + 50
+    s += f'<path d="M-15 {my} Q0 {my + (-2 if face in ("sad", "tired") else 3)} 15 {my}" fill="none" stroke="#7a3e44" stroke-width="5" stroke-linecap="round"/>'
+    s += f'<path d="M-9 {my + 9} Q0 {my + 13} 9 {my + 9}" fill="none" stroke="{SKIN_D}" stroke-width="3" opacity=".35"/>'
+    if mowgli:
+        rnd = random.Random(3)
+        s += "".join(f'<circle cx="{rnd.uniform(-44, 44):.0f}" cy="{hy + rnd.uniform(40, 80):.0f}" r="1.1" fill="{HAIR}" opacity=".28"/>' for _ in range(110))   # щетина
+        s += f'<path d="M-48 {ey + 22} q12 6 22 -2 M30 {ey - 40} q10 6 18 0 M20 {ey + 30} q10 4 18 -2" fill="none" stroke="#6a4e3e" stroke-width="5" opacity=".25" stroke-linecap="round"/>'
+    if blood:
+        s += f'<path d="M30 {ey - 30} C24 {ey - 14} 30 {ey + 6} 36 {ey + 14} C40 {ey} 40 {ey - 18} 34 {ey - 30} Z" fill="#a01c28" opacity=".9"/>'
+    # шевелюра: силуэт крупными прядями (выходит за голову), объём сверху, бакенбарды
+    rnd = random.Random(11)
+    pts = []
+    for i in range(15):
+        a_ = math.radians(168 + i * (204 / 14))
+        r_ = 84 + (14 if i % 2 else -2) + rnd.uniform(-4, 6) + (8 if 4 < i < 10 else 0)
+        sway = wv * 10 * (1 - abs(i - 7) / 7)
+        pts.append((r_ * math.cos(a_) * 0.95 + sway, hy - 20 + r_ * math.sin(a_) * 0.98))
+    hair_d = f"M-62 {hy + 30} "
+    for i in range(len(pts) - 1):
+        (x1, y1), (x2, y2) = pts[i], pts[i + 1]
+        cx_, cy_ = (x1 + x2) / 2 * 1.12, (y1 + y2) / 2 - 10 - (hy - 20) * 0.0
+        hair_d += f"Q{cx_:.1f} {(y1 + y2) / 2 - 12:.1f} {x2:.1f} {y2:.1f} "
+    hair_d += f"L62 {hy + 30} L58 {hy - 18} "
+    # чёлка: пряди набок, кончики заострены, справа налево
+    fr = [(52, hy - 40), (38, hy - 22), (34, hy - 50), (16, hy - 26), (12, hy - 54), (-8, hy - 30), (-12, hy - 56), (-32, hy - 32), (-36, hy - 54), (-56, hy - 30), (-58, hy - 16)]
+    for (fx, fy) in fr:
+        hair_d += f"L{fx + wv * 6 * (fy < hy - 40):.1f} {fy:.1f} "
+    hair_d += "Z"
+    s += f'<path d="{hair_d}" fill="url(#{ids["hr"]})"/>'
+    # блики и внутренние пряди
+    for i in range(7):
+        x0 = -44 + i * 15; y0 = hy - 92 + abs(i - 3) * 6
+        s += f'<path d="M{x0} {y0} Q{x0 + 8 + wv * 6:.1f} {y0 + 22} {x0 - 4} {y0 + 44}" fill="none" stroke="{HAIR_L}" stroke-width="{5 if i % 2 else 3}" stroke-linecap="round" opacity=".7"/>'
+    s += f'<path d="M-30 {hy - 92} Q0 {hy - 104} 34 {hy - 90}" fill="none" stroke="{HAIR_L}" stroke-width="5" stroke-linecap="round" opacity=".35"/>'
+    # пряди, которые треплет ветер
+    for i, (bx, by, L) in enumerate(((-34, hy - 96, 30), (4, hy - 104, 36), (38, hy - 92, 26))):
+        ex_ = bx + L * 0.8 + wv * 18; ey_ = by - L * 0.1 + 6
+        s += f'<path d="M{bx - 10} {by + 10} Q{(bx + ex_) / 2:.1f} {by - L * .32:.1f} {ex_:.1f} {ey_:.1f} Q{(bx + ex_) / 2 + 2:.1f} {by - L * .05:.1f} {bx + 10} {by + 12} Z" fill="url(#{ids["hr"]})"/>'
+    if mowgli:  # повязка из красного рукава поверх лба, концы узла треплет ветер, пятно крови
+        s += (f'<path d="M-64 {hy - 34} C-30 {hy - 48} 30 {hy - 48} 64 {hy - 34} L62 {hy - 12} C30 {hy - 24} -30 {hy - 24} -62 {hy - 12} Z" fill="url(#{ids["rd"]})"/>'
+              f'<path d="M-30 {hy - 40} q30 -6 60 0" fill="none" stroke="{RED_L}" stroke-width="4" opacity=".6"/>'
+              f'<path d="M-64 {hy - 26} C-84 {hy - 26 + wv * 6:.1f} -100 {hy - 14 + wv * 10:.1f} -108 {hy + 6 + wv * 12:.1f} L-94 {hy + 10 + wv * 10:.1f} C-86 {hy - 4} -76 {hy - 14} -62 {hy - 16} Z" fill="{RED_D}"/>'
+              f'<path d="M-62 {hy - 20} C-78 {hy - 8} -86 {hy + 10 + wv * 6:.1f} -84 {hy + 30 + wv * 8:.1f} L-72 {hy + 28} C-72 {hy + 10} -66 {hy - 4} -60 {hy - 12} Z" fill="{RED}"/>'
+              f'<ellipse cx="26" cy="{hy - 28}" rx="13" ry="7" fill="#6a1420" opacity=".75"/>')
+    return s
