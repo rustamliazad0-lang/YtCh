@@ -231,7 +231,9 @@ def SFX():
     ev.append((B_["s02"][1], "hum", 0.07, B_["s03"][1] - B_["s02"][1], 90))   # гул салона
     tc = B_["s02"][4][1][0]
     ev.append((tc - 0.5, "chime", 0.25))                                       # «пристегните ремни»
-    ev.append((tc, "turb", 0.25, B_["s03"][1] - tc + 0.3))                    # турбулентность: рёв, провалы, дребезг полок, скрип
+    ev.append((tc, "turb", 0.25, B_["s03"][1] - tc + 0.3))
+    ev.append((tc + 0.8, "alarm", 0.12, B_["s03"][1] - tc - 0.8))             # тревога в кабине
+    ev.append((tc + 1.5, "engine_bad", 0.22, B_["s03"][4][1][0] - tc - 1.5))  # двигатель рвётся и кашляет до самого удара                    # турбулентность: рёв, провалы, дребезг полок, скрип
     ev.append((B_["s03"][1], "rush", 0.35, B_["s03"][4][1][0] - B_["s03"][1] + 0.1))   # падение: рёв ветра нарастает
     ev.append((B_["s03"][4][1][0], "crash", 0.9))
     # прибой фоном: тихо на пляже, ещё тише, когда мы в джунглях
@@ -250,4 +252,23 @@ def SFX():
             ev.append((t_, "heart", 0.3)); t_ += 0.9
     ev.append((B_["s09b"][4][-1][0], "ping", 0.25))
     ev += [(w - 0.14, "whoosh", 0.1) for w in WHIP_AT]
+    # голоса локаций
+    rs = random.Random(77)
+    def sprinkle(kind, g, a_, b_, gap):
+        t_ = a_ + rs.uniform(0.2, gap)
+        while t_ < b_ - 0.8:
+            ev.append((t_, kind, g * rs.uniform(.6, 1.0))); t_ += rs.uniform(gap * .6, gap * 1.4)
+    for nm in ("s01", "s04", "s00", "s05", "s05b", "s06", "s00b", "s08"):   # пляж: чайки вдалеке
+        sprinkle("gull", 0.12, B_[nm][1], B_[nm][2], 3.5)
+    a6, b6 = B_["s06a"][1], B_["s06a"][2]                                  # ночные джунгли
+    ev.append((a6, "insects", 0.18, b6 - a6)); ev.append((a6, "frogs", 0.5, b6 - a6))
+    ev.append((B_["s06a"][4][2][0] + 0.2, "jaguar", 0.35)); ev.append((B_["s06a"][4][4][0], "snake", 0.08))
+    a7, b7 = B_["s06b"][1], B_["s06b"][2]                                  # дневные джунгли: птицы, шорох ящерицы, змея
+    ev.append((a7, "insects", 0.1, b7 - a7))
+    ev.append((a7 + 0.1, "parrot", 0.3)); ev.append((a7 + 1.0, "tropic_bird", 0.3)); ev.append((a7 + 2.1, "parrot", 0.22))
+    ev.append((B_["s06b"][4][1][0], "rustle", 0.25)); ev.append((B_["s06b"][4][3][0] + 0.3, "snake", 0.09))
+    ev.append((B_["s06b"][4][5][0], "jaguar", 0.25))
+    sprinkle("tropic_bird", 0.2, a7 + 3.0, B_["s06b"][4][5][0], 2.0)
+    a8, b8 = B_["s07"][1], B_["s07"][2]
+    ev.append((a8, "insects", 0.12, b8 - a8)); ev.append((a8, "frogs", 0.3, b8 - a8))
     return ev

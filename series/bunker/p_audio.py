@@ -188,9 +188,90 @@ def build_sfx(path, total, events, sr=SR):
         y = (y + echo) * np.minimum(1, t / .002)
         return np.tanh(y / 3.0) * 1.1  # плотный удар без одиночного пика, чтобы не глушил остальной звук при нормализации
 
+    def tone(f, d, vib=0.0, vr=6.0, harm=(1.0,)):  # тон с меняющейся частотой f(t) (массив или число)
+        t = np.arange(int(d * sr)) / sr
+        fr = (f(t) if callable(f) else np.full(len(t), f)) * (1 + vib * np.sin(2 * np.pi * vr * t))
+        ph = 2 * np.pi * np.cumsum(fr) / sr
+        return t, sum(a_ * np.sin((i + 1) * ph) for i, a_ in enumerate(harm))
+
+    def gull():  # чайка: 2-4 крика «кья», высокий, с изломом вверх-вниз
+        out_ = np.zeros(int(1.6 * sr)); q = 0
+        for _ in range(rng.integers(2, 5)):
+            d = rng.uniform(.18, .32); f0 = rng.uniform(1500, 1900)
+            t, x = tone(lambda t: f0 * (1 + .35 * np.sin(np.pi * t / d) - .25 * t / d), d, harm=(1, .6, .35, .2))
+            x = x * np.sin(np.pi * t / d) ** .6 * (1 + .3 * rng.normal(size=len(t)) * .2)
+            if q + len(x) < len(out_):
+                out_[q:q + len(x)] += x
+            q += int(sr * (d + rng.uniform(.05, .15)))
+        return out_ * .35
+
+    def parrot():  # попугай: резкий хриплый крик, частота скачет
+        d = rng.uniform(.35, .6); f0 = rng.uniform(900, 1300)
+        t, x = tone(lambda t: f0 * (1 + .5 * np.sin(2 * np.pi * 9 * t) * np.exp(-3 * t) + .3 * (t / d)), d, harm=(1, .8, .7, .5, .4, .3))
+        rasp = 1 + .9 * (lp(rng.normal(size=len(t)), 3) > 0)
+        return x * rasp * np.sin(np.pi * t / d) ** .4 * .25
+
+    def tropic_bird():  # тропическая птица: трель вверх
+        out_ = np.zeros(int(1.2 * sr)); q = 0
+        for k in range(rng.integers(5, 10)):
+            d = .07; t, x = tone(lambda t: 2400 + 1800 * t / d + 60 * k, d, harm=(1, .2))
+            out_[q:q + len(x)] += x * np.sin(np.pi * t / d); q += int(sr * .09)
+        return out_ * .18
+
+    def jaguar():  # ягуар: низкий хриплый рык толчками «хрр-хрр»
+        d = 1.8; t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
+        pulses = np.clip(np.sin(2 * np.pi * 1.9 * t), 0, None) ** 1.5
+        growl = (lp(x, 80) * 9 + np.sin(2 * np.pi * (70 + 15 * np.sin(2 * np.pi * 23 * t)) * t) * .8) * (1 + .8 * np.sign(np.sin(2 * np.pi * 28 * t)))
+        return fade(growl * pulses * .5, .1, .4)
+
+    def snake():  # змея: сухое шипение волнами
+        d = 1.3; t = np.arange(int(d * sr)) / sr; x = bp(rng.normal(size=len(t)), 3000, 10000)
+        return x * np.sin(np.pi * t / d) ** .5 * (0.6 + 0.4 * np.sin(2 * np.pi * 2.2 * t)) * .9
+
+    def rustle():  # шорох в листве: ящерица бежит
+        d = .9; t = np.arange(int(d * sr)) / sr; x = bp(rng.normal(size=len(t)), 1200, 7000)
+        g = np.zeros(len(t)); k = 0
+        while k < len(t):
+            L = int(sr * rng.uniform(.01, .04)); g[k:k + L] += np.hanning(min(L, len(t) - k)); k += int(sr * rng.uniform(.02, .07))
+        return x * g * .8
+
+    def insects(d):  # цикады и сверчки: ровное стрекотание
+        t = np.arange(int(d * sr)) / sr
+        c1 = np.sin(2 * np.pi * 4300 * t) * (np.sin(2 * np.pi * 38 * t) > .2) * (.6 + .4 * np.sin(2 * np.pi * .3 * t))
+        c2 = np.sin(2 * np.pi * 5200 * t) * (np.sin(2 * np.pi * 3.2 * t) > .5) * (np.sin(2 * np.pi * 55 * t) > 0)
+        return fade((c1 * .12 + c2 * .1) + bp(rng.normal(size=len(t)), 3000, 8000) * .15, 1.0, 1.0)
+
+    def frogs(d):  # лягушки ночью: «ква» с разных сторон
+        out_ = np.zeros(int(d * sr)); q = int(sr * .3)
+        while q < len(out_) - sr:
+            dd = rng.uniform(.12, .2); f0 = rng.uniform(380, 650)
+            t, x = tone(lambda t: f0 * (1 + .4 * t / dd), dd, harm=(1, .7, .5, .3))
+            x *= (np.sin(2 * np.pi * 60 * t) > -.2) * np.sin(np.pi * t / dd)
+            out_[q:q + len(x)] += x * rng.uniform(.1, .25); q += int(sr * rng.uniform(.25, .9))
+        return out_
+
+    def alarm(d):  # сигнализация в кабине: тревожные двойные гудки
+        t = np.arange(int(d * sr)) / sr; ph = t % .5
+        x = np.sign(np.sin(2 * np.pi * 1000 * t)) * .5 + np.sin(2 * np.pi * 2000 * t) * .3
+        return lp(x, 4) * ((ph < .12) | ((ph > .18) & (ph < .3))) * .45
+
+    def engine_bad(d):  # сломанный двигатель: вой турбины плавает, рвётся, хлопки и кашель
+        t = np.arange(int(d * sr)) / sr
+        f = 900 + 350 * np.sin(2 * np.pi * .7 * t) + 120 * np.sin(2 * np.pi * 3.3 * t) - 300 * (t / d)
+        whine = np.sin(2 * np.pi * np.cumsum(f) / sr) * .35 + np.sin(2 * np.pi * np.cumsum(f * 2.02) / sr) * .15
+        cut = 1 - .85 * (lp(rng.normal(size=len(t)), 4000) * 40 > .6)
+        roar = bp(rng.normal(size=len(t)), 80, 600) * 2.5 * (0.6 + .4 * np.sin(2 * np.pi * 1.3 * t))
+        y = (whine + roar) * lp(cut, 800)
+        k = int(sr * .3)
+        while k < len(t) - sr // 3:  # хлопки (помпаж)
+            L = int(sr * .25); tt = np.arange(L) / sr
+            y[k:k + L] += (np.sin(2 * np.pi * 60 * tt) * 2 + bp(rng.normal(size=L), 200, 4000) * 3) * np.exp(-tt * 18)
+            k += int(sr * rng.uniform(.5, 1.4))
+        return fade(y, .3, .2)
+
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
-             drop=drop_soft, heart=heart, chime=chime, crash=crash, knock_gen=knock_gen, slosh=slosh, ping=ping)
-    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb)
+             drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, snake=snake, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
+    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, alarm=alarm, engine_bad=engine_bad)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]
         if kind in D:
