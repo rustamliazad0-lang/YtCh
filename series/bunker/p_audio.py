@@ -114,9 +114,30 @@ def build_sfx(path, total, events, sr=SR):
         t, e = env(0.35, 0.003, 14)
         return (0.6 * np.sin(2 * np.pi * 1318 * t) + 0.4 * np.sin(2 * np.pi * 1760 * t) * (t > 0.07)) * e
 
+    def waves(d):  # прибой: волна накатывает и с шипением уходит, период ~6 с
+        t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
+        lo = lp(x, 90); hi = lp(x, 6) - lp(x, 40)
+        ph = (t / 6.3 + 0.3 * np.sin(t * 0.21)) % 1
+        sw = np.exp(-((ph - 0.25) / 0.12) ** 2); wash = np.exp(-((ph - 0.42) / 0.16) ** 2)
+        return fade(lo * (0.5 + 1.6 * sw) * 2.2 + hi * wash * 0.9, 1.0, 1.0)
+
+    def rumble(d):  # турбулентность: низкий гул, толчки, дребезг салона
+        t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
+        jolt = np.zeros(len(t)); k = 0
+        while k < len(t):
+            L = int(sr * rng.uniform(0.08, 0.25)); jolt[k:k + L] += rng.uniform(0.5, 1.0) * np.hanning(min(L, len(t) - k)); k += int(sr * rng.uniform(0.15, 0.5))
+        low = lp(x, 400) * 6; rattle = (lp(x, 4) - lp(x, 12)) * (np.sin(2 * np.pi * 17 * t) > 0.6)
+        return fade((low * (0.4 + jolt) + rattle * jolt * 0.5) * 1.5, 0.3, 0.3)
+
+    def rush(d):  # падение: рёв встречного ветра нарастает и становится выше
+        t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
+        a = lp(x, 40) - lp(x, 300) * .5; b_ = lp(x, 8) - lp(x, 40)
+        g = (t / d) ** 1.2
+        return fade((a * (0.5 + g) * 2.5 + b_ * g * 2.0) * (0.85 + 0.15 * np.sin(2 * np.pi * 7 * t)), 0.2, 0.05)
+
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
              drop=drop_soft, heart=heart, knock_gen=knock_gen, slosh=slosh, ping=ping)
-    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank)
+    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]
         if kind in D:

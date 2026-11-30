@@ -84,6 +84,9 @@ def s01(t, u):
     
 
 
+TURB = [0.0, 0.0, 0.0]  # дрожь руки в турбулентность: dx, dy, поворот (ставит o1_scenes.s02)
+
+
 def s02(t, u):
     global T_, U_; T_, U_ = t, u
     d = ''
@@ -103,7 +106,7 @@ def s02(t, u):
            f'<rect x="24" y="290" width="252" height="80" rx="40" fill="#3a8a5a"/><path d="M50 310 L50 350 L84 330 Z" fill="#fff"/>'
            + "".join(f'<rect x="{98 + i * 10}" y="{330 - h}" width="6" height="{2 * h}" rx="3" fill="#fff"/>' for i, h in enumerate([6, 12, 18, 10, 22, 14, 8, 16, 20, 10, 6, 14, 8, 4, 10, 16]))
            + f'<text x="150" y="410" text-anchor="middle" font-family="{R.FONT}" font-weight="600" font-size="26" fill="#9aa0b0">0:40 · не прослушано</text>')
-    s += f'<g transform="rotate(-5 540 960)">{L.hand_phone(500, 1060, 1.1, -10, scr)}</g>'
+    s += f'<g transform="translate({TURB[0]:.1f} {TURB[1]:.1f}) rotate({-5 + TURB[2]:.2f} 540 960)">{L.hand_phone(500, 1060, 1.1, -10, scr)}</g>'
     for i in range(10):
         y = 120 + i * 170; s += f'<line x1="0" y1="{y}" x2="1080" y2="{y + 40}" stroke="#fff" stroke-width="2" opacity=".05"/>'
     return svg(s, d)

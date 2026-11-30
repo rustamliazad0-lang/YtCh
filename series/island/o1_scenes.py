@@ -47,6 +47,25 @@ PLANE = ('<path d="M-300 -14 C-200 -22 100 -26 260 -18 C300 -16 320 -6 322 0 C32
          '<path d="M-280 -12 C-100 -22 120 -24 300 -10" fill="none" stroke="#ffb27a" stroke-width="3" opacity=".55"/>')
 
 
+def turb_level(t, b):
+    """Сила тряски: с фразы «Турбулентность» нарастает, идёт толчками."""
+    tc = b[4][1][0]
+    if t < tc:
+        return 0.0
+    return ss(min(1.0, (t - tc) / 0.35)) * (0.55 + 0.45 * abs(math.sin(t * 2.3) * math.sin(t * 1.1 + 0.7)))
+
+
+def s02(t, b, u):
+    I = turb_level(t, b)
+    B.TURB[:] = [16 * I * math.sin(t * 37), 20 * I * math.sin(t * 29 + 1), 2.8 * I * math.sin(t * 23)]
+    sv, r, z = wrap_static(B.s02, (1.0, 1.08), (-1, 1.5))(t, b, u)
+    B.TURB[:] = [0.0, 0.0, 0.0]
+    dx, dy = 9 * I * math.sin(t * 43 + 2), 11 * I * math.sin(t * 31)
+    i0 = sv.index(">", sv.index("</defs>")) + 1 if "</defs>" in sv else sv.index(">") + 1
+    sv = sv[:i0] + f'<g transform="translate({dx:.1f} {dy:.1f})">' + sv[i0:sv.rfind("</svg>")] + "</g></svg>"
+    return sv, r + 1.4 * I * math.sin(t * 27), z + 0.012 * I
+
+
 def s03(t, b, u):
     """«Свет погас. Удар.» Самолёт пикирует сквозь облака: облака несутся назад, ветер срывается с крыльев
     и корпуса полосами, внизу открывается море, удар о воду, всплеск, темнота."""
@@ -164,7 +183,7 @@ def s04(t, b, u):
 
 
 SCENES = dict(
-    s01=wrap_static(B.s01, (1.0, 1.06)), s02=wrap_static(B.s02, (1.0, 1.08), (-1, 1.5)), s03=s03, s04=s04,
+    s01=wrap_static(B.s01, (1.0, 1.06)), s02=s02, s03=s03, s04=s04,
     s00=s00, s05=wrap_static(B.s05, (1.0, 1.1)), s05b=wrap_static(B.s05, (1.1, 1.18)),
     s06=wrap_static(B.s06, (1.0, 1.06)), s06a=wrap_static(B.s06a, (1.0, 1.1)), s06b=wrap_static(B.s06b, (1.0, 1.08), pan=(-30, 0)),
     s07=wrap_static(B.s07, (1.0, 1.05)), s00b=lambda t, b, u: s00(t, b, u, 1.18, 1.02),
@@ -210,7 +229,16 @@ def SFX():
     T = P.TOTAL; B_ = BEAT; ev = []
     ev.append((0.0, "wind", 0.05, B_["s02"][1]))
     ev.append((B_["s02"][1], "hum", 0.07, B_["s03"][1] - B_["s02"][1], 90))   # гул салона
+    tc = B_["s02"][4][1][0]
+    ev.append((tc, "rumble", 0.5, B_["s03"][1] - tc + 0.3))                  # турбулентность: толчки, дребезг
+    ev.append((B_["s03"][1], "rush", 0.35, B_["s03"][4][1][0] - B_["s03"][1] + 0.1))   # падение: рёв ветра нарастает
     ev.append((B_["s03"][4][1][0], "boom", 0.6))
+    ev.append((B_["s03"][4][1][0], "splash", 0.5, 1.2))
+    # прибой фоном: тихо на пляже, ещё тише, когда мы в джунглях
+    ev.append((0.0, "waves", 0.13, B_["s02"][1]))
+    ev.append((B_["s04"][1], "waves", 0.18, B_["s06a"][1] - B_["s04"][1]))
+    ev.append((B_["s06a"][1], "waves", 0.06, B_["s00b"][1] - B_["s06a"][1]))
+    ev.append((B_["s00b"][1], "waves", 0.18, T - B_["s00b"][1]))
     ev.append((B_["s04"][1], "wind", 0.08, B_["s06a"][1] - B_["s04"][1]))
     ev.append((B_["s06a"][1], "hum", 0.03, B_["s06b"][1] - B_["s06a"][1], 40))
     ev.append((B_["s06b"][1], "wind", 0.06, B_["s07"][1] - B_["s06b"][1]))
