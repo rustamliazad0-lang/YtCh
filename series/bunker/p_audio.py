@@ -135,9 +135,62 @@ def build_sfx(path, total, events, sr=SR):
         g = (t / d) ** 1.2
         return fade((a * (0.5 + g) * 2.5 + b_ * g * 2.0) * (0.85 + 0.15 * np.sin(2 * np.pi * 7 * t)), 0.2, 0.05)
 
+    def bp(x, lo, hi):  # грубая полоса: разность двух сглаживаний
+        return lp(x, max(1, int(sr / hi / 2))) - lp(x, max(2, int(sr / lo / 2)))
+
+    def turb(d):  # турбулентность в салоне: рёв двигателей, провалы с глухим ударом, дребезг полок и пластика, скрип
+        t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
+        roar = bp(x, 60, 900) * 2.2 + bp(rng.normal(size=len(t)), 900, 4000) * 0.35
+        out_ = roar * (0.8 + 0.2 * np.sin(2 * np.pi * 0.4 * t))
+        k = int(sr * 0.25)
+        while k < len(t) - sr // 4:
+            big = rng.random() < 0.35
+            L = int(sr * (0.5 if big else 0.25)); tt = np.arange(L) / sr
+            thump = np.sin(2 * np.pi * (55 - 25 * tt / tt[-1]) * tt) * np.exp(-tt * (6 if big else 12)) * (1.6 if big else 0.8)
+            out_[k:k + L] += thump[: len(t) - k]
+            out_[k:k + L] *= 1 + (0.6 if big else 0.3) * np.hanning(L)[: len(t) - k]
+            for j in range(rng.integers(4, 10)):  # дребезг: короткие металлические щелчки полок
+                q = k + int(sr * rng.uniform(0, 0.35))
+                if q + 2000 < len(t):
+                    tc = np.arange(1500) / sr; f = rng.uniform(1800, 4200)
+                    out_[q:q + 1500] += rng.uniform(.15, .45) * np.sin(2 * np.pi * f * tc) * np.exp(-tc * 90) * (1 + rng.normal(size=1500) * .3)
+            if rng.random() < 0.4:  # скрип пластика
+                L2 = int(sr * rng.uniform(.15, .3)); tc = np.arange(L2) / sr; q = k + int(sr * .05)
+                if q + L2 < len(t):
+                    out_[q:q + L2] += 0.25 * np.sign(np.sin(2 * np.pi * (240 + 120 * np.sin(tc * 30)) * tc)) * np.hanning(L2) * lp(rng.normal(size=L2), 20) * 3
+            k += int(sr * rng.uniform(0.35, 0.8))
+        return fade(out_, 0.25, 0.3)
+
+    def chime():  # сигнал «пристегните ремни»: дин-дон
+        t = np.arange(int(1.4 * sr)) / sr
+        a1 = np.sin(2 * np.pi * 784 * t) + .3 * np.sin(2 * np.pi * 1568 * t)
+        a2 = np.sin(2 * np.pi * 622 * t) + .3 * np.sin(2 * np.pi * 1244 * t)
+        e1 = np.minimum(1, t / .004) * np.exp(-t * 3.5); t2 = np.clip(t - .45, 0, None); e2 = (t > .45) * np.minimum(1, t2 / .004) * np.exp(-t2 * 3.0)
+        return (a1 * e1 + a2 * e2) * 0.5
+
+    def crash():  # удар о воду: обвал низа, скрежет и рвущийся металл, хлопок воды, падающие брызги, глухое эхо
+        d = 3.2; t = np.arange(int(d * sr)) / sr; n_ = len(t); x = rng.normal(size=n_)
+        f = 70 * np.exp(-t * 1.2) + 28
+        low = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 1.6) * 2.2 + lp(x, 300) * 8 * np.exp(-t * 2.0)
+        slam = (lp(x, 2) - lp(x, 30)) * np.exp(-t * 9) * 3.0 + bp(x, 200, 3000) * np.exp(-t * 5) * 2.5
+        metal = np.zeros(n_)
+        for f0 in (410, 667, 1043, 1530, 2210, 2890):  # резонансы корпуса, затухают по-разному
+            metal += np.sin(2 * np.pi * f0 * (1 + .01 * np.sin(t * 7)) * t) * np.exp(-t * rng.uniform(2.5, 5)) * rng.uniform(.15, .35)
+        grains = np.zeros(n_); k = 0
+        while k < int(1.4 * sr):  # рвущийся металл: рой коротких хрустов
+            L = int(sr * rng.uniform(.005, .03)); q = k
+            if q + L < n_:
+                grains[q:q + L] += bp(rng.normal(size=L), 800, 6000) * np.hanning(L) * rng.uniform(.5, 1.6) * (1 - k / (1.4 * sr))
+            k += int(sr * rng.uniform(.004, .03))
+        spray = bp(rng.normal(size=n_), 1500, 9000) * np.clip((t - .15) / .2, 0, 1) * np.exp(-np.clip(t - .35, 0, None) * 1.4) * 0.9
+        y = low + slam + metal * 1.2 + grains * 1.4 + spray
+        echo = np.zeros(n_); dl = int(.19 * sr); echo[dl:] = lp(y, 40)[:-dl] * .35
+        y = (y + echo) * np.minimum(1, t / .002)
+        return np.tanh(y / 3.0) * 1.1  # плотный удар без одиночного пика, чтобы не глушил остальной звук при нормализации
+
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
-             drop=drop_soft, heart=heart, knock_gen=knock_gen, slosh=slosh, ping=ping)
-    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush)
+             drop=drop_soft, heart=heart, chime=chime, crash=crash, knock_gen=knock_gen, slosh=slosh, ping=ping)
+    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]
         if kind in D:
