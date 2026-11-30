@@ -40,14 +40,121 @@ def wrap_static(fn, zoom=(1.0, 1.08), roll=(0.0, 0.0), pan=(0, 0)):
     return f
 
 
+PLANE = ('<path d="M-300 -14 C-200 -22 100 -26 260 -18 C300 -16 320 -6 322 0 C320 8 300 16 260 18 C100 24 -200 20 -300 12 Z" fill="#1e1c3a"/>'
+         '<path d="M-10 -16 L-140 -190 L-90 -192 L70 -18 Z M-10 16 L-120 150 L-76 150 L70 18 Z" fill="#1e1c3a"/>'
+         '<path d="M-250 -14 L-300 -110 L-268 -112 L-200 -14 Z M-250 12 L-286 70 L-262 70 L-210 12 Z" fill="#1e1c3a"/>'
+         '<ellipse cx="-60" cy="-74" rx="40" ry="14" transform="rotate(-50 -60 -74)" fill="#2a2850"/><ellipse cx="-50" cy="70" rx="36" ry="12" transform="rotate(50 -50 70)" fill="#2a2850"/>'
+         '<path d="M-280 -12 C-100 -22 120 -24 300 -10" fill="none" stroke="#ffb27a" stroke-width="3" opacity=".55"/>')
+
+
 def s03(t, b, u):
-    sv, r, z = wrap_static(B.s03, (1.0, 1.1), (0, 4))(t, b, u)
-    k = chunk_i(t, b)
-    if k == 1:  # «Удар»: вспышка и тряска
-        e = max(0.0, 1 - (t - b[4][1][0]) / 0.5)
-        sv = sv.replace("</svg>", f'<rect width="1080" height="1920" fill="#fff" opacity="{e:.2f}"/></svg>')
-        r += 4 * math.sin(t * 50) * e
-    return sv, r, z
+    """«Свет погас. Удар.» Самолёт пикирует сквозь облака: облака несутся назад, ветер срывается с крыльев
+    и корпуса полосами, внизу открывается море, удар о воду, всплеск, темнота."""
+    t0, ti, t1 = b[1], b[4][1][0], b[2]
+    rnd = random.Random(31)
+    ang = 30.0; ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))   # направление полёта: вниз-вправо
+    d = blur("cb4", 4) + blur("cb10", 10) + blur("cb22", 22)
+    g_sea = "csea"; d += lin(g_sea, [(0, "#f2c08e"), (.18, "#c48a8a"), (1, "#2c2a5a")])
+    if t < ti:
+        a = (t - t0) / max(.01, ti - t0); e = t - t0
+        hy = 1920 - 1280 * ss(max(0.0, (a - 0.35) / 0.65))          # горизонт моря поднимается: самолёт выходит из облаков
+        s = B.sky(1920, (860, 380), cols=("#2a2656", "#6a4270", "#d8806a", "#ffd2a0"))
+        if hy < 1920:  # море внизу, волны сгущаются к горизонту
+            s += f'<rect y="{hy:.0f}" width="1080" height="{1920 - hy + 2:.0f}" fill="url(#{g_sea})"/>'
+            for k in range(22):
+                uu = (k / 22) ** 2; y = hy + (1920 - hy) * uu; w = 60 + 400 * uu
+                for j in range(3):
+                    x = (rnd.uniform(0, 1080) - e * 900 * (0.3 + uu)) % 1300 - 110
+                    s += f'<path d="M{x - w / 2:.0f} {y:.0f} q{w / 2:.0f} {-3 - 6 * uu:.0f} {w:.0f} 0" fill="none" stroke="#fff0dc" stroke-width="{1 + 3 * uu:.1f}" opacity="{.25 + .35 * uu:.2f}"/>'
+            s += f'<rect y="{hy - 40:.0f}" width="1080" height="80" fill="#ffd8b0" opacity=".35" filter="url(#cb22)"/>'
+        # облака: три слоя, несутся навстречу (вверх-влево), ближние быстрее и крупнее
+        clouds_back, clouds_front = "", ""
+        for k in range(18):
+            layer = k % 3; sp = (900, 1700, 3200)[layer]; sc = (1.6, 2.6, 4.6)[layer]
+            bx, by = rnd.uniform(-400, 1500), rnd.uniform(-600, 2600)
+            x = (bx - ca * sp * e) % 2200 - 500; y = (by - sa * sp * e - 0.5 * hy * 0) % 3400 - 700
+            if layer < 2 and y > hy + 100:
+                continue
+            fade = 1.0 - 0.8 * ss(max(0.0, (a - 0.5) / 0.5))       # к концу облака редеют
+            c = L.cloud(x, y, sc, top="#ffe2c4", bot="#9a6a86", op=round((.5, .8, .32)[layer] * fade, 2), seed=40 + k)
+            if layer == 2:
+                clouds_front += c
+            else:
+                clouds_back += c
+        s += f'<g filter="url(#cb4)">{clouds_back}</g>'
+        # самолёт: в центре, трясёт всё сильнее
+        sh = 3 + 10 * a
+        dv = ss(max(0.0, (a - 0.6) / 0.4))                          # последние мгновения: летит прямо в воду
+        px, py = 540 + sh * math.sin(e * 47) + 40 * dv, 860 + sh * math.cos(e * 39) + 40 * a + 280 * dv
+        sc_p = 0.9 + 0.35 * a + 0.5 * dv
+        # ветер: срывается с концов крыльев и хвоста длинными струями назад (вверх-влево), полосы вдоль корпуса
+        wind = ""
+        for (wx, wy) in ((-115, -190), (-98, 150), (-290, -110), (-280, 70), (322, 0)):
+            X = px + sc_p * (wx * ca - wy * sa); Y = py + sc_p * (wx * sa + wy * ca)
+            L_ = 700 + 300 * a; wob = 18 * math.sin(e * 9 + wx)
+            wind += (f'<path d="M{X:.0f} {Y:.0f} q{-ca * L_ * .5 + wob:.0f} {-sa * L_ * .5 - wob:.0f} {-ca * L_:.0f} {-sa * L_:.0f}" fill="none" stroke="#fff4e6" '
+                     f'stroke-width="{5 if wx != 322 else 9}" stroke-linecap="round" opacity=".55"/>')
+        for k in range(46):  # полосы потока, мчатся мимо
+            ox, oy = rnd.uniform(-700, 700), rnd.uniform(-1100, 1100); ln = rnd.uniform(120, 420); spd = rnd.uniform(2500, 4200)
+            ph = (rnd.uniform(0, 3000) + spd * e) % 3000 - 1500
+            cx_, cy_ = 540 + ox * sa * -1 + ca * -ph, 960 + ox * ca + sa * -ph
+            cx_ += oy * 0.0
+            wind += f'<line x1="{cx_:.0f}" y1="{cy_:.0f}" x2="{cx_ - ca * ln:.0f}" y2="{cy_ - sa * ln:.0f}" stroke="#fff6ea" stroke-width="{rnd.uniform(1.5, 4):.1f}" stroke-linecap="round" opacity="{rnd.uniform(.25, .6):.2f}"/>'
+        s += f'<g filter="url(#cb4)">{wind}</g>'
+        # дымный след из двигателя
+        smoke = "".join(f'<circle cx="{px - ca * (60 + i * 55) * sc_p:.0f}" cy="{py - sa * (60 + i * 55) * sc_p - 74 * sc_p:.0f}" r="{(16 + i * 9) * sc_p:.0f}" fill="#2e2a50" opacity="{max(0, .6 - i * .04):.2f}"/>' for i in range(14))
+        s += f'<g filter="url(#cb10)">{smoke}</g>'
+        s += f'<g transform="translate({px:.1f} {py:.1f}) rotate({ang + 4 * math.sin(e * 6):.1f}) scale({sc_p:.3f})">{PLANE}</g>'
+        s += f'<circle cx="{px - 60 * sc_p:.0f}" cy="{py - 74 * sc_p:.0f}" r="{22 * sc_p:.0f}" fill="#ff8a3a" opacity="{.6 + .3 * math.sin(e * 30):.2f}" filter="url(#cb4)"/>'
+        s += f'<g filter="url(#cb22)">{clouds_front}</g>'
+        if t < b[4][1][0] - 0.0 and chunk_i(t, b) == 0:  # «Свет погас»: в салоне мигнул и погас свет, кадр темнеет рывками
+            fl = 0.25 if (int(e * 12) % 5 == 0 and e < 0.8) else 0.0
+            s += f'<rect width="1080" height="1920" fill="#000" opacity="{fl:.2f}"/>'
+        return svg(s, d), -4 * a, 1.0 + 0.06 * a
+    # удар о воду: всплеск короной, брызги летят вверх и в стороны, хвост торчит из воды, кольца на воде
+    e = t - ti
+    hy = 640
+    s = B.sky(hy, (860, 380), cols=("#2a2656", "#6a4270", "#d8806a", "#ffd2a0"))
+    s += f'<rect y="{hy}" width="1080" height="{1920 - hy}" fill="url(#{g_sea})"/>'
+    for k in range(22):
+        uu = (k / 22) ** 2; y = hy + (1920 - hy) * uu; w = 60 + 400 * uu
+        for j in range(3):
+            x = rnd.uniform(0, 1080)
+            s += f'<path d="M{x - w / 2:.0f} {y:.0f} q{w / 2:.0f} {-3 - 6 * uu:.0f} {w:.0f} 0" fill="none" stroke="#fff0dc" stroke-width="{1 + 3 * uu:.1f}" opacity="{.25 + .35 * uu:.2f}"/>'
+    ix, iy = 560, 1180
+    for k in range(4):  # кольца
+        r = 80 + e * (700 + k * 260)
+        s += f'<ellipse cx="{ix}" cy="{iy + 20}" rx="{r:.0f}" ry="{r * .22:.0f}" fill="none" stroke="#fff4e6" stroke-width="{max(1, 10 - k * 2):.0f}" opacity="{max(0, .8 - e * .7 - k * .15):.2f}"/>'
+    # хвост и крыло торчат из воды, самолёт уходит вниз
+    sink = 60 * e
+    s += f'<g transform="translate({ix - 40} {iy - 40 + sink:.0f}) rotate(118) scale(1.15)">{PLANE}</g>'
+    s += f'<rect x="0" y="{iy + 10:.0f}" width="1080" height="{1920 - iy:.0f}" fill="url(#{g_sea})" opacity=".97"/>'
+    for k in range(10):
+        uu = ((k + 12) / 22) ** 2; y = hy + (1920 - hy) * uu
+        s += f'<path d="M0 {y:.0f} Q540 {y - 8:.0f} 1080 {y:.0f}" fill="none" stroke="#fff0dc" stroke-width="2" opacity=".3"/>'
+    # корона брызг
+    spray = ""
+    for k in range(120):
+        th = rnd.uniform(math.radians(200), math.radians(340)); v = rnd.uniform(900, 2200); g = 2600
+        x = ix + math.cos(th) * v * e * rnd.uniform(.6, 1.0); y = iy + math.sin(th) * v * e + 0.5 * g * e * e
+        r = rnd.uniform(6, 26) * (1 - 0.4 * e)
+        if y < iy + 30:
+            spray += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.1f}" fill="#fffaf2" opacity="{max(0, .95 - e * .6):.2f}"/>'
+    plumes = ""
+    for k in range(11):  # корона: струи веером, тонкие к вершине, с каплями на концах
+        th = math.radians(-90 + (k - 5) * 13 + rnd.uniform(-4, 4)); hh = rnd.uniform(380, 760) * min(1, e * 3.2) * (1 - 0.35 * e)
+        bx_ = ix + (k - 5) * 26; tx, ty = bx_ + math.cos(th) * hh, iy + math.sin(th) * hh + 300 * e * e
+        nx, ny = -math.sin(th), math.cos(th); w0 = rnd.uniform(55, 90)
+        plumes += (f'<path d="M{bx_ - nx * w0:.0f} {iy + 20 - ny * w0:.0f} Q{(bx_ + tx) / 2 - nx * w0 * .5:.0f} {(iy + ty) / 2 - ny * w0 * .5:.0f} {tx:.0f} {ty:.0f} '
+                   f'Q{(bx_ + tx) / 2 + nx * w0 * .5:.0f} {(iy + ty) / 2 + ny * w0 * .5:.0f} {bx_ + nx * w0:.0f} {iy + 20 + ny * w0:.0f} Z" fill="#fff6ec" opacity="{max(0, .9 - e * .55):.2f}"/>'
+                   f'<circle cx="{tx:.0f}" cy="{ty:.0f}" r="{w0 * .45:.0f}" fill="#fffaf2" opacity="{max(0, .9 - e * .55):.2f}"/>')
+    spray = plumes + spray
+    s += f'<g filter="url(#cb4)">{spray}</g>'
+    s += f'<ellipse cx="{ix}" cy="{iy}" rx="{300 + e * 400:.0f}" ry="{120 + e * 60:.0f}" fill="#ffffff" opacity="{max(0, .6 - e):.2f}" filter="url(#cb22)"/>'
+    fl = max(0.0, 1 - e / 0.35)                        # вспышка удара
+    dark = ss(max(0.0, (t - (t1 - 0.45)) / 0.45))      # уходит в темноту, следующий кадр из темноты
+    s += f'<rect width="1080" height="1920" fill="#fff" opacity="{fl:.2f}"/><rect width="1080" height="1920" fill="#000" opacity="{dark:.2f}"/>'
+    return svg(s, d), 5 * math.sin(t * 50) * max(0.0, 1 - e / 0.6), 1.04 - 0.03 * e
 
 
 def s04(t, b, u):
