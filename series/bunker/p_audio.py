@@ -218,11 +218,37 @@ def build_sfx(path, total, events, sr=SR):
             out_[q:q + len(x)] += x * np.sin(np.pi * t / d); q += int(sr * .09)
         return out_ * .18
 
-    def jaguar():  # ягуар: низкий хриплый рык толчками «хрр-хрр»
-        d = 1.8; t = np.arange(int(d * sr)) / sr; x = rng.normal(size=len(t))
-        pulses = np.clip(np.sin(2 * np.pi * 1.9 * t), 0, None) ** 1.5
-        growl = (lp(x, 80) * 9 + np.sin(2 * np.pi * (70 + 15 * np.sin(2 * np.pi * 23 * t)) * t) * .8) * (1 + .8 * np.sign(np.sin(2 * np.pi * 28 * t)))
-        return fade(growl * pulses * .5, .1, .4)
+    def _voice(d, f0fn, rough=0.5, breath=0.35, formants=((320, 1.0), (850, .7), (2300, .25)), seed=0, lpf=1600):
+        """Голос большой кошки: импульсы связок с дрожью частоты, субгармоника (хрип), шум дыхания, форманты глотки."""
+        from scipy.signal import butter, lfilter
+        r = np.random.default_rng(seed); t = np.arange(int(d * sr)) / sr
+        f = f0fn(t) * (1 + 0.04 * lp(r.normal(size=len(t)), 400) * 8)
+        ph = np.cumsum(f) / sr
+        src = (ph % 1.0) ** 6 * 4 - 0.5                                       # острые импульсы связок
+        src *= 1 + rough * np.sign(np.sin(np.pi * ph))                        # каждый второй импульс сильнее: хрип
+        src += breath * r.normal(size=len(t))
+        out_ = np.zeros(len(t))
+        for fc, g in formants:
+            b_, a_ = butter(2, [fc * .7 / (sr / 2), min(.99, fc * 1.35 / (sr / 2))], btype="band")
+            out_ += g * lfilter(b_, a_, src)
+        b_, a_ = butter(2, 140 / (sr / 2)); out_ += 0.6 * lfilter(b_, a_, src)  # грудной низ
+        b_, a_ = butter(3, lpf / (sr / 2)); out_ = lfilter(b_, a_, out_)       # большое тело: верх глушится
+        return t, out_
+
+    def jaguar():  # ягуар «пилит»: серия хриплых грудных выдохов-вдохов «ух-ух-ух», каждый ниже и тише
+        n_ = 7; out_ = np.zeros(int(4.0 * sr)); q = 0
+        for k in range(n_):
+            d = 0.26 if k % 2 == 0 else 0.2; g = (1.0 if k % 2 == 0 else 0.55) * (1 - k * .07)
+            t, x = _voice(d, lambda t: (120 - 30 * t / d) * (1 - k * .03), rough=.8, breath=.5, seed=k, lpf=1500)
+            env_ = np.minimum(1, t / .025) * np.exp(-((t / d) ** 2) * 3)
+            out_[q:q + len(x)] += x * env_ * g; q += int(sr * (d + (0.13 if k % 2 == 0 else 0.2)))
+        return out_[:q + int(.3 * sr)] * 2.2
+
+    def growl():  # низкий рык: долгий, рокочущий, нарастает и стихает
+        d = 2.0
+        t, x = _voice(d, lambda t: 62 + 10 * np.sin(2 * np.pi * .7 * t), rough=1.0, breath=.6, formants=((260, 1.0), (700, .6), (1900, .15)), seed=11, lpf=1100)
+        am = 0.65 + 0.35 * np.sin(2 * np.pi * 24 * t + 2 * np.sin(2 * np.pi * 3 * t))   # рокот
+        return fade(x * am * np.sin(np.pi * t / d) ** .7, .25, .5) * 2.4
 
     def snake():  # змея: сухое шипение волнами
         d = 1.3; t = np.arange(int(d * sr)) / sr; x = bp(rng.normal(size=len(t)), 3000, 10000)
@@ -270,7 +296,7 @@ def build_sfx(path, total, events, sr=SR):
         return fade(y, .3, .2)
 
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
-             drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, snake=snake, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
+             drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, growl=growl, snake=snake, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
     D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, alarm=alarm, engine_bad=engine_bad)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]

@@ -98,7 +98,7 @@ def phone(x, y, s=1.0, rot=0.0, screen=""):
 
 
 # ---------- герой во весь рост (фронт) в стиле референса ----------
-def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False, face="calm"):
+def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False, face="calm", arms_up=False, extra=""):
     """Ступни в (x, y), рост h пикселей. Пропорции ~7.5 голов. mowgli: рваная толстовка без левого рукава ниже локтя,
     повязка на лбу из того же красного рукава, грязь, закатанные рваные джинсы, босиком."""
     k = h / 1000.0; ids = {n: uid(n) for n in ("sk", "rd", "jn", "hr", "rim", "ft")}
@@ -169,7 +169,7 @@ def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False
     # капюшон за шеей
     s += f'<path d="M-92 -856 C-100 -910 -60 -930 0 -930 C60 -930 100 -910 92 -856 C60 -830 -60 -830 -92 -856 Z" fill="{RED_D}"/>'
     # руки: плечо скруглено, локоть чуть согнут, предплечье сужается; левая у Маугли голая ниже локтя (рукав ушёл на повязку)
-    for sgn in (-1, 1):
+    for sgn in ((-1, 1) if not arms_up else ()):
         sh = 122 * sgn
         up = (f'M{sh - 30 * sgn} -836 C{sh + 20 * sgn} -836 {sh + 40 * sgn} -800 {sh + 40 * sgn} -760 C{sh + 42 * sgn} -700 {sh + 36 * sgn} -650 {sh + 34 * sgn} -610 '
               f'L{sh - 16 * sgn} -606 C{sh - 18 * sgn} -660 {sh - 24 * sgn} -720 {sh - 30 * sgn} -836 Z')
@@ -185,7 +185,7 @@ def hero(x, y, h=1500, mowgli=False, wind=0.0, t=0.0, light="right", blood=False
         s += (f'<path d="M{hx0 - 18} -460 C{hx0 - 26} -420 {hx0 - 22} -384 {hx0 - 6} -372 C{hx0 + 8} -366 {hx0 + 22} -380 {hx0 + 22} -410 C{hx0 + 22} -432 {hx0 + 18} -450 {hx0 + 16} -460 Z" fill="url(#{ids["sk"]})"/>'
               f'<path d="M{hx0 - 20 * sgn} -452 C{hx0 - 34 * sgn} -430 {hx0 - 34 * sgn} -412 {hx0 - 24 * sgn} -404" fill="none" stroke="{SKIN}" stroke-width="12" stroke-linecap="round"/>'
               + "".join(f'<path d="M{hx0 - 10 + i * 8} -400 L{hx0 - 9 + i * 8} -378" stroke="{SKIN_D}" stroke-width="2.4" opacity=".5" stroke-linecap="round"/>' for i in range(4)))
-    s += head(-960, ids, mowgli=mowgli, wv=wv, face=face, blood=blood)
+    s += head(-960, ids, mowgli=mowgli, wv=wv, face=face, blood=blood) + extra
     return (f'<g transform="translate({x} {y}) scale({k:.4f})"><defs>{defs}</defs><g filter="url(#{ids["rim"]})">{s}</g></g>')
 
 
