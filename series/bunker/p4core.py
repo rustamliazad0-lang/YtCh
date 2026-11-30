@@ -107,6 +107,38 @@ def voiced_intervals(audio):
     return T, voiced
 
 
+NUMW = {"540": "пятьсотсорок", "541": "пятьсотсорокодин", "20": "двадцать", "7": "семь", "10": "десять", "800": "восемьсот"}
+
+
+def words_align(chunks, starts):
+    """Если есть распознанные слова голоса (video/voice-P4-words.json: начало, конец, слово), каждый субтитр
+    начинается ровно с первого своего слова. Сопоставление по буквам, цифры распознавания переводятся в слова."""
+    import json, difflib
+    wp = os.path.join(os.path.dirname(VOICE), "voice-P4-words.json")
+    if not os.path.exists(wp):
+        return starts
+    W = json.load(open(wp))
+    norm = lambda x: "".join(ch for ch in x.lower().replace("ё", "е") if ch.isalpha())
+    asr, own = "", []
+    for a, b, w in W:
+        w2 = NUMW.get(w.strip(".,?!:«»"), w); n_ = norm(w2); asr += n_; own += [a] * len(n_)
+    scr, cpos = "", []
+    for bi, c in chunks:
+        cpos.append(len(scr)); scr += norm(c)
+    m = difflib.SequenceMatcher(None, scr, asr, autojunk=False)
+    mp = {}
+    for i, j, n_ in m.get_matching_blocks():
+        for q in range(n_):
+            mp[i + q] = j + q
+    out = []
+    for k, p_ in enumerate(cpos):
+        q = next((mp[x] for x in range(p_, p_ + 6) if x in mp), None)
+        out.append(max(0.0, own[q] - 0.05) if q is not None else starts[k])
+    for k in range(1, len(out)):
+        out[k] = max(out[k], out[k - 1] + 0.2)
+    return out
+
+
 def build_tl():
     chunks = [(bi, p_.strip()) for bi, (n, text, o) in enumerate(BEATS) for p_ in text.split("/")]
     if not os.path.exists(VOICE):
@@ -161,6 +193,7 @@ def build_tl():
             starts[k] = max(starts[k], starts[k - 1] + 0.25)
         starts = [max(0.0, x - 0.05) for x in starts]
         end_all = T + BEATS[-1][2].get("hold", 2.5)
+        starts = words_align(chunks, starts)
     flat = [[bi, s_, c] for (bi, c), s_ in zip(chunks, starts)]
     tl = []
     for k, (bi, t0, c) in enumerate(flat):
