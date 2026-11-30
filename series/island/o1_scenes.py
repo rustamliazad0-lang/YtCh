@@ -162,7 +162,7 @@ def s03(t, b, u):
             continue
         r = 150 + 2400 * ek ** 1.7
         yf = iy + r * PY
-        H = (70 - k * 15) * persp(yf) ** 1.5 * (0.6 + 0.4 * min(1, ek * 6))
+        H = (110 - k * 25) * persp(yf) ** 1.5 * (0.6 + 0.4 * min(1, ek * 6))
         s += (f'<path d="M{ix - r:.0f} {iy} A{r:.0f} {r * PY:.0f} 0 0 1 {ix + r:.0f} {iy}" fill="none" stroke="#5a4a7a" stroke-width="{max(3, (26 - k * 6) * max(.3, 1 - ek)):.0f}" opacity=".35" filter="url(#cb4)"/>'
               f'<path d="M{ix - r:.0f} {iy - 6} A{r:.0f} {r * PY:.0f} 0 0 1 {ix + r:.0f} {iy - 6}" fill="none" stroke="#ffe8d4" stroke-width="4" opacity="{max(0, .35 - ek * .3):.2f}" filter="url(#cb4)"/>')
         fronts.append((r, yf, H, k, ek))
@@ -191,21 +191,35 @@ def s03(t, b, u):
                    f'Q{(bx_ + tx) / 2 + nx * w0 * .5:.0f} {(iy + ty) / 2 + ny * w0 * .5:.0f} {bx_ + nx * w0:.0f} {iy + 20 + ny * w0:.0f} Z" fill="#fff6ec" opacity="{max(0, .9 - e * .5):.2f}"/>')
     s += f'<g filter="url(#cb4)">{plumes}{spray}</g>'
     s += f'<ellipse cx="{ix}" cy="{iy - 200 - 150 * e:.0f}" rx="{280 + 700 * e:.0f}" ry="{200 + 300 * e:.0f}" fill="#f4eef0" opacity="{min(.55, e * 1.2) * max(0, 1 - e * .4):.2f}" filter="url(#cb22)"/>'
-    for r, yf, H, k, ek in sorted(fronts, key=lambda q: q[1]):   # ближняя половина вала: тёмная стена с пенным гребнем
-        top = yf - H
-        wall = (f'<path d="M{ix - r:.0f} {iy} Q{ix:.0f} {2 * yf - iy:.0f} {ix + r:.0f} {iy} L{ix + r:.0f} {iy - H * .2:.0f} Q{ix:.0f} {2 * top - iy:.0f} {ix - r:.0f} {iy - H * .2:.0f} Z" fill="url(#wvg)"/>'
-                f'<path d="M{ix - r:.0f} {iy - H * .2:.0f} Q{ix:.0f} {2 * (top + H * .3) - iy:.0f} {ix + r:.0f} {iy - H * .2:.0f}" fill="none" stroke="#ffcaa0" stroke-width="{max(2, H * .18):.0f}" opacity=".35"/>'
-                "")
-        for q in range(60):  # пенный гребень: клубки пены вдоль верха вала
-            a_ = (q + .5) / 60; x = ix - r + 2 * r * a_; w_ = 1 - (2 * a_ - 1) ** 2
-            yb = iy - H * .2 + (top - (iy - H * .2)) * w_; rq = max(2.0, H * (.06 + .05 * math.sin(q * 2.7 + t * 9)) * (.4 + .6 * w_))
-            wall += f'<circle cx="{x:.0f}" cy="{yb:.0f}" r="{rq:.1f}" fill="#fff0e4" opacity=".55"/>'
-        wall += (f'<path d="M{ix - r:.0f} {iy - H * .2:.0f} Q{ix:.0f} {2 * top - iy:.0f} {ix + r:.0f} {iy - H * .2:.0f}" fill="none" stroke="#fff0e4" stroke-width="{max(2, H * .04):.0f}" opacity=".4"/>')
+    for r, yf, H, k, ek in sorted(fronts, key=lambda q: q[1]):   # ближняя половина вала: неровная волна с горбами
         rr = random.Random(100 + k)
-        for q in range(int(10 + H / 6)):  # брызги срываются с гребня
-            a_ = rr.uniform(.1, .9); x = ix - r + 2 * r * a_; w_ = 1 - (2 * a_ - 1) ** 2
-            yb = iy - H * .2 + (top - (iy - H * .2)) * w_
-            wall += f'<circle cx="{x:.0f}" cy="{yb - rr.uniform(0, H * .5):.0f}" r="{rr.uniform(2, 6) * persp(yf) ** .8:.1f}" fill="#fff4ea" opacity=".6"/>'
+        ph = [rr.uniform(0, 6.3) for _ in range(4)]
+        N = 90; base, crest, lips = [], [], []
+        for q in range(N + 1):
+            a_ = q / N; ang = math.pi * a_                       # от левого края кольца через ближнюю точку к правому
+            x = ix - r * math.cos(ang); yb = iy + r * PY * math.sin(ang)
+            near = math.sin(ang)                                 # ближе к камере выше
+            und = (0.55 + 0.25 * math.sin(a_ * 9 + ph[0] + t * 1.5) + 0.15 * math.sin(a_ * 23 + ph[1] - t * 2.2)
+                   + 0.1 * math.sin(a_ * 51 + ph[2]))            # горбы и провалы вдоль гребня
+            h = H * (0.25 + 0.75 * near) * max(.15, und)
+            base.append((x, yb + 4 * math.sin(a_ * 17 + ph[3]))); crest.append((x, yb - h)); lips.append(und)
+        pts = " ".join(f"{x:.0f},{y:.0f}" for x, y in base) + " " + " ".join(f"{x:.0f},{y:.0f}" for x, y in reversed(crest))
+        wall = f'<polygon points="{pts}" fill="url(#wvg)"/>'
+        # светлая полоса под гребнем: солнце просвечивает через тонкую воду
+        wall += '<polyline points="' + " ".join(f"{x:.0f},{y + max(2, H * .12):.0f}" for x, y in crest) + f'" fill="none" stroke="#ffc8a0" stroke-width="{max(2, H * .14):.0f}" opacity=".3"/>'
+        # гребни-вершины заворачиваются вперёд, на них клочья пены; в провалах пены нет
+        for q in range(2, N - 1):
+            if lips[q] > lips[q - 1] and lips[q] >= lips[q + 1] and lips[q] > .7:
+                x, y = crest[q]; w = H * (.25 + .3 * lips[q]); dn = H * .35
+                wall += f'<ellipse cx="{x:.0f}" cy="{y + H * .05:.0f}" rx="{w * .9:.0f}" ry="{max(2, H * .09):.0f}" fill="#fff0e4" opacity=".55"/>'
+                for z_ in range(10):
+                    wall += f'<circle cx="{x + rr.uniform(-w, w):.0f}" cy="{y + rr.uniform(-H * .15, H * .1):.0f}" r="{max(1.5, H * rr.uniform(.03, .08)):.1f}" fill="#fff4ea" opacity=".6"/>'
+            elif q % 3 == 0 and lips[q] > .5:
+                x, y = crest[q]
+                wall += f'<circle cx="{x:.0f}" cy="{y + 2:.0f}" r="{max(1.2, H * .03):.1f}" fill="#fff0e4" opacity=".45"/>'
+        for q in range(int(8 + H / 8)):  # брызги срываются с вершин
+            idx_ = rr.randrange(5, N - 5); x, y = crest[idx_]
+            wall += f'<circle cx="{x + rr.uniform(-8, 8):.0f}" cy="{y - rr.uniform(4, H * .45 + 6):.0f}" r="{rr.uniform(1.5, 5) * persp(yf) ** .7:.1f}" fill="#fff4ea" opacity="{.6 * lips[idx_]:.2f}"/>'
         s += f'<g filter="url(#cb4)">{wall}</g>'
     cover = max(0.0, (e - 1.4) / 0.3)   # вал накрывает камеру: снизу встаёт тёмная вода, пузыри
     if cover > 0:
