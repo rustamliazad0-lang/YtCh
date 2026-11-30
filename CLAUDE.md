@@ -55,6 +55,7 @@
 | Текст для озвучки частей 3 и 4 с таймингом фраз | `series/bunker/voice-P3-P4.md` |
 | Новая рубрика «Остров»: сценарии, факты с источниками | `series/island/scripts.md` |
 | Остров 1: описание и обложка для TikTok | `series/island/publish-O1.md` |
+| Бункер 1–3: описания для TikTok | `series/bunker/publish-tiktok.md` |
 | Новая рубрика «Другой мир»: «Подписка на воздух», сценарий и кадры | `series/air/scripts.md` |
 | Куда двигаем сюжет: Бункер 3-10, Остров 1-5, пробные рубрики (2026-11-29) | `series/roadmap-2026-11-29.md` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
