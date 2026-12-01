@@ -196,8 +196,8 @@ def s_rail(t, b, u):
 
 def s_ride(t, b, u):
     x = 16.0 + SPEED * 0.6 * (t - b[1])
-    c = hand(I.Cam(23.0 - 1.2 * u, 2.3, -7.0, -0.3 + 0.12 * u, -0.04, 700, 540, 900), t, 0.4)
-    pic = I.wasteland(c, t, clear=((19.0, -12.0, 6.0),), gres=0.5)
+    c = hand(I.Cam(x + 3.6 - 0.6 * u, 2.3, -7.0, -0.3 + 0.06 * u, -0.04, 700, 540, 900), t, 0.4)   # камера едет за ним
+    pic = I.wasteland(c, t, clear=((x, -12.0, 6.0),), gres=0.5)
     F.embankment(pic)
     put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6, flip=True)
     return S.out_svg(pic, t, 260), 0.0, 1.0
