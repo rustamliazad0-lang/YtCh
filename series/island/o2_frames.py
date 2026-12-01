@@ -31,8 +31,8 @@ def f1_call():
            f'<text x="150" y="320" text-anchor="middle" font-family="{R.FONT}" font-weight="800" font-size="44" fill="#fff">Мама</text>'
            f'<text x="150" y="362" text-anchor="middle" font-family="{R.FONT}" font-weight="600" font-size="26" fill="#9ad0b0">00:03</text>'
            f'<circle cx="150" cy="500" r="44" fill="#ff3b30"/><path d="M128 504 q22 -18 44 0" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/>')
-    s += L.hand_phone(520, 1000, 1.2, -4, scr, dirt=.9, torn=True)
-    s += caption("Один процент. *Мама берёт трубку.*", 1640, 70)
+    s += L.hand_phone(520, 860, 1.2, -4, scr, dirt=.9, torn=True)
+    s += caption("Один процент. *Мама берёт трубку.*", 1400, 70)
     save("o2_01_call", svg(s, d))
 
 
@@ -40,8 +40,8 @@ def f2_dead():
     s = '<rect width="1080" height="1920" fill="#08070f"/>'
     scr = ('<rect width="300" height="600" fill="#050507"/><path d="M0 0 L300 0 L0 380 Z" fill="#ffffff" opacity=".05"/>'
            '<ellipse cx="150" cy="260" rx="70" ry="90" fill="#2a2638" opacity=".5"/>')   # отражение лица в чёрном экране
-    s += L.hand_phone(520, 1000, 1.2, -4, scr, dirt=.9, torn=True)
-    s += caption("«Мам, это я…»", 1560, 80) + caption("Экран *гаснет* на полуслове.", 1660, 62)
+    s += L.hand_phone(520, 860, 1.2, -4, scr, dirt=.9, torn=True)
+    s += caption("«Мам, это я…»", 1330, 80) + caption("Экран *гаснет* на полуслове.", 1420, 62)
     save("o2_02_dead", svg(s))
 
 
@@ -49,7 +49,7 @@ def f3_night():
     sv = B.s08(0.0, 0.0)
     over = '<rect width="1080" height="1920" fill="#0a0c2a" opacity=".62"/>'
     over += '<circle cx="300" cy="1760" r="420" fill="#ff8a3a" opacity=".22"/>' + L.sparks(300, 1700, 40, 0.0)
-    over += caption("Зарядить *нечем*.", 1560, 80) + caption("Но телефон всегда с тобой.", 1660, 60)
+    over += caption("Зарядить *нечем*.", 1400, 80)
     save("o2_03_night", add(sv, over))
 
 
@@ -59,25 +59,44 @@ def f4_112():
            f'<text x="150" y="200" text-anchor="middle" font-family="{R.FONT}" font-weight="700" font-size="24" fill="#5a5a66">экстренный вызов</text>'
            + "".join(f'<circle cx="{75 + (k % 3) * 75}" cy="{270 + (k // 3) * 70}" r="28" fill="#dcdce4"/><text x="{75 + (k % 3) * 75}" y="{280 + (k // 3) * 70}" text-anchor="middle" font-family="{R.FONT}" font-weight="700" font-size="28" fill="#2a2a34">{k + 1}</text>' for k in range(9))
            + '<circle cx="150" cy="520" r="34" fill="#2f9a5a"/>')
-    s += L.hand_phone(520, 980, 1.2, 0, scr)
-    s += caption("*112* работает через любую сеть.", 1600, 66) + caption("Ты мог позвать на помощь.", 1700, 58)
+    s += L.hand_phone(520, 860, 1.2, -4, scr, dirt=.9, torn=True)
+    s += caption("*112* работает через любую сеть.", 1330, 66) + caption("Ты мог позвать на помощь.", 1420, 58)
     save("o2_04_112", svg(s))
 
 
 def f5_fire():
-    d = lin("n5", [(0, "#06061a"), (.6, "#1a1840"), (1, "#2a2050")]) + rad("fg5", [(0, "#ffb060", 1), (.2, "#ff7a2a", .6), (1, "#ff7a2a", 0)]) + blur("b5", 6)
+    d = (lin("n5", [(0, "#05061a"), (.55, "#151638"), (1, "#24204a")]) + blur("b5", 8) + blur("b5b", 22)
+         + '<radialGradient id="fg5" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb060" stop-opacity=".85"/><stop offset=".3" stop-color="#ff7a2a" stop-opacity=".35"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient>'
+         + lin("mtn", [(0, "#24214a"), (.35, "#16163a"), (1, "#0e0e2a")], 0, 0, 0, 1))
     s = '<rect width="1080" height="1920" fill="url(#n5)"/>'
     rnd = random.Random(5)
-    s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(0, 900):.0f}" r="{rnd.uniform(1, 2.6):.1f}" fill="#fff" opacity="{rnd.uniform(.3, 1):.2f}"/>' for _ in range(120))
-    s += '<path d="M-20 1180 C160 1100 260 900 400 760 C470 700 520 640 560 600 C620 650 680 720 760 800 C860 900 960 1040 1100 1110 L1100 1300 L-20 1300 Z" fill="#14122c"/>'
-    s += '<path d="M400 760 C470 700 520 640 560 600 C580 620 600 640 620 660" fill="none" stroke="#3a3260" stroke-width="5"/>'
-    s += '<circle cx="580" cy="610" r="160" fill="url(#fg5)"/><circle cx="580" cy="612" r="10" fill="#fff4d8"/>'
-    for k, x in enumerate((490, 540, 590)):  # три вспышки
-        s += f'<circle cx="{x + 30}" cy="460" r="16" fill="#ffd28a" opacity="{1 if k < 3 else .2}"/>'
-    s += '<rect y="1240" width="1080" height="680" fill="#0e0c26"/>'
-    s += "".join(f'<path d="M{rnd.uniform(0, 1080):.0f} {1260 + k * 22} q60 -6 120 0" stroke="#3a3468" stroke-width="3" fill="none" opacity=".6"/>' for k, _ in enumerate(range(24)))
-    s += '<path d="M560 1250 L520 1700 L640 1700 Z" fill="#ff9a4a" opacity=".12"/>'
-    s += caption("За горой *чужой огонь*.", 1560, 76) + caption("Три вспышки. Пауза. Три вспышки.", 1660, 58)
+    s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(0, 820):.0f}" r="{rnd.uniform(.8, 2.4):.1f}" fill="#fff" opacity="{rnd.uniform(.3, 1):.2f}"/>' for _ in range(140))
+    s += '<ellipse cx="610" cy="760" rx="420" ry="300" fill="url(#fg5)"/>'     # зарево из-за гребня на небе и дыме
+    s += '<g filter="url(#b5b)"><path d="M480 560 C540 470 640 420 720 470 C760 400 820 430 800 520 Z" fill="#6a4a5a" opacity=".45"/></g>'  # дым над огнём
+    def ridge_pts(seed, y0, amp, peaks):
+        r = random.Random(seed); xs = list(range(-40, 1141, 20)); out = []
+        for x in xs:
+            y = y0 - sum(a * math.exp(-((x - px) / w) ** 2) for px, a, w in peaks)
+            y += 14 * math.sin(x / 37 + seed) + 8 * math.sin(x / 13 + 2 * seed) + r.uniform(-6, 6)   # скалы и уступы
+            out.append((x, y))
+        return out
+    back = ridge_pts(3, 1000, 1, [(260, 230, 170), (560, 300, 120), (880, 260, 200)])
+    s += '<polygon points="' + " ".join(f"{x},{y:.0f}" for x, y in back) + ' 1140 1300 -40 1300" fill="#1c1a40" opacity=".9"/>'
+    ridge = ridge_pts(7, 1080, 1, [(150, 180, 160), (430, 330, 150), (610, 270, 90), (780, 390, 130), (1000, 220, 170)])
+    s += '<polygon points="' + " ".join(f"{x},{y:.0f}" for x, y in ridge) + ' 1140 1300 -40 1300" fill="url(#mtn)"/>'
+    sad = [(x, y) for x, y in ridge if 500 <= x <= 720]
+    s += '<polyline points="' + " ".join(f"{x},{y:.0f}" for x, y in sad) + '" fill="none" stroke="#ff9a4a" stroke-width="6" opacity=".7" filter="url(#b5)"/>'
+    s += '<polyline points="' + " ".join(f"{x},{y - 1:.0f}" for x, y in sad) + '" fill="none" stroke="#ffc888" stroke-width="2" opacity=".85"/>'
+    for k in range(34):  # пальмы и кроны силуэтами на склонах
+        x = rnd.uniform(-20, 1100); top = min(y for xx, y in ridge if abs(xx - x) <= 20) + rnd.uniform(40, 240)
+        s += L.palm(x, top, rnd.uniform(60, 120), rnd.uniform(-20, 20), light="#0e0e28", dark="#0a0a20", trunk=("#0e0e28", "#0a0a20"), seed=k, sil=True)
+    s += '<g filter="url(#b5b)"><rect x="-20" y="1120" width="1120" height="90" fill="#2a2850" opacity=".55"/></g>'   # туман у подножия
+    # море и пляж: отблеск зарева на воде, мокрый песок
+    s += '<rect y="1220" width="1080" height="700" fill="#0d0c26"/>'
+    s += "".join(f'<path d="M{rnd.uniform(-40, 1080):.0f} {1240 + k * 18} q{rnd.uniform(40, 90):.0f} -5 {rnd.uniform(90, 180):.0f} 0" stroke="#3a3468" stroke-width="2.5" fill="none" opacity=".6"/>' for k in range(30))
+    s += "".join(f'<path d="M{600 + rnd.uniform(-60, 60):.0f} {1250 + k * 22} h{rnd.uniform(20, 60):.0f}" stroke="#ff9a4a" stroke-width="3" opacity="{.5 - k * .02:.2f}"/>' for k in range(20))
+    s += '<path d="M-20 1560 C300 1520 700 1580 1100 1540 L1100 1940 L-20 1940 Z" fill="#1a1630"/>'
+    s += caption("За горой *чужой огонь*.", 1330, 76) + caption("Три вспышки. Пауза. Три вспышки.", 1420, 58)
     save("o2_05_fire", svg(s, d))
 
 
@@ -140,14 +159,15 @@ def f6_boot():
     s += ('<g transform="translate(860 1640) rotate(-70)"><rect x="-70" y="-240" width="140" height="440" rx="40" fill="url(#btl6)"/>'
           '<rect x="-30" y="-300" width="60" height="70" rx="8" fill="#3a7ac0"/><rect x="-66" y="-30" width="132" height="210" rx="34" fill="#6a9ae0" opacity=".55"/>'
           '<rect x="-70" y="-120" width="140" height="70" fill="#e8e0d0" opacity=".7"/><path d="M-50 -220 L-50 160" stroke="#fff" stroke-width="12" opacity=".35" stroke-linecap="round"/></g>')
-    s += caption("День 213. След *ботинка*.", 1820, 70)
+    s += caption("День 213. След *ботинка*.", 1410, 70)
     save("o2_06_boot", svg(s, d))
 
 
 def f7_choice():
     sv = B.s06a(0.0, 0.0)
-    over = '<circle cx="760" cy="980" r="110" fill="#ff8a3a" opacity=".22"/><circle cx="760" cy="980" r="9" fill="#ffd8a0" opacity=".95"/>'
-    over += caption("Идти ночью через джунгли?", 1560, 72) + caption("*ДА* или *НЕТ*", 1670, 70)
+    over = ('<defs><radialGradient id="fg7"><stop offset="0" stop-color="#ffb060" stop-opacity=".6"/><stop offset=".35" stop-color="#ff7a2a" stop-opacity=".22"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient></defs>'
+            '<circle cx="760" cy="980" r="200" fill="url(#fg7)"/><circle cx="760" cy="980" r="7" fill="#ffd8a0" opacity=".95"/>')
+    over += caption("Идти ночью через джунгли?", 1330, 72) + caption("*ДА* или *НЕТ*", 1420, 70)
     save("o2_07_choice", add(sv, over))
 
 

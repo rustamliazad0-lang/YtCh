@@ -17,7 +17,7 @@ def save(name, svg):
 def cap(text, y=1500, size=84):
     parts = text.split("*")
     sp = "".join(f'<tspan fill="{"#ffcf4a" if k % 2 else "#ffffff"}">{p}</tspan>' for k, p in enumerate(parts) if p)
-    n = len(text.replace("*", "")); size = min(size, int(1900 / max(1, n)))
+    n = len(text.replace("*", "")); size = min(size, int(1650 / max(1, n)))
     return (f'<text x="540" y="{y}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="{size}" '
             f'style="paint-order:stroke" stroke="#111" stroke-width="14" stroke-linejoin="round">{sp}</text>')
 
@@ -92,7 +92,7 @@ def frame_hook():
     pic = I.wasteland(c, 0.0, clear=((14.5, -12.0, 4.0),), gres=0.5)
     embankment(pic)
     S.put(pic, rider(0.9), 14.4, -14.0, Y=1.6, flip=True)
-    save("p5_01_hook", S.out_svg(pic, 0.0, 240, overlay=hud("ДЕНЬ 543", "СНАРУЖИ", "00:00") + cap("До пожарной части *2 км*.", 1470) + cap("А снаружи у тебя *20 минут*.", 1580, 70)))
+    save("p5_01_hook", S.out_svg(pic, 0.0, 240, overlay=hud("ДЕНЬ 544", "СНАРУЖИ", "00:00") + cap("До пожарной части *2 км*.", 1320) + cap("А снаружи у тебя *20 минут*.", 1420, 70)))
 
 
 def frame_max():
@@ -101,7 +101,7 @@ def frame_max():
     S.put(pic, C.person("friend", view="side", arms="hold", face="serious", rim="#7ad8a0"), 1.7, 1.0, flip=True)
     pic.glow(2.4, 0.95, 1.05, 0.9, "#6ad890", 0.6)
     sv = pic.svg(sky="#0a0a10", particles=("dust", 30), vignette=0.85, grain=0)
-    over = '<rect width="1080" height="1920" fill="#06101e" opacity=".42"/>' + hud("НОЧЬ 541") + cap("И его шёпот: *«Рано»*.", 1500)
+    over = '<rect width="1080" height="1920" fill="#06101e" opacity=".42"/>' + hud("НОЧЬ 543") + cap("И его шёпот: *«Рано»*.", 1380)
     save("p5_02_max", sv.replace("</svg>", over + "</svg>"))
 
 
@@ -114,7 +114,7 @@ def frame_bike_wall():
     rnd = random.Random(8)
     b += "".join(f'<circle cx="{rnd.uniform(-300, 300):.0f}" cy="{rnd.uniform(-600, -200):.0f}" r="{rnd.uniform(6, 16):.0f}" fill="#8a5a3a" opacity=".55"/>' for _ in range(14))   # ржавчина и пепел
     S.put(pic, b, -12.0, -9.0, dz=-0.05)
-    save("p5_03_bike", S.out_svg(pic, 0.0, 120, overlay=hud("ДЕНЬ 542", "СНАРУЖИ") + cap("В гараже соседа, за листом железа,", 1470, 64) + cap("стоит *старый велосипед*.", 1570, 74)))
+    save("p5_03_bike", S.out_svg(pic, 0.0, 120, overlay=hud("ДЕНЬ 544", "СНАРУЖИ") + cap("В гараже соседа, за листом железа,", 1320, 64) + cap("стоит *старый велосипед*.", 1420, 74)))
 
 
 def frame_calc():
@@ -132,15 +132,15 @@ def frame_calc():
         y = 1340 + i * 130
         s += f'<rect x="60" y="{y}" width="960" height="110" rx="20" fill="#24211e" stroke="{col}" stroke-width="5"/>'
         s += f'<text x="100" y="{y + 70}" font-family="{FONT}" font-weight="900" font-size="44" fill="{col}">{a}</text><text x="980" y="{y + 70}" text-anchor="end" font-family="{FONT}" font-weight="800" font-size="46" fill="#f0e8d8">{b_} {m}</text>'
-    save("p5_04_calc", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("ДЕНЬ 542", "РАСЧЁТ")}</svg>')
+    save("p5_04_calc", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("НОЧЬ 543", "РАСЧЁТ")}</svg>')
 
 
 def frame_ride():
     c = I.Cam(23.0, 2.3, -7.0, -0.3, -0.04, 700, 540, 900)
     pic = I.wasteland(c, 0.0, clear=((19.0, -12.0, 5.0),), gres=0.5)
     embankment(pic)
-    S.put(pic, rider(2.1), 19.5, -14.0, Y=1.6, flip=True)
-    save("p5_05_ride", S.out_svg(pic, 0.0, 260, overlay=hud("ДЕНЬ 543", "СНАРУЖИ", "04:30") + cap("Пепел хрустит под колёсами.", 1500, 76)))
+    S.put(pic, rider(2.1), 18.4, -14.0, Y=1.6, flip=True)
+    save("p5_05_ride", S.out_svg(pic, 0.0, 260, overlay=hud("ДЕНЬ 544", "СНАРУЖИ", "04:30") + cap("Пепел хрустит под колёсами.", 1380, 76)))
 
 
 def fire_station(pic, x0=-4.0, x1=4.0, z=-10.0, d=6.0, h=4.2):
@@ -164,8 +164,8 @@ def frame_station():
     pic = I.wasteland(c, 0.0, clear=((16.0, -12.0, 7.0), (15.0, -5.0, 1.6)), gres=0.5)
     fire_station(pic, 12.0, 20.0, -9.0)
     S.put(pic, C.person("hero_out", view="back", rim=RIM), 15.4, -5.0)
-    b, *_ = bike_svg(0.0); S.put(pic, b, 14.4, -5.3)
-    save("p5_06_station", S.out_svg(pic, 0.0, 200, overlay=hud("ДЕНЬ 543", "СНАРУЖИ", "08:10") + cap("Ворота открыты. *Машин нет.*", 1500, 78)))
+    b, *_ = bike_svg(0.0); S.put(pic, f'<g transform="rotate(-8 300 -200)">{b}</g>', 12.9, -8.75)   # прислонён к стене у ворот, сам не стоит
+    save("p5_06_station", S.out_svg(pic, 0.0, 200, overlay=hud("ДЕНЬ 544", "СНАРУЖИ", "08:10") + cap("Ворота открыты. *Машин нет.*", 1380, 78)))
 
 
 def frame_scba():
@@ -174,6 +174,7 @@ def frame_scba():
          '<rect width="1080" height="1920" fill="url(#wl)"/>')
     for r in range(9):
         s += f'<line x1="0" y1="{r * 90 + 300}" x2="1080" y2="{r * 90 + 300}" stroke="#4a443e" stroke-width="3"/>'
+    s += '<g transform="translate(135 160) scale(.75)">'
     for i in range(6):
         x = 120 + (i % 3) * 300; y = 420 + (i // 3) * 620
         s += f'<rect x="{x + 70}" y="{y - 60}" width="40" height="30" fill="#7a7a76" stroke="#111" stroke-width="5"/>'
@@ -186,8 +187,9 @@ def frame_scba():
                   f'<rect x="{x + 50}" y="{y + 120}" width="80" height="34" rx="6" fill="#e8e0d0"/><text x="{x + 90}" y="{y + 146}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="24" fill="#2a2420">300</text>')
         else:  # пустой крюк, чистый контур на пыльной стене
             s += f'<rect x="{x + 30}" y="{y - 20}" width="120" height="420" rx="56" fill="#4e4842" opacity=".55"/><ellipse cx="{x + 90}" cy="{y + 470}" rx="90" ry="70" fill="#4e4842" opacity=".45"/>'
-    s += f'<text x="540" y="1600" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="120" fill="#ffcf4a" style="paint-order:stroke" stroke="#111" stroke-width="14">2 из 6</text>'
-    save("p5_07_scba", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("ДЕНЬ 543", "СНАРУЖИ", "08:50")}{cap("Баллоны *полные*.", 1760, 74)}</svg>')
+    s += '</g>'
+    s += f'<text x="540" y="300" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="110" fill="#ffcf4a" style="paint-order:stroke" stroke="#111" stroke-width="14">2 из 6</text>'
+    save("p5_07_scba", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("ДЕНЬ 544", "СНАРУЖИ", "08:50")}{cap("Баллоны *полные*.", 1425, 70)}</svg>')
 
 
 def frame_board():
@@ -201,11 +203,12 @@ def frame_board():
     for i, (line, y) in enumerate((("Бункер под гаражом.", 690), ("Шестеро.", 800), ("Ждать сигнала.", 910))):
         s += f'<text x="540" y="{y}" text-anchor="middle" font-family="Comic Sans MS, {FONT}" font-weight="700" font-size="76" fill="#f4f4ee" transform="rotate(-2 540 {y})">{line}</text>'
     s += '<path d="M220 980 q300 -14 640 10" stroke="#f4f4ee" stroke-width="6" fill="none" opacity=".8"/><rect x="840" y="1060" width="60" height="18" rx="6" fill="#f4f4ee"/>'
-    s += ('<g transform="translate(540 1440)"><circle r="190" fill="#1e1e20" stroke="#111" stroke-width="14"/><circle r="160" fill="#f0e8d8"/>'
+    s = s.replace('<rect width="1080" height="1920" fill="#2a2420"/>', '<rect width="1080" height="1920" fill="#2a2420"/><g transform="translate(0 -170)">', 1) + '</g>'
+    s += ('<g transform="translate(540 1085) scale(.62)"><circle r="190" fill="#1e1e20" stroke="#111" stroke-width="14"/><circle r="160" fill="#f0e8d8"/>'
           + "".join(f'<line x1="{140 * math.sin(k * math.pi / 6):.0f}" y1="{-140 * math.cos(k * math.pi / 6):.0f}" x2="{156 * math.sin(k * math.pi / 6):.0f}" y2="{-156 * math.cos(k * math.pi / 6):.0f}" stroke="#111" stroke-width="6"/>' for k in range(12))
           + f'<path d="M0 0 L0 -160 A160 160 0 0 1 {160 * math.sin(11 / 60 * math.tau):.0f} {-160 * math.cos(11 / 60 * math.tau):.0f} Z" fill="#d8362b" opacity=".35"/>'
           + f'<line x1="0" y1="0" x2="{120 * math.sin(11 / 60 * math.tau):.0f}" y2="{-120 * math.cos(11 / 60 * math.tau):.0f}" stroke="#d8362b" stroke-width="10" stroke-linecap="round"/><circle r="14" fill="#111"/></g>')
-    save("p5_08_board", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("ДЕНЬ 543", "СНАРУЖИ", "11:00")}{cap("Спросить Макса прямо?", 1740, 80)}{cap("*ДА* или *НЕТ*", 1840, 70)}</svg>')
+    save("p5_08_board", f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">{s}{hud("ДЕНЬ 544", "СНАРУЖИ", "11:00")}{cap("Спросить Макса прямо?", 1340, 80)}{cap("*ДА* или *НЕТ*", 1430, 70)}</svg>')
 
 
 if __name__ == "__main__":
