@@ -65,52 +65,113 @@ def call_screen(state, t, secs=0, typed=""):
     return top
 
 
-def phone_scene(t, scr, tremble=0.0, y=860, glow="#6a5aa0"):
+def phone_scene(t, scr, tremble=0.0, y=1040, glow="#6a5aa0"):
     s, d = phone_bg(t, glow)
-    s += L.hand_phone(520, y, 1.2, -4 + 1.5 * math.sin(t * 0.9), scr, dirt=.9, torn=True, tremble=tremble)
+    s += L.hand_phone(520, y, 1.38, -4 + 1.5 * math.sin(t * 0.9), scr, dirt=.9, torn=True, tremble=tremble)
     return svg(s, d)
+
+
+def screen_macro(t, scr, tilt=0.0, glow="#2a2440", refl=0.0, fire=0.0):
+    """Экран телефона на весь кадр (макро): рамка корпуса по краям, блик стекла, отражение лица и костра."""
+    s = f'<rect width="1080" height="1920" fill="#08070f"/>'
+    s += f'<g transform="translate(540 960) rotate({tilt:.2f}) translate(-540 -960)">'
+    s += '<rect x="20" y="-60" width="1040" height="2040" rx="120" fill="#1a1a22"/>'
+    s += f'<g transform="translate(70 0) scale(3.13)">{scr}</g>'
+    if refl:   # отражение лица в чёрном стекле: размыто и едва видно, растрёпанные пряди, повязка
+        hair = "".join(f'<path d="M{560 + 230 * math.cos(q):.0f} {760 + 250 * math.sin(q):.0f} q{40 * math.cos(q + .6):.0f} {-60:.0f} {90 * math.cos(q + 1.2):.0f} {-90:.0f}" stroke="#241e30" stroke-width="46" stroke-linecap="round" fill="none"/>'
+                       for q in [math.pi + k_ * math.pi / 9 for k_ in range(10)])
+        s += (f'<g opacity="{refl * 0.55:.2f}" filter="url(#smb)"><path d="M350 860 C340 620 450 520 560 520 C680 520 780 620 770 860 C760 1030 660 1130 560 1130 C460 1130 360 1030 350 860 Z" fill="#3a3448"/>'
+              f'{hair}<path d="M360 720 C460 690 660 690 760 720 L756 780 C660 752 460 752 364 780 Z" fill="#6a1a20"/>'
+              f'<ellipse cx="480" cy="860" rx="30" ry="12" fill="#151020"/><ellipse cx="640" cy="860" rx="30" ry="12" fill="#151020"/></g>')
+    if fire:
+        s += f'<g filter="url(#smb2)"><ellipse cx="760" cy="1560" rx="{260 + 30 * math.sin(t * 9):.0f}" ry="{180 + 20 * math.sin(t * 7):.0f}" fill="#ff8a3a" opacity="{fire * (0.22 + 0.06 * math.sin(t * 11)):.2f}"/></g>'
+    s += '<path d="M60 -60 L700 -60 L60 1100 Z" fill="#ffffff" opacity=".05"/></g>'
+    return svg(s, blur("smb", 10) + blur("smb2", 40))
+
+
+def finger(x, y, press=0.0):
+    """Кончик указательного пальца снизу: грязный, ноготь на фаланге; при нажатии чуть вдавливается."""
+    yy = y + 30 * (1 - press)
+    return (f'<path d="M{x - 70:.0f} 2000 C{x - 80:.0f} {yy + 400:.0f} {x - 66:.0f} {yy + 80:.0f} {x - 40:.0f} {yy + 20:.0f} C{x - 20:.0f} {yy - 14:.0f} {x + 30:.0f} {yy - 14:.0f} {x + 46:.0f} {yy + 22:.0f} '
+            f'C{x + 70:.0f} {yy + 80:.0f} {x + 84:.0f} {yy + 400:.0f} {x + 90:.0f} 2000 Z" fill="{R.SKIN}"/>'
+            f'<path d="M{x + 10:.0f} {yy + 10:.0f} C{x + 40:.0f} {yy + 40:.0f} {x + 70:.0f} {yy + 300:.0f} {x + 90:.0f} 2000 L{x + 40:.0f} 2000 C{x + 30:.0f} {yy + 300:.0f} {x + 20:.0f} {yy + 80:.0f} {x + 10:.0f} {yy + 10:.0f} Z" fill="#b88068"/>'
+            f'<rect x="{x - 26:.0f}" y="{yy + 6:.0f}" width="52" height="58" rx="18" fill="#e8c0a8" opacity=".9"/>'
+            + "".join(f'<circle cx="{x + dx:.0f}" cy="{yy + dy:.0f}" r="7" fill="#8a6050" opacity=".55"/>' for dx, dy in ((-30, 160), (20, 230), (-10, 330))))
+
+
+def beach_call(t, u):
+    """Общий план ночью: он стоит у кромки воды и держит светящийся телефон у уха, волны набегают, звёзды."""
+    d = lin("nb", [(0, "#070820"), (.55, "#1a1a44"), (1, "#2a2450")]) + rad("phg", [(0, "#bfe8d0", .9), (.3, "#7ad0a0", .35), (1, "#7ad0a0", 0)])
+    s = '<rect width="1080" height="1920" fill="url(#nb)"/>'
+    rnd = random.Random(4)
+    s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(0, 900):.0f}" r="{rnd.uniform(.8, 2.4):.1f}" fill="#fff" opacity="{rnd.uniform(.3, 1) * (0.8 + 0.2 * math.sin(t * 3 + i)):.2f}"/>' for i in range(130))
+    s += '<rect y="960" width="1080" height="420" fill="#121236"/>'
+    for k in range(18):  # волны бегут к берегу
+        yy = 970 + ((k * 24 + t * 30) % 420)
+        s += f'<path d="M{rnd.uniform(-100, 900):.0f} {yy:.0f} q{rnd.uniform(60, 140):.0f} -6 {rnd.uniform(160, 300):.0f} 0" stroke="#4a4888" stroke-width="{1 + (yy - 960) / 140:.1f}" fill="none" opacity=".6"/>'
+    s += '<path d="M-20 1380 C300 1350 700 1400 1100 1370 L1100 1940 L-20 1940 Z" fill="#2a2440"/>'
+    wv = 0.5 + 0.5 * math.sin(t * 0.9)
+    s += f'<path d="M-20 {1385 + 20 * wv:.0f} C300 {1360 + 20 * wv:.0f} 700 {1410 + 20 * wv:.0f} 1100 {1378 + 20 * wv:.0f}" stroke="#cfd0f0" stroke-width="6" opacity=".55" fill="none"/>'
+    h = 980; k_ = h / 1000; hx, hy = 520, 1720
+    s += f'<g opacity=".92">{R.hero(hx, hy, h, mowgli=True, wind=1.0, t=t, light="right", face="tired")}</g>'
+    sx, sy = hx + 122 * k_, hy - 830 * k_; ex, ey = hx + 200 * k_, hy - 760 * k_; px, py = hx + 58 * k_, hy - 975 * k_
+    s += (f'<path d="M{sx:.0f} {sy:.0f} L{ex:.0f} {ey:.0f} L{px + 12:.0f} {py + 30:.0f}" stroke="{R.RED_D}" stroke-width="{70 * k_:.0f}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+          f'<path d="M{sx:.0f} {sy:.0f} L{ex:.0f} {ey:.0f} L{px + 12:.0f} {py + 30:.0f}" stroke="{R.RED}" stroke-width="{50 * k_:.0f}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+          f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{150 * k_:.0f}" fill="url(#phg)"/>'
+          f'<rect x="{px - 12 * k_:.0f}" y="{py - 30 * k_:.0f}" width="{26 * k_:.0f}" height="{52 * k_:.0f}" rx="5" fill="#bfe8d0"/>'
+          f'<ellipse cx="{px + 6:.0f}" cy="{py + 26 * k_:.0f}" rx="{22 * k_:.0f}" ry="{18 * k_:.0f}" fill="{R.SKIN}"/>')
+    return svg(s, d)
+
 
 
 # ---------- сцены ----------
 def s_hook(t, b, u):
     k = chunk_i(t, b)
     scr = call_screen("ring" if k < 2 else "talk", t, int(max(0, t - b[4][2][0])))
-    return phone_scene(t, scr, tremble=2.5 * math.sin(t * 23)), 0.0, 1.0 + 0.05 * ss(u)
+    return phone_scene(t, scr, tremble=2.5 * math.sin(t * 23)), 1.0 * math.sin(t * 0.8), 1.0 + 0.10 * ss(u)
 
 
 def s_call(t, b, u):
-    secs = int(max(0, t - BEAT["hook"][4][2][0]))
-    return phone_scene(t, call_screen("talk", t, secs), tremble=2 * math.sin(t * 19)), 0.6 * math.sin(t * 1.4), 1.05 + 0.06 * ss(u)
+    return beach_call(t, u), 0.0, 1.0 + 0.10 * ss(u)
 
 
 def s_me(t, b, u):
-    k = chunk_i(t, b); cs = b[4]
+    cs = b[4]
+    secs = int(max(0, t - BEAT["hook"][4][2][0]))
     off = t >= cs[1][0] + 0.15
     if not off:
-        secs = int(max(0, t - BEAT["hook"][4][2][0]))
-        flick = t > cs[1][0] - 0.3 and int(t * 20) % 3 == 0
-        sv = phone_scene(t, call_screen("dead" if flick else "talk", t, secs), tremble=3 * math.sin(t * 23))
-    else:
-        sv = phone_scene(t, call_screen("dead", t), glow="#2a2440")
-    return sv, 0.0, 1.11 + 0.04 * ss(u)
+        flick = t > cs[1][0] - 0.35 and int(t * 20) % 3 == 0
+        return screen_macro(t, call_screen("dead" if flick else "talk", t, secs), tilt=0.6 * math.sin(t * 2)), 0.0, 1.0 + 0.05 * ss(u)
+    e = t - cs[1][0] - 0.15
+    sv = screen_macro(t, call_screen("dead", t), refl=min(0.5, e * 0.6))
+    return add(sv, f'<rect width="1080" height="1920" fill="#fff" opacity="{max(0, .35 - e * 2):.2f}"/>'), 0.0, 1.05
 
 
 def s_heard(t, b, u):
-    sv = no_day(B.s08(0.0, 0.0))
+    sv = no_day(B.s08(t, u))
     fl = 0.18 + 0.05 * math.sin(t * 9) + 0.03 * math.sin(t * 23)
     over = NIGHT + f'<circle cx="300" cy="1760" r="460" fill="#ff8a3a" opacity="{fl:.2f}"/>' + L.sparks(300, 1700, 40, t)
     return add(sv, over), 0.0, 1.0 + 0.06 * ss(u)
 
 
 def s_glass(t, b, u):
-    sv = phone_scene(t, call_screen("dead", t), y=900, glow="#2a2440")
-    return sv, 1.2 * math.sin(t * 0.8), 1.0 + 0.05 * ss(u)
+    return screen_macro(t, call_screen("dead", t), tilt=2.0 * math.sin(t * 0.7), refl=0.5, fire=1.0), 0.0, 1.0 + 0.06 * ss(u)
 
 
 def s_fact(t, b, u):
-    k = chunk_i(t, b)
-    typed = "112"[:max(0, min(3, int((t - b[4][1][0]) / 0.28) + 1))] if k >= 1 else ""
-    return phone_scene(t, call_screen("dial", t, typed=typed), glow="#3a3a5a"), 0.0, 1.0 + 0.04 * ss(u)
+    k = chunk_i(t, b); t1 = b[4][1][0]
+    n = max(0, min(3, int((t - t1) / 0.28) + 1)) if k >= 1 else 0
+    typed = "112"[:n]
+    sv = screen_macro(t, call_screen("dial", t, typed=typed), glow="#3a3a5a")
+    keys = {1: (70 + 75 * 3.13 * 0 + 75 * 3.13, 0), }
+    # куда жмёт палец: «1», «1», «2», потом зелёная кнопка
+    tgt = [(70 + 75 * 3.13, 270 * 3.13), (70 + 75 * 3.13, 270 * 3.13), (70 + 150 * 3.13, 270 * 3.13), (70 + 150 * 3.13, 520 * 3.13)]
+    i = min(3, n) if k < 4 else 3
+    x, y = tgt[i]
+    ph = ((t - t1) / 0.28) % 1 if k >= 1 else 0.5
+    press = 1.0 if ph < 0.35 else 0.0
+    shade = '<defs><linearGradient id="cbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect y="1180" width="1080" height="340" fill="url(#cbg)"/>'
+    return add(sv, finger(x, y - 40, press) + shade), 0.0, 1.0 + 0.04 * ss(u)
 
 
 def s_night(t, b, u):

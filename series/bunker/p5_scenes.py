@@ -40,7 +40,7 @@ def s_hook(t, b, u):
     c = hand(I.Cam(x + 0.6 - 0.8 * u, 0.6, -6.6 + 0.5 * u, 0.0, 0.13, 1050, 540, 1050), t, 0.5)
     pic = I.wasteland(c, t, clear=((x, -12.0, 4.0),), gres=0.5)
     F.embankment(pic)
-    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6, flip=True)
+    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6)
     return S.out_svg(pic, t, 240), 0.0, 1.0
 
 
@@ -60,7 +60,7 @@ def s_max(t, b, u):
     w = eased(b, t, 1, 2)
     mx = lerp(0.2, 1.7, ss(w))
     walking = 0.02 < w < 0.98
-    ph = (mx - 0.2) / (S.STRIDE) * -math.tau
+    ph = (mx - 0.2) / (S.STRIDE) * math.tau   # фаза шага растёт с пройденным путём: ноги не скользят и не идут назад
     zoom_in = ss(eased(b, t, 4, 5))
     c = hand(I.Cam(lerp(1.4, 1.9, ss(u)), 1.35, lerp(4.0, 3.0, ss(u)) - 0.9 * zoom_in, 0.0, 0.04, 900 + 300 * zoom_in, 540, 960), t, 0.4)
     p = I.bunker(c, dim=True, lived=True)
@@ -68,9 +68,9 @@ def s_max(t, b, u):
     if glow:
         p.glow(2.4, 0.95, 1.05, 0.9, "#6ad890", glow)
     if walking:
-        put(p, C.person("friend", view="side", phase=ph, face="serious", rim="#7a9ac0"), mx, 1.0, flip=True)
+        put(p, C.person("friend", view="side", phase=ph, face="serious", rim="#7a9ac0"), mx, 1.0)
     else:
-        put(p, C.person("friend", view="side", arms="hold", face="serious", talk=(0.6 if k == 5 else 0.0), rim="#7ad8a0" if k >= 3 else "#7a9ac0"), mx, 1.0, flip=True)
+        put(p, C.person("friend", view="side", arms="hold", face="serious", talk=(0.6 if k == 5 else 0.0), rim="#7ad8a0" if k >= 3 else "#7a9ac0"), mx, 1.0)
     sv = p.svg(sky="#0a0a10", particles=("dust", 25), vignette=0.85, grain=0)
     return add(sv, NIGHT), 0.0, 1.0
 
@@ -190,7 +190,7 @@ def s_rail(t, b, u):
     c = hand(I.Cam(15.5, 0.5, -6.0, 0.0, 0.14, 1000, 540, 1060), t, 0.4)
     pic = I.wasteland(c, t, clear=((15.0, -12.0, 6.0),), gres=0.5)
     F.embankment(pic)
-    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6, flip=True)
+    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6)
     return S.out_svg(pic, t, 260), 0.0, 1.0
 
 
@@ -199,7 +199,7 @@ def s_ride(t, b, u):
     c = hand(I.Cam(x + 3.6 - 0.6 * u, 2.3, -7.0, -0.3 + 0.06 * u, -0.04, 700, 540, 900), t, 0.4)   # камера едет за ним
     pic = I.wasteland(c, t, clear=((x, -12.0, 6.0),), gres=0.5)
     F.embankment(pic)
-    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6, flip=True)
+    put(pic, F.rider(pedal(x)), x, -14.0, Y=1.6)
     return S.out_svg(pic, t, 260), 0.0, 1.0
 
 
@@ -211,7 +211,7 @@ def s_gate(t, b, u):
     w = eased(b, t, 0, 1)
     if w < 1.0:
         x = lerp(10.0, 14.6, ss(w))
-        put(pic, F.rider(pedal(x)), x, -5.5, flip=True)
+        put(pic, F.rider(pedal(x)), x, -5.5)
     else:
         bk, *_ = F.bike_svg(0.0)
         put(pic, f'<g transform="rotate(-8 300 -200)">{bk}</g>', 12.9, -8.75)

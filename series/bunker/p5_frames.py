@@ -91,14 +91,14 @@ def frame_hook():
     c = I.Cam(14.2, 0.55, -6.2, 0.0, 0.13, 1050, 540, 1050)
     pic = I.wasteland(c, 0.0, clear=((14.5, -12.0, 4.0),), gres=0.5)
     embankment(pic)
-    S.put(pic, rider(0.9), 14.4, -14.0, Y=1.6, flip=True)
+    S.put(pic, rider(0.9), 14.4, -14.0, Y=1.6)
     save("p5_01_hook", S.out_svg(pic, 0.0, 240, overlay=hud("ДЕНЬ 544", "СНАРУЖИ", "00:00") + cap("До пожарной части *2 км*.", 1320) + cap("А снаружи у тебя *20 минут*.", 1420, 70)))
 
 
 def frame_max():
     c = I.Cam(1.9, 1.35, 3.4, 0.0, 0.04, 900, 540, 960)
     pic = I.bunker(c, hatch_open=False, dim=True, lived=True)
-    S.put(pic, C.person("friend", view="side", arms="hold", face="serious", rim="#7ad8a0"), 1.7, 1.0, flip=True)
+    S.put(pic, C.person("friend", view="side", arms="hold", face="serious", rim="#7ad8a0"), 1.7, 1.0)
     pic.glow(2.4, 0.95, 1.05, 0.9, "#6ad890", 0.6)
     sv = pic.svg(sky="#0a0a10", particles=("dust", 30), vignette=0.85, grain=0)
     over = '<rect width="1080" height="1920" fill="#06101e" opacity=".42"/>' + hud("НОЧЬ 543") + cap("И его шёпот: *«Рано»*.", 1380)
@@ -139,7 +139,7 @@ def frame_ride():
     c = I.Cam(23.0, 2.3, -7.0, -0.3, -0.04, 700, 540, 900)
     pic = I.wasteland(c, 0.0, clear=((19.0, -12.0, 5.0),), gres=0.5)
     embankment(pic)
-    S.put(pic, rider(2.1), 18.4, -14.0, Y=1.6, flip=True)
+    S.put(pic, rider(2.1), 18.4, -14.0, Y=1.6)
     save("p5_05_ride", S.out_svg(pic, 0.0, 260, overlay=hud("ДЕНЬ 544", "СНАРУЖИ", "04:30") + cap("Пепел хрустит под колёсами.", 1380, 76)))
 
 
