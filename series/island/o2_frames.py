@@ -46,7 +46,8 @@ def f2_dead():
 
 
 def f3_night():
-    sv = B.s08(0.0, 0.0)
+    import re
+    sv = re.sub(r'<text[^>]*>(212|ДЕНЬ)</text>', '', B.s08(0.0, 0.0))
     over = '<rect width="1080" height="1920" fill="#0a0c2a" opacity=".62"/>'
     over += '<circle cx="300" cy="1760" r="420" fill="#ff8a3a" opacity=".22"/>' + L.sparks(300, 1700, 40, 0.0)
     over += caption("Зарядить *нечем*.", 1400, 80)
@@ -64,14 +65,14 @@ def f4_112():
     save("o2_04_112", svg(s))
 
 
-def f5_fire():
+def fire_svg(glow=1.0, cap=True):
     d = (lin("n5", [(0, "#05061a"), (.55, "#151638"), (1, "#24204a")]) + blur("b5", 8) + blur("b5b", 22)
          + '<radialGradient id="fg5" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb060" stop-opacity=".85"/><stop offset=".3" stop-color="#ff7a2a" stop-opacity=".35"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient>'
          + lin("mtn", [(0, "#24214a"), (.35, "#16163a"), (1, "#0e0e2a")], 0, 0, 0, 1))
     s = '<rect width="1080" height="1920" fill="url(#n5)"/>'
     rnd = random.Random(5)
     s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(0, 820):.0f}" r="{rnd.uniform(.8, 2.4):.1f}" fill="#fff" opacity="{rnd.uniform(.3, 1):.2f}"/>' for _ in range(140))
-    s += '<ellipse cx="610" cy="760" rx="420" ry="300" fill="url(#fg5)"/>'     # зарево из-за гребня на небе и дыме
+    s += f'<ellipse cx="610" cy="760" rx="420" ry="300" fill="url(#fg5)" opacity="{glow:.2f}"/>'     # зарево из-за гребня на небе и дыме
     s += '<g filter="url(#b5b)"><path d="M480 560 C540 470 640 420 720 470 C760 400 820 430 800 520 Z" fill="#6a4a5a" opacity=".45"/></g>'  # дым над огнём
     def ridge_pts(seed, y0, amp, peaks):
         r = random.Random(seed); xs = list(range(-40, 1141, 20)); out = []
@@ -85,8 +86,8 @@ def f5_fire():
     ridge = ridge_pts(7, 1080, 1, [(150, 180, 160), (430, 330, 150), (610, 270, 90), (780, 390, 130), (1000, 220, 170)])
     s += '<polygon points="' + " ".join(f"{x},{y:.0f}" for x, y in ridge) + ' 1140 1300 -40 1300" fill="url(#mtn)"/>'
     sad = [(x, y) for x, y in ridge if 500 <= x <= 720]
-    s += '<polyline points="' + " ".join(f"{x},{y:.0f}" for x, y in sad) + '" fill="none" stroke="#ff9a4a" stroke-width="6" opacity=".7" filter="url(#b5)"/>'
-    s += '<polyline points="' + " ".join(f"{x},{y - 1:.0f}" for x, y in sad) + '" fill="none" stroke="#ffc888" stroke-width="2" opacity=".85"/>'
+    s += '<polyline points="' + " ".join(f"{x},{y:.0f}" for x, y in sad) + f'" fill="none" stroke="#ff9a4a" stroke-width="6" opacity="{.7 * glow:.2f}" filter="url(#b5)"/>'
+    s += '<polyline points="' + " ".join(f"{x},{y - 1:.0f}" for x, y in sad) + f'" fill="none" stroke="#ffc888" stroke-width="2" opacity="{.85 * glow:.2f}"/>'
     for k in range(34):  # пальмы и кроны силуэтами на склонах
         x = rnd.uniform(-20, 1100); top = min(y for xx, y in ridge if abs(xx - x) <= 20) + rnd.uniform(40, 240)
         s += L.palm(x, top, rnd.uniform(60, 120), rnd.uniform(-20, 20), light="#0e0e28", dark="#0a0a20", trunk=("#0e0e28", "#0a0a20"), seed=k, sil=True)
@@ -96,8 +97,13 @@ def f5_fire():
     s += "".join(f'<path d="M{rnd.uniform(-40, 1080):.0f} {1240 + k * 18} q{rnd.uniform(40, 90):.0f} -5 {rnd.uniform(90, 180):.0f} 0" stroke="#3a3468" stroke-width="2.5" fill="none" opacity=".6"/>' for k in range(30))
     s += "".join(f'<path d="M{600 + rnd.uniform(-60, 60):.0f} {1250 + k * 22} h{rnd.uniform(20, 60):.0f}" stroke="#ff9a4a" stroke-width="3" opacity="{.5 - k * .02:.2f}"/>' for k in range(20))
     s += '<path d="M-20 1560 C300 1520 700 1580 1100 1540 L1100 1940 L-20 1940 Z" fill="#1a1630"/>'
-    s += caption("За горой *чужой огонь*.", 1330, 76) + caption("Три вспышки. Пауза. Три вспышки.", 1420, 58)
-    save("o2_05_fire", svg(s, d))
+    if cap:
+        s += caption("За горой *чужой огонь*.", 1330, 76) + caption("Три вспышки. Пауза. Три вспышки.", 1420, 58)
+    return svg(s, d)
+
+
+def f5_fire():
+    save("o2_05_fire", fire_svg())
 
 
 _FP = [0]

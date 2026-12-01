@@ -53,6 +53,7 @@
 | Земля пустоши попиксельно с перспективой | `series/bunker/ground.py` (вызывает `illus.wasteland`) |
 | Части 3 и 4: сборка роликов (`p3.py`, `p4.py`, ядро `p3core.py`/`p4core.py`, сцены `p3_scenes.py`/`p4_scenes.py`, звук `p_audio.py`); голос кладётся в `video/voice-P3.mp3` / `voice-P4.mp3`, тайминг пересчитывается сам | `series/bunker/` |
 | Текст для озвучки частей 3 и 4 с таймингом фраз | `series/bunker/voice-P3-P4.md` |
+| Бункер 5 и Остров 2: сборка (`p5.py`/`p5core.py`/`p5_scenes.py`, `o2.py`/`o2core.py`/`o2_scenes.py`), текст для озвучки | `series/bunker/voice-P5.md`, `series/island/voice-O2.md` |
 | Новая рубрика «Остров»: сценарии, факты с источниками | `series/island/scripts.md` |
 | Остров 1: описание и обложка для TikTok | `series/island/publish-O1.md` |
 | Бункер 1–3: описания для TikTok | `series/bunker/publish-tiktok.md` |
