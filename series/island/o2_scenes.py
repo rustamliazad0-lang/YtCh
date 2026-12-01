@@ -144,8 +144,8 @@ def boot_scene(t, b, u, pan=1.0, show_bottle=True):
     # пена накатывает с края кадра и уходит
     w = 0.5 + 0.5 * math.sin(t * 0.9)
     s += f'<path d="M1080 0 L{1080 - 90 * w:.0f} 0 C{1040 - 120 * w:.0f} 500 {1060 - 80 * w:.0f} 1200 {1020 - 110 * w:.0f} 1920 L1080 1920 Z" fill="#fff6ea" opacity=".55"/>'
-    dy = (1 - pan) * 380
-    return svg(f'<g transform="translate(0 {dy:.0f})">{s}</g>', d)
+    dy = -384 * (1 - pan)   # камера едет вдоль следов по увеличенной картинке, края не открываются
+    return svg(f'<g transform="translate(-108 {dy:.0f}) scale(1.2)">{s}</g>', d)
 
 
 def s_day(t, b, u):
