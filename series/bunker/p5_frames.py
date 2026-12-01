@@ -106,12 +106,15 @@ def frame_max():
 
 
 def frame_bike_wall():
-    c = I.Cam(2.0, 1.25, -1.9, 0.0, 0.0, 760, 540, 960)
-    pic = I.bunker(c, hatch_open=False, dim=True, lived=True)
-    b, *_ = bike_svg(0.0)
-    S.put(pic, b, 2.15, -4.3, Y=0.8, dz=-0.3)
-    sv = pic.svg(sky="#101014", particles=("dust", 40), vignette=0.7, grain=0)
-    save("p5_03_bike", sv.replace("</svg>", hud("ДЕНЬ 542") + cap("Но на стене висит *велосипед деда*.", 1500, 74) + "</svg>"))
+    """Велосипед в соседском гараже (там же, где канистра масла в части 4): под упавшим листом профнастила."""
+    c = look(-9.6, 1.3, -8.2, -12.8, 0.45, -9.3, 900, 540, 960)
+    pic = I.wasteland(c, 0.0, clear=((-12.0, -10.2, 2.8),), gres=0.5)
+    S.garage_set(pic, 0.0, canister=False)
+    b, *_ = bike_svg(0.0, col="#5a6448")
+    rnd = random.Random(8)
+    b += "".join(f'<circle cx="{rnd.uniform(-300, 300):.0f}" cy="{rnd.uniform(-600, -200):.0f}" r="{rnd.uniform(6, 16):.0f}" fill="#8a5a3a" opacity=".55"/>' for _ in range(14))   # ржавчина и пепел
+    S.put(pic, b, -12.0, -9.0, dz=-0.05)
+    save("p5_03_bike", S.out_svg(pic, 0.0, 120, overlay=hud("ДЕНЬ 542", "СНАРУЖИ") + cap("В гараже соседа, за листом железа,", 1470, 64) + cap("стоит *старый велосипед*.", 1570, 74)))
 
 
 def frame_calc():

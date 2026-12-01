@@ -81,24 +81,62 @@ def f5_fire():
     save("o2_05_fire", svg(s, d))
 
 
-def footprint(x, y, s=1.0, rot=0.0, boot=False):
+_FP = [0]
+
+
+def _dent(path, uid, base, dark, light, dx=7, dy=9, rim=True):
+    """Вмятина в песке: тень на дальней от света стенке (свет слева сверху), блик на ближней, валик вытолкнутого песка."""
+    o = ""
+    if rim:
+        o += f'<path d="{path}" fill="none" stroke="{light}" stroke-width="22" opacity=".35" filter="url(#fpb)"/>'
+    o += f'<clipPath id="{uid}"><path d="{path}"/></clipPath><g clip-path="url(#{uid})"><path d="{path}" fill="{dark}"/>'
+    o += f'<path d="{path}" fill="{base}" transform="translate({dx} {dy})" opacity=".9"/>'
+    o += f'<path d="{path}" fill="none" stroke="{light}" stroke-width="5" transform="translate({-dx * .4} {-dy * .4})" opacity=".35"/></g>'
+    return o
+
+
+def footprint(x, y, s=1.0, rot=0.0, boot=False, seed=1):
+    _FP[0] += 1; n = _FP[0]; r = random.Random(seed)
+    base, dark, light = "#c89474", "#7a4e46", "#f4d0a8"
     o = f'<g transform="translate({x} {y}) rotate({rot}) scale({s})">'
     if boot:
-        o += '<path d="M-46 -150 C-60 -110 -58 -40 -50 0 C-46 60 -40 110 0 120 C40 112 48 60 50 0 C58 -50 56 -120 40 -150 C20 -176 -26 -176 -46 -150 Z" fill="#9a6a5a" opacity=".55"/>'
-        for k in range(9):
-            o += f'<path d="M-40 {-140 + k * 28} L40 {-150 + k * 28}" stroke="#6a4038" stroke-width="9" opacity=".55"/>'
+        sole = ("M-52 -128 C-66 -96 -64 -40 -50 -6 C-40 18 -34 40 -36 64 L-38 104 C-38 136 -16 150 4 150 C26 150 44 136 44 104 L42 60 "
+                "C42 36 48 14 56 -10 C68 -46 66 -100 50 -132 C34 -164 -32 -166 -52 -128 Z")
+        o += _dent(sole, f"fp{n}", base, dark, light)
+        lug = lambda X, Y, w, h, a: f'<rect x="{X - w / 2:.0f}" y="{Y - h / 2:.0f}" width="{w}" height="{h}" rx="5" transform="rotate({a} {X} {Y})" fill="{dark}" opacity=".85"/><rect x="{X - w / 2 + 2:.0f}" y="{Y - h / 2 + 3:.0f}" width="{w - 4}" height="{h - 4}" rx="4" transform="rotate({a} {X} {Y})" fill="{base}" opacity=".55"/>'
+        o += f'<g clip-path="url(#fp{n})">'
+        for row in range(6):   # носок: ёлочка из грунтозацепов
+            Y = -138 + row * 22
+            for side in (-1, 1):
+                for k in range(2):
+                    X = side * (12 + k * 24)
+                    if abs(X) < 52 - (2 if row else 10):
+                        o += lug(X, Y + k * 4, 20, 12, side * 28)
+        for k in range(3):     # подъём: редкие поперечные планки
+            o += lug(4, 2 + k * 18, 56 - k * 6, 8, 0)
+        for row in range(3):   # каблук: отдельный блок с квадратными шипами
+            for col in (-22, 0, 22):
+                o += lug(col + 3, 92 + row * 20, 16, 14, 0)
+        o += f'<path d="M-36 72 L44 72" stroke="{dark}" stroke-width="5" opacity=".7"/></g>'
     else:
-        o += '<path d="M-30 -60 C-40 -20 -38 40 -26 80 C-14 110 18 110 26 80 C36 40 34 -20 26 -60 C16 -84 -20 -84 -30 -60 Z" fill="#9a6a5a" opacity=".45"/>'
-        for k, (tx, ty, r) in enumerate(((-26, -100, 13), (-6, -112, 12), (12, -108, 11), (26, -96, 10), (36, -78, 9))):
-            o += f'<circle cx="{tx}" cy="{ty}" r="{r}" fill="#9a6a5a" opacity=".45"/>'
+        foot = "M-30 -58 C-42 -18 -40 40 -28 82 C-18 112 18 112 28 82 C36 46 30 10 34 -24 C38 -52 26 -80 0 -82 C-18 -82 -26 -74 -30 -58 Z"
+        o += _dent(foot, f"fp{n}", base, dark, light, 5, 6)
+        o += f'<path d="M-30 -10 C-12 -2 10 -2 30 -16" stroke="{base}" stroke-width="16" opacity=".55" fill="none"/>'   # свод стопы мельче
+        for k, (tx, ty, rr) in enumerate(((-24, -102, 13), (-3, -114, 11), (14, -110, 10), (28, -98, 9), (37, -80, 8))):
+            o += _dent(f"M{tx - rr} {ty} a{rr} {rr * 1.15} 0 1 0 {2 * rr} 0 a{rr} {rr * 1.15} 0 1 0 {-2 * rr} 0 Z", f"fp{n}t{k}", base, dark, light, 3, 4, rim=False)
+    for k in range(18):  # песчинки, осыпавшиеся в след
+        o += f'<circle cx="{r.uniform(-50, 50):.0f}" cy="{r.uniform(-140, 140):.0f}" r="{r.uniform(1, 2.5):.1f}" fill="#f0c8a0" opacity=".7"/>'
     return o + '</g>'
 
 
 def f6_boot():
-    d = blur("b6", 14) + lin("btl6", [(0, "#d8eaf8", .45), (1, "#a8c8e8", .65)], 0, 0, 1, 0)
+    d = blur("b6", 14) + blur("fpb", 5) + lin("btl6", [(0, "#d8eaf8", .45), (1, "#a8c8e8", .65)], 0, 0, 1, 0)
     s = L.sand(0, cols=("#e8b88a", "#c08a6a", "#7a5060"))
-    s += footprint(330, 1150, 1.6, -12) + footprint(420, 1540, 1.6, -8)
-    s += footprint(760, 900, 2.0, 6, boot=True) + footprint(700, 1360, 2.0, 2, boot=True)
+    rnd = random.Random(6)
+    s += "".join(f'<path d="M0 {y_} q270 {rnd.uniform(-14, 14):.0f} 540 0 t540 0" fill="none" stroke="#b0786a" stroke-width="3" opacity=".25"/>' for y_ in range(120, 1900, 46))   # рябь от ветра
+    s += "".join(f'<circle cx="{rnd.uniform(0, 1080):.0f}" cy="{rnd.uniform(0, 1920):.0f}" r="{rnd.uniform(1, 3):.1f}" fill="{rnd.choice(["#f4d0a8", "#9a6a5a"])}" opacity=".55"/>' for _ in range(500))
+    s += footprint(300, 1180, 1.5, -10, seed=1) + footprint(400, 1560, 1.5, -6, seed=2)
+    s += footprint(770, 640, 1.6, 8, boot=True, seed=3) + footprint(660, 1250, 1.6, 3, boot=True, seed=4)
     s += ('<g transform="translate(860 1640) rotate(-70)"><rect x="-70" y="-240" width="140" height="440" rx="40" fill="url(#btl6)"/>'
           '<rect x="-30" y="-300" width="60" height="70" rx="8" fill="#3a7ac0"/><rect x="-66" y="-30" width="132" height="210" rx="34" fill="#6a9ae0" opacity=".55"/>'
           '<rect x="-70" y="-120" width="140" height="70" fill="#e8e0d0" opacity=".7"/><path d="M-50 -220 L-50 160" stroke="#fff" stroke-width="12" opacity=".35" stroke-linecap="round"/></g>')

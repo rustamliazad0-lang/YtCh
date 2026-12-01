@@ -511,7 +511,7 @@ def s_walk(t, b, u):
 
 
 # ---------- 15. гараж соседа ----------
-def garage_set(pic, t):
+def garage_set(pic, t, canister=True):
     """Сгоревший соседский гараж: три стены обломаны, крыши нет, ворота на восток сорваны, внутри ржавый стеллаж."""
     x0, x1, z0, z1 = GAR; c = pic.cam
     conc = "#6e6862"
@@ -552,6 +552,8 @@ def garage_set(pic, t):
             zz += rnd.uniform(0.14, 0.26)
     # канистра масла на нижней полке: целая, красная
     cx_, cz_ = sx + 0.26, -10.0
+    if not canister:
+        return (cx_, 0.2, cz_)
     pic.box(cx_ - 0.09, cx_ + 0.09, 0.0, 0.34, cz_ - 0.17, cz_ + 0.17, "#a8281e", top="#c03a2a", side="#8a2018", emissive=True)
     A, B = c.p(cx_, 0.36, cz_ - 0.12), c.p(cx_, 0.36, cz_ + 0.06)
     pic.raw(min(A[2], B[2]) - 0.02, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B[0]:.1f}" y2="{B[1]:.1f}" stroke="#8a2018" stroke-width="{max(2, 0.035 * c.f / A[2]):.1f}" stroke-linecap="round"/>')
