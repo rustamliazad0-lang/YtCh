@@ -160,26 +160,26 @@ def s_calc(t, b, u):
 # ---------- 5. гараж соседа: велосипед за листом железа ----------
 def s_bike(t, b, u):
     push = ss(u)
-    c = hand(look(lerp(-9.0, -9.5, push), 1.4, lerp(-5.9, -6.6, push), -11.9, 0.7, -9.0, lerp(720, 840, push), 540, 960), t, 0.5)
+    c = hand(look(lerp(-8.4, -8.8, push), 1.4, lerp(-5.9, -6.6, push), -11.0, 0.7, -9.0, lerp(720, 840, push), 540, 960), t, 0.5)
     pic = I.wasteland(c, t, clear=((-12.0, -10.2, 2.8),), gres=0.5)
     S.garage_set(pic, t, canister=False)
     bk, *_ = F.bike_svg(0.0, col="#5a6448")
     rnd = random.Random(8)
     bk += "".join(f'<circle cx="{rnd.uniform(-300, 300):.0f}" cy="{rnd.uniform(-600, -200):.0f}" r="{rnd.uniform(6, 16):.0f}" fill="#8a5a3a" opacity=".55"/>' for _ in range(14))
-    put(pic, bk, -12.0, -9.0, dz=-0.05)
+    put(pic, bk, -10.95, -9.0, dz=-0.05)
     # лист железа прислонён к велосипеду и падает плашмя на пол к камере: велосипед открывается
     th = ss(eased(b, t, 2, 3)) * math.radians(86)
     yt, zt = 0.03 + 1.2 * math.cos(th), -8.86 + 1.2 * math.sin(th)
-    x0_, x1_ = -12.9, -11.1
+    x0_, x1_ = -11.85, -10.05
     pic.poly([(x0_, yt, zt), (x1_, yt, zt), (x1_, 0.03, -8.86), (x0_, 0.03, -8.86)], "#6e4a36", emissive=True,
-             depth=c.p(-12.0, (yt + 0.03) / 2, (zt - 8.86) / 2)[2] - 0.08)
+             depth=c.p(-10.95, (yt + 0.03) / 2, (zt - 8.86) / 2)[2] - 0.08)
     for k_ in range(6):  # рифление профнастила
         xx = x0_ + 0.15 + k_ * 0.3
         A, B_ = c.p(xx, yt - 0.02, zt), c.p(xx, 0.04, -8.86)
         pic.raw(min(A[2], B_[2]) - 0.1, f'<line x1="{A[0]:.1f}" y1="{A[1]:.1f}" x2="{B_[0]:.1f}" y2="{B_[1]:.1f}" stroke="#4e3426" stroke-width="{0.03 * c.f / min(A[2], B_[2]):.1f}"/>')
     # герой стоит справа от листа, тянет его за край на себя; потом отходит, лист лежит
     pull = eased(b, t, 1, 3) > 0 and th < math.radians(80)
-    put(pic, C.person("hero_out", view="side", arms="push" if pull else "down", rim=RIM, t=t), -10.8, -8.55, flip=True)
+    put(pic, C.person("hero_out", view="side", arms="push" if pull else "down", rim=RIM, t=t), -9.75, -8.55, flip=True)
     ov = ""
     return S.out_svg(pic, t, 120, overlay=ov), 0.0, 1.0
 
