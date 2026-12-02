@@ -112,14 +112,30 @@ def beach_call(t, u):
     s += '<path d="M-20 1380 C300 1350 700 1400 1100 1370 L1100 1940 L-20 1940 Z" fill="#2a2440"/>'
     wv = 0.5 + 0.5 * math.sin(t * 0.9)
     s += f'<path d="M-20 {1385 + 20 * wv:.0f} C300 {1360 + 20 * wv:.0f} 700 {1410 + 20 * wv:.0f} 1100 {1378 + 20 * wv:.0f}" stroke="#cfd0f0" stroke-width="6" opacity=".55" fill="none"/>'
-    h = 980; k_ = h / 1000; hx, hy = 520, 1720
-    s += f'<g opacity=".92">{R.hero(hx, hy, h, mowgli=True, wind=1.0, t=t, light="right", face="tired")}</g>'
-    sx, sy = hx + 122 * k_, hy - 830 * k_; ex, ey = hx + 200 * k_, hy - 760 * k_; px, py = hx + 58 * k_, hy - 975 * k_
-    s += (f'<path d="M{sx:.0f} {sy:.0f} L{ex:.0f} {ey:.0f} L{px + 12:.0f} {py + 30:.0f}" stroke="{R.RED_D}" stroke-width="{70 * k_:.0f}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
-          f'<path d="M{sx:.0f} {sy:.0f} L{ex:.0f} {ey:.0f} L{px + 12:.0f} {py + 30:.0f}" stroke="{R.RED}" stroke-width="{50 * k_:.0f}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
-          f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{150 * k_:.0f}" fill="url(#phg)"/>'
-          f'<rect x="{px - 12 * k_:.0f}" y="{py - 30 * k_:.0f}" width="{26 * k_:.0f}" height="{52 * k_:.0f}" rx="5" fill="#bfe8d0"/>'
-          f'<ellipse cx="{px + 6:.0f}" cy="{py + 26 * k_:.0f}" rx="{22 * k_:.0f}" ry="{18 * k_:.0f}" fill="{R.SKIN}"/>')
+    h = 980; hx, hy = 520, 1720
+    # обе руки рисуем сами (у hero() руки выключены): правая с телефоном у уха, левая живая —
+    # прижата к груди, обхватывает себя от холода, пальцы сжимают толстовку, плечо подрагивает с дыханием
+    br = math.sin(t * 1.7)
+    def limb(a, b_, c_, wout, win, cout, cin):
+        d_ = f"M{a[0]:.0f} {a[1]:.0f} L{b_[0]:.0f} {b_[1]:.0f} L{c_[0]:.0f} {c_[1]:.0f}"
+        return (f'<path d="{d_}" stroke="{cout}" stroke-width="{wout}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+                f'<path d="{d_}" stroke="{cin}" stroke-width="{win}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>')
+    # левая (голая ниже локтя: рукав ушёл на повязку)
+    LS = (-122, -832 + 4 * br); LE = (-170 + 6 * br, -650); LH = (-30 + 4 * math.sin(t * 2.3), -700 + 5 * br)
+    arm_l = limb(LS, LE, LE, 74, 58, R.RED_D, R.RED)
+    arm_l += limb(LE, LH, LH, 52, 40, "#b88068", R.SKIN)
+    arm_l += f'<path d="M{LE[0] - 30:.0f} {LE[1] - 4:.0f} l10 14 l9 -12 l10 14 l9 -12 l10 14 l8 -14" fill="{R.RED}" stroke="{R.RED_D}" stroke-width="3"/>'
+    arm_l += (f'<ellipse cx="{LH[0] + 8:.0f}" cy="{LH[1]:.0f}" rx="30" ry="24" fill="{R.SKIN}"/>'
+              + "".join(f'<path d="M{LH[0] + 20 + k * 2:.0f} {LH[1] - 18 + k * 11:.0f} q16 2 22 10" stroke="#a87060" stroke-width="5" fill="none" stroke-linecap="round"/>' for k in range(4))
+              + f'<path d="M{LH[0] + 30:.0f} {LH[1] - 26:.0f} q30 10 40 40" stroke="{R.RED_D}" stroke-width="5" fill="none" opacity=".7"/>')   # складки толстовки в кулаке
+    # правая: плечо поднято, локоть в сторону, кисть у уха держит телефон
+    RS = (122, -838); RE = (205 + 3 * br, -735); RH = (62, -955)
+    arm_r = limb(RS, RE, RH, 74, 56, R.RED_D, R.RED)
+    arm_r += (f'<circle cx="{RH[0]}" cy="{RH[1]}" r="150" fill="url(#phg)"/>'
+              f'<rect x="{RH[0] - 14}" y="{RH[1] - 34}" width="28" height="56" rx="6" fill="#bfe8d0"/>'
+              f'<ellipse cx="{RH[0] + 8}" cy="{RH[1] + 22}" rx="26" ry="22" fill="{R.SKIN}"/>'
+              + "".join(f'<path d="M{RH[0] - 10 + k * 9} {RH[1] - 4} q-4 -18 2 -30" stroke="{R.SKIN}" stroke-width="10" stroke-linecap="round" fill="none"/>' for k in range(3)))
+    s += f'<g opacity=".95">{R.hero(hx, hy, h, mowgli=True, wind=1.0, t=t, light="right", face="tired", arms_up=True, extra=arm_l + arm_r)}</g>'
     return svg(s, d)
 
 
