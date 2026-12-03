@@ -24,7 +24,7 @@ def head(v, seed):
     o += f'<path d="M-32 96 L32 96 L38 200 L-38 200 Z" fill="{SK}"/><path d="M-36 120 Q0 150 36 120 L36 140 Q0 168 -36 140 Z" fill="{SK_SH}"/>'
     # затылок (за головой)
     back = [(-104 * fw, -60), (-112 * fw, -120), (-80 * fw, -176), (0, -196), (84 * fw, -178), (114 * fw, -118), (106 * fw, -60), (98 * fw, -30), (-98 * fw, -30)]
-    o += f'<path d="{P(back)}" fill="{HR}"/>'
+    o += f'<path d="M{-104 * fw:.0f} -60 C{-118 * fw:.0f} -150 {-80 * fw:.0f} -196 0 -198 C{84 * fw:.0f} -196 {120 * fw:.0f} -150 {106 * fw:.0f} -60 L{98 * fw:.0f} -30 L{-98 * fw:.0f} -30 Z" fill="{HR}"/>'
     # уши
     for sg in (-1, 1):
         o += f'<ellipse cx="{sg * 96 * fw:.0f}" cy="8" rx="14" ry="24" fill="{SK if sg < 0 else SK_SH}"/>'
@@ -46,26 +46,24 @@ def head(v, seed):
     o += f'<path d="M-12 74 Q0 82 12 74" stroke="#c8806e" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>'
     # волосы: верх одной массой + пряди-клинья волной (как у референса, но волнистые)
     top = [(-104 * fw, -140), (-110 * fw, -150), (-70 * fw, -186 - v["vol"]), (0, -206 - v["vol"]), (74 * fw, -190 - v["vol"]), (112 * fw, -150), (104 * fw, -140)]
-    o += f'<path d="{P(top)}" fill="{HR}"/>'
+    vv = v["vol"]
+    o += (f'<path d="M{-104 * fw:.0f} -140 C{-118 * fw:.0f} -170 {-96 * fw:.0f} {-206 - vv:.0f} {-20 * fw:.0f} {-210 - vv:.0f} '
+          f'C{60 * fw:.0f} {-214 - vv:.0f} {116 * fw:.0f} {-186 - vv * .6:.0f} {112 * fw:.0f} -150 L{104 * fw:.0f} -140 Z" fill="{HR}"/>')
     lean = v["lean"]; n = v["locks"]
     for k in range(n):   # чёлка: от пробора короче, к стороне зачёса длиннее, кончики загнуты волной
-        u = k / (n - 1); x0 = -92 * fw + u * 184 * fw
+        u = k / (n - 1); x0 = -74 * fw + u * 148 * fw
         grow = (u if lean > 0 else 1 - u)
         L = v["fl"] * (0.45 + 0.9 * grow) * (0.85 + 0.3 * r.random())
-        tip = (x0 + lean * (18 + 30 * grow), -165 + L)
+        tip = (max(-88 * fw, min(88 * fw, x0 + lean * (18 + 30 * grow))), -165 + L)
         bend = lean * 22 * v.get("wave", 1)
         o += (f'<path d="M{x0 - 24:.0f} -176 C{x0 - 10 + bend:.0f} {-165 + L * .45:.0f} {tip[0] - bend:.0f} {tip[1] - 18:.0f} {tip[0]:.0f} {tip[1]:.0f} '
               f'C{tip[0] - bend * .2 + 10:.0f} {tip[1] - 30:.0f} {x0 + 20 + bend:.0f} {-165 + L * .35:.0f} {x0 + 28:.0f} -176 Z" fill="{HR}"/>')
     for sg in (-1, 1):   # виски: короткие пряди прикрывают только верх уха, ниже уха волос нет
         x0 = sg * 98 * fw; yb = -40 + min(v["side"], 50) * 0.5
         o += f'<path d="M{x0 - sg * 16:.0f} -120 Q{x0 + sg * 6:.0f} -80 {x0 + sg * 2:.0f} {yb:.0f} Q{x0 - sg * 10:.0f} -70 {x0 - sg * 30:.0f} -110 Z" fill="{HR}"/>'
-    for k in range(4):   # верхние пряди-волны: клинья, торчащие из силуэта
-        a = -0.8 + k * 0.5
-        bx, by = 90 * fw * math.sin(a), -180 - v["vol"] + 20 * abs(math.sin(a))
-        o += f'<path d="M{bx - 24:.0f} {by + 16:.0f} Q{bx + lean * 10:.0f} {by - 30:.0f} {bx + 30 + lean * 18:.0f} {by - 22:.0f} Q{bx + 14:.0f} {by:.0f} {bx + 22:.0f} {by + 20:.0f} Z" fill="{HR}"/>'
     o += f'<path d="M{-70 * fw:.0f} {-176 - v["vol"]:.0f} Q{-20 * fw:.0f} {-200 - v["vol"]:.0f} {30 * fw:.0f} {-196 - v["vol"]:.0f}" stroke="{HR_L}" stroke-width="5" fill="none" stroke-linecap="round"/>'
     # тонкая светлая кромка слева (контровой свет, как в референсе)
-    o += f'<path d="M{-112 * fw:.0f} -128 L{-70 * fw:.0f} {-186 - v["vol"]:.0f} L0 {-206 - v["vol"]:.0f}" stroke="{RIM}" stroke-width="3" fill="none" opacity=".8"/>'
+    o += f'<path d="M{-108 * fw:.0f} -150 C{-112 * fw:.0f} -180 {-90 * fw:.0f} {-204 - v["vol"]:.0f} {-20 * fw:.0f} {-208 - v["vol"]:.0f}" stroke="{RIM}" stroke-width="3" fill="none" opacity=".8"/>'
     o += f'<path d="M{-92 * fw:.0f} -60 C{-94 * fw:.0f} -10 {-88 * fw:.0f} 40 {-60 * chin:.0f} 86" stroke="{RIM}" stroke-width="3" fill="none" opacity=".7"/>'
     o += f'<path d="M-200 330 C-190 236 -130 200 -56 192" stroke="{RIM}" stroke-width="3" fill="none" opacity=".6"/>'
     return o
