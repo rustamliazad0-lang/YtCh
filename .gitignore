@@ -9,3 +9,7 @@ series/hero/*.svg
 __pycache__/
 series/dragon/out/*.svg
 series/turtle/out/*.svg
+series/dragon/vframes/
+series/turtle/vframes/
+series/dragon/video/
+series/turtle/video/
