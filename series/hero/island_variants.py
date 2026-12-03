@@ -19,27 +19,29 @@ def head(hy, v, face="calm"):
     s += f'<path d="M-24 {hy + 70} L24 {hy + 70} L28 {hy + 122} L-28 {hy + 122} Z" fill="url(#{ids["sk"]})"/>'
     s += f'<path d="M-24 {hy + 96} Q0 {hy + 112} 24 {hy + 96} L24 {hy + 110} Q0 {hy + 124} -24 {hy + 110} Z" fill="{SKIN_D}" opacity=".35"/>'
     for sg in (-1, 1):
-        s += f'<path d="M{56 * sg} {hy + 2} C{70 * sg} {hy - 6} {74 * sg} {hy + 26} {58 * sg} {hy + 34} Z" fill="{SKIN}"/>'
+        s += f'<path d="M{56 * sg} {hy + 2} C{70 * sg} {hy - 6} {74 * sg} {hy + 26} {58 * sg} {hy + 34} Z" fill="#d9a882"/>'
     w = v.get("fw", 1.0)
     face_d = (f"M0 {hy - 84} C{38 * w:.0f} {hy - 84} {60 * w:.0f} {hy - 58} {60 * w:.0f} {hy - 16} C{60 * w:.0f} {hy + 14} {54 * w:.0f} {hy + 40} 40 {hy + 60} "
               f"C28 {hy + 76} 14 {hy + 84} 0 {hy + 84} C-14 {hy + 84} -28 {hy + 76} -40 {hy + 60} C{-54 * w:.0f} {hy + 40} {-60 * w:.0f} {hy + 14} {-60 * w:.0f} {hy - 16} C{-60 * w:.0f} {hy - 58} {-38 * w:.0f} {hy - 84} 0 {hy - 84} Z")
-    s += f'<path d="{face_d}" fill="url(#{ids["sk"]})"/>'
-    ey = hy + 4; lid = v.get("lid", 0.5)
-    brow_in = {"calm": 0, "worried": -6, "determined": 4}[face]
+    # лицо в манере канала-референса: плоская кожа одним тоном, мягкая тень сбоку, тонкая светлая кромка; простые черты
+    SKF, SKS = "#d9a882", "#c49170"
+    s += f'<path d="{face_d}" fill="{SKF}"/>'
+    s += (f'<path d="M{60 * w:.0f} {hy - 16} C{60 * w:.0f} {hy + 14} {54 * w:.0f} {hy + 40} 40 {hy + 60} C28 {hy + 76} 14 {hy + 84} 0 {hy + 84} '
+          f'C22 {hy + 70} {38 * w:.0f} {hy + 40} {44 * w:.0f} {hy} C{48 * w:.0f} {hy - 30} {46 * w:.0f} {hy - 60} {40 * w:.0f} {hy - 76} C{54 * w:.0f} {hy - 64} {60 * w:.0f} {hy - 44} {60 * w:.0f} {hy - 16} Z" fill="{SKS}" opacity=".8"/>')
+    s += f'<path d="M{-60 * w:.0f} {hy - 16} C{-60 * w:.0f} {hy + 14} {-54 * w:.0f} {hy + 40} -40 {hy + 60} C-28 {hy + 76} -14 {hy + 84} 0 {hy + 84}" fill="none" stroke="#fff2dc" stroke-width="2.2" opacity=".75"/>'
+    ey = hy + 6; lid = v.get("lid", 0.5)
+    tilt = {"calm": 0, "worried": -4, "determined": 3}[face]
     for sg in (-1, 1):
-        ex = 23 * sg; ec = uid("ec"); top = 10 - 4 * lid
-        eye = f"M{ex - 14} {ey + 1} Q{ex} {ey - top:.1f} {ex + 14} {ey + 1} Q{ex} {ey + 8} {ex - 14} {ey + 1} Z"
-        s += (f'<clipPath id="{ec}"><path d="{eye}"/></clipPath><path d="{eye}" fill="#f2ebe2"/>'
-              f'<g clip-path="url(#{ec})"><circle cx="{ex + sg}" cy="{ey - 1}" r="7.5" fill="#4a2e20"/><circle cx="{ex + sg}" cy="{ey - 1}" r="3.6" fill="#1a1012"/>'
-              f'<path d="M{ex - 14} {ey - 4 + 3 * lid:.1f} Q{ex} {ey - 12} {ex + 14} {ey - 4 + 3 * lid:.1f} L{ex + 14} {ey - 12} L{ex - 14} {ey - 12} Z" fill="{SKIN_D}" opacity=".45"/></g>'
-              f'<circle cx="{ex + 3.5 * sg}" cy="{ey - 2.5}" r="1.8" fill="#fff" opacity=".9"/>'
-              f'<path d="M{ex - 15} {ey + 1} Q{ex} {ey - top - 1:.1f} {ex + 15} {ey + 1}" fill="none" stroke="#24161a" stroke-width="3.6" stroke-linecap="round"/>'
-              f'<path d="M{ex - 15} {ey - top - 5:.1f} Q{ex} {ey - top - 9:.1f} {ex + 15} {ey - top - 4:.1f}" fill="none" stroke="{SKIN_D}" stroke-width="2" opacity=".45"/>'
-              f'<path d="M{ex - 17 * sg} {ey - 18 + (brow_in * (-1 if sg < 0 else 0))} L{ex + 17 * sg} {ey - 20 + (brow_in if sg > 0 else 0) * .5}" fill="none" stroke="{HAIR}" stroke-width="7" stroke-linecap="round"/>')
-    s += f'<path d="M3 {ey + 2} C6 {ey + 18} 12 {ey + 28} 6 {ey + 34} C2 {ey + 37} -6 {ey + 36} -9 {ey + 33}" fill="none" stroke="{SKIN_D}" stroke-width="4" opacity=".55" stroke-linecap="round"/>'
-    my = ey + 50
-    s += f'<path d="M-15 {my - 2} Q-6 {my - 6} 0 {my - 4} Q6 {my - 6} 15 {my - 2} Q8 {my + 1} 0 {my} Q-8 {my + 1} -15 {my - 2} Z" fill="#9a5a54"/>'
-    s += f'<path d="M-13 {my - 1} Q0 {my + 10} 13 {my - 1} Q0 {my + 3} -13 {my - 1} Z" fill="#c8807a"/>'
+        ex = 22 * sg; h = 7 - 3 * lid; ec = uid("ec")
+        eye = f"M{ex - 11} {ey} Q{ex} {ey - h:.1f} {ex + 11} {ey} Q{ex} {ey + 4} {ex - 11} {ey} Z"
+        s += (f'<clipPath id="{ec}"><path d="{eye}"/></clipPath><path d="{eye}" fill="#efe4d6"/>'
+              f'<circle cx="{ex + sg}" cy="{ey - .5}" r="4.6" fill="#3a2418" clip-path="url(#{ec})"/>'
+              f'<path d="M{ex - 12} {ey + .5} Q{ex} {ey - h - 1.5:.1f} {ex + 12} {ey}" fill="none" stroke="#2a1a16" stroke-width="2.6" stroke-linecap="round"/>'
+              f'<path d="M{ex - 9 * sg} {ey - 14 + tilt * (1 if sg < 0 else 0):.1f} Q{ex + 2 * sg} {ey - 17} {ex + 12 * sg} {ey - 15 + tilt * (1 if sg > 0 else 0) * .4:.1f}" fill="none" stroke="{HAIR}" stroke-width="4" stroke-linecap="round"/>')
+    s += f'<path d="M2 {ey + 6} L6 {ey + 26} L-2 {ey + 28}" fill="none" stroke="{SKS}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    my = ey + 44
+    s += f'<path d="M-9 {my} Q0 {my + {"calm": 1.5, "worried": -2, "determined": 0.5}[face]} 9 {my}" fill="none" stroke="#9a5a50" stroke-width="3" stroke-linecap="round"/>'
+    s += f'<path d="M-6 {my + 5} Q0 {my + 8} 6 {my + 5}" fill="none" stroke="#c8806e" stroke-width="3" stroke-linecap="round" opacity=".6"/>'
     # шевелюра: силуэт крупными прядями (как у героя «Острова»)
     hs = ''
     rnd = random.Random(v["seed"]); vol = v["vol"]; lob = v["lob"]; ws = v["wind"]
