@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
-"""«Город на спине Черепахи», серия 1: анимация. Голоса пока нет, тайминг по слогам.
+"""«Город на спине Черепахи», серия 1: анимация v2. Черепаха сбоку (как Кит у референса), люди в полный рост,
+лица в три четверти, на каждой фразе своё действие. Голоса пока нет, тайминг по слогам.
 python3 video.py --tl | --frames 0.5,3,10 | (без аргументов: полный рендер)"""
 import math, os, random, sys
 _H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _H); sys.path.insert(0, os.path.join(_H, "..", "hero"))
-from frames import sky_ocean, hexes, palm_hand, lerp_col, LICH, BG
-from story_common import *
+from frames import hexes, palm_hand, BG
+from art import turtle, sea, waves, water_over, shell, dome_y, LICH
+from person import person, sil, folk, HERO
+from story_common import doc, hud, FONT, sleeve, grip, SK, SKS
 from story_video import timeline, ss, cam, assemble, main
 HERE = _H
 
 BEATS = [
     ("hook", "Отец стучал / по крышке колодца. / *Я не открыл.*", {"hud": "ДВА ГОДА НАЗАД"}),
     ("miron", "Меня зовут *Мирон*, / мне пятнадцать. / Я живу на спине *Черепахи*.", {}),
-    ("scale", "Она размером с город. / Нас на ней *девятьсот*.", {"hud": "СХЕМА СВЕРХУ"}),
+    ("scale", "Она размером с город. / Нас на ней *девятьсот*.", {}),
     ("ocean", "Вокруг *красная вода*: / капля оставляет ожог. / Берегов нет.", {}),
-    ("dive", "Раз в сорок дней / Черепаха *ныряет*. / Ровно на *шесть минут*.", {"hud": "НЫРОК"}),
+    ("dive", "Раз в сорок дней / Черепаха *ныряет*. / Ровно на *шесть минут*.", {}),
     ("bell", "Звонарь бьёт в колокол / *одиннадцать раз*. / На последнем ударе / *закрывай крышку*.", {}),
-    ("well", "Колодцев *девяносто*. / В каждом десять человек / и воздух на *шесть минут*.", {"hud": "РАЗРЕЗ"}),
-    ("rules", "Три правила / знают даже дети. / Не ходи по швам: / между плитами / Черепаха живая. / Считай колокол. / И после нырка / открывай колодец / только по *второму* колоколу, / кто бы ни стучал.", {"hud": "ЗАКОНЫ ПАНЦИРЯ"}),
+    ("well", "Колодцев *девяносто*. / В каждом десять человек / и воздух на *шесть минут*.", {}),
+    ("rules", "Три правила / знают даже дети. / Не ходи по швам: / между плитами / Черепаха живая. / Считай колокол. / И после нырка / открывай колодец / только по *второму* колоколу, / кто бы ни стучал.", {}),
     ("father", "Два года назад / звонарём был *мой отец*. / Он бил в колокол / до последнего.", {"hud": "ДВА ГОДА НАЗАД"}),
     ("inside", "Я сидел внутри. / Он стучал. / Я досчитал *до конца*.", {"hud": "ДВА ГОДА НАЗАД"}),
     ("empty", "Когда мы вышли, / у колодца *никого не было*.", {}),
-    ("early", "А вчера / Черепаха нырнула / на три дня *раньше*. / *Без колокола*.", {"hud": ("ВЧЕРА", "−3 ДНЯ", "#d8362b")}),
-    ("fire", "И на её голове, / за запретным швом, / загорелся *чужой огонь*.", {"hud": ("ВЧЕРА", "ШОВ ЗАПРЕЩЁН", "#d8362b")}),
+    ("early", "А вчера / Черепаха нырнула / на три дня *раньше*. / *Без колокола*.", {"hud": "ВЧЕРА"}),
+    ("fire", "И на её голове, / за запретным швом, / загорелся *чужой огонь*.", {"hud": "ВЧЕРА"}),
 ]
 TL, TOTAL = timeline(BEATS)
 C = {}
+FATHER = dict(folk(1), jacket="#34506a", jacket_d="#263c50", hair="#2e2422", bun=False, skin="#c8926a", skin_d="#a87452")
 
 
 def cached(k, fn):
@@ -42,302 +46,359 @@ def ck(b, i):
     return b[4][min(i, len(b[4]) - 1)][0]
 
 
-def waves(t, hy, n=18, seed=4):   # бегущие блики на воде
+def closeup(c, x, yhead, s, **pose):
+    """Крупный план: голова в (x, yhead), фигура уходит за нижний край."""
+    return person(x, yhead + 560 * s, s, pose, c)
+
+
+def big(txt, y, size, col="#ffd596", a=1.0, sc=1.0, x=540):
+    if a <= 0:
+        return ""
+    return (f'<g opacity="{a:.2f}" transform="translate({x} {y}) scale({sc:.2f})"><text x="0" y="0" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="{size}" fill="{col}" '
+            f'style="paint-order:stroke" stroke="#14101a" stroke-width="{size // 9}">{txt}</text></g>')
+
+
+def dust(t, seed, n, x0, x1, y0, y1, k=1.0, col="#e8d4b8"):
     r = random.Random(seed); o = ""
-    for k in range(n):
-        tt = (k / n) ** 2; y = hy + 8 + tt * 500; sp = 20 + 60 * tt
-        x = (r.uniform(-200, 1100) + t * sp) % 1300 - 200
-        o += f'<path d="M{x:.0f} {y:.0f} q{60 * (1 + tt):.0f} {-5 - 8 * tt:.0f} {160 * (1 + tt):.0f} 0" stroke="#ffc0a0" stroke-width="{1.5 + 3 * tt:.1f}" fill="none" opacity="{.5 - .2 * tt:.2f}"/>'
+    for _ in range(n):
+        x = r.uniform(x0, x1); v = r.uniform(120, 320); y = y0 + (r.uniform(0, 1) * (y1 - y0) + t * v) % (y1 - y0)
+        o += f'<rect x="{x:.0f}" y="{y:.0f}" width="3" height="{r.uniform(8, 18):.0f}" fill="{col}" opacity="{r.uniform(.3, .8) * k:.2f}"/>'
     return o
 
 
-def lid(x, y, rr, lift=0.0):
-    return (f'<ellipse cx="{x}" cy="{y + rr * .1:.0f}" rx="{rr * 1.02:.0f}" ry="{rr * .42:.0f}" fill="#1a1a22"/>'
-            f'<g transform="translate(0 {-lift:.1f})"><ellipse cx="{x}" cy="{y:.0f}" rx="{rr:.0f}" ry="{rr * .4:.0f}" fill="#8a8a86"/><ellipse cx="{x}" cy="{y - rr * .04:.0f}" rx="{rr * .82:.0f}" ry="{rr * .32:.0f}" fill="#a4a49e"/>'
-            f'<circle cx="{x}" cy="{y - rr * .05:.0f}" r="{max(3, rr * .07):.0f}" fill="#4a4a50"/></g>')
-
-
-def bell(x, y, s=1.0, a=0.0, crossed=False):
-    o = (f'<g transform="translate({x} {y}) rotate({a:.1f}) scale({s})"><line x1="0" y1="-60" x2="0" y2="0" stroke="#2a1a10" stroke-width="10"/>'
-         f'<path d="M-90 170 C-90 60 -60 10 0 10 C60 10 90 60 90 170 L118 196 L-118 196 Z" fill="#d8b050"/><path d="M30 20 C70 40 90 100 90 170 L118 196 L60 196 C60 120 50 60 30 20 Z" fill="#a8822e"/>'
-         f'<path d="M-90 170 C-90 60 -60 10 0 10" stroke="#fff0b0" stroke-width="5" fill="none" opacity=".7"/><circle cx="0" cy="214" r="22" fill="#8a6a2a"/></g>')
-    if crossed:
-        o += f'<circle cx="{x}" cy="{y + 110 * s:.0f}" r="{170 * s:.0f}" fill="none" stroke="#e8443a" stroke-width="16"/><line x1="{x - 120 * s:.0f}" y1="{y - 10 * s:.0f}" x2="{x + 120 * s:.0f}" y2="{y + 230 * s:.0f}" stroke="#e8443a" stroke-width="16"/>'
-    return o
-
-
-def bigtext(txt, y, size, col="#ffd596", a=1.0, sc=1.0):
-    return (f'<g opacity="{a:.2f}" transform="translate(540 {y}) scale({sc:.2f})"><text x="0" y="0" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="{size}" fill="{col}" '
-            f'style="paint-order:stroke" stroke="#14101a" stroke-width="{size // 10}">{txt}</text></g>')
+def well_inside(t, lift=0.0, knock=0.0, light=1.0):
+    """Вид изнутри колодца вверх: каменный ствол, крышка, свет по щели."""
+    s = '<defs><radialGradient id="wi" cx="50%" cy="22%" r="80%"><stop offset="0" stop-color="#5a4038"/><stop offset=".5" stop-color="#2a1a1a"/><stop offset="1" stop-color="#0a0608"/></radialGradient></defs>'
+    s += '<rect width="1080" height="1920" fill="url(#wi)"/>'
+    for r_ in range(9):   # кладка ствола в перспективе к крышке
+        y = 560 + r_ ** 1.6 * 34; w = 380 + r_ ** 1.5 * 70
+        s += f'<path d="M{540 - w:.0f} {y:.0f} Q540 {y + 40 + r_ * 8:.0f} {540 + w:.0f} {y:.0f}" stroke="#120a0a" stroke-width="{3 + r_}" fill="none" opacity=".7"/>'
+    for k in range(10):
+        a = -1 + k / 4.5
+        s += f'<path d="M{540 + a * 330:.0f} 520 L{540 + a * 1100:.0f} 1920" stroke="#120a0a" stroke-width="5" opacity=".5"/>'
+    jy = -10 * knock
+    s += f'<ellipse cx="540" cy="{430 + jy:.0f}" rx="{400 + 40 * lift:.0f}" ry="{150 + 30 * lift:.0f}" fill="#fff0c8" opacity="{(.35 + .65 * min(1, knock * 2 + lift)) * light:.2f}" filter="url(#b14)"/>'
+    s += f'<g transform="translate({600 * ss(lift):.0f} {jy - 120 * ss(lift):.0f})"><ellipse cx="540" cy="430" rx="390" ry="146" fill="#4a4a4e"/><ellipse cx="540" cy="424" rx="330" ry="120" fill="#5e5e62"/>'
+    s += '<rect x="200" y="410" width="680" height="34" rx="10" fill="#3a3030"/><circle cx="540" cy="426" r="24" fill="#2a2a2e"/></g>'
+    if lift > 0:
+        s += f'<ellipse cx="540" cy="430" rx="{390 * ss(lift):.0f}" ry="{146 * ss(lift):.0f}" fill="#fff6e0" opacity="{ss(lift):.2f}"/>'
+    return s
 
 
 # ---------- сцены ----------
 def s_hook(t, u, b):
-    lt = t - b[1]
-    s = cached("h_sky", lambda: sky_ocean(560))
-    rise = 60 * ss(u)   # красная стена воды растёт
-    s += f'<g transform="translate(0 {-rise:.0f})"><path d="M-20 600 C120 400 260 430 360 520 C480 380 640 380 760 500 C860 420 980 430 1100 520 L1100 700 L-20 700 Z" fill="#b82a2a" opacity=".85"/>'
-    s += '<path d="M-20 560 C120 400 260 430 360 520 C480 380 640 380 760 500 C860 420 980 430 1100 520" stroke="#ffd0b0" stroke-width="5" fill="none" opacity=".6"/></g>'
-    s += cached("h_hex", lambda: hexes(hy=560, hcam=7.5, zmin=2.0, zmax=26, R=2.6, seed=2))
-    per = .62; ph = (lt % per) / per; hit = lt % per
-    s += '<ellipse cx="540" cy="1190" rx="500" ry="206" fill="#1a1a22"/>'
-    jy = 6 * math.exp(-hit * 18)
-    s += f'<g transform="translate(0 {jy:.1f})"><ellipse cx="540" cy="1170" rx="470" ry="192" fill="#8a8a86"/><ellipse cx="540" cy="1158" rx="400" ry="160" fill="#a4a49e"/>'
-    s += '<path d="M200 1160 Q540 1010 880 1160" stroke="#5a5a56" stroke-width="8" fill="none" opacity=".6"/><circle cx="540" cy="1150" r="30" fill="#4a4a50"/><path d="M310 1120 L420 1190 L400 1250" stroke="#46463f" stroke-width="5" fill="none"/></g>'
-    # ладонь: замах вверх и удар вниз
-    hy = 1110 - 170 * (math.sin(math.pi * ph) ** 2 if ph > .15 else 0)
-    if ph > .15:
-        s += f'<g opacity=".3" filter="url(#b6)">{palm_hand(620, hy - 60, 1.25, -90)}</g>'
-    s += palm_hand(600, hy, 1.25, -90) + sleeve(1100, hy, 300, 420, -90, "#4a6a8a", "#2a4258")
-    k = min(1, hit / .45)   # волна удара и пыль
-    s += f'<ellipse cx="540" cy="1170" rx="{300 + 260 * k:.0f}" ry="{110 + 100 * k:.0f}" fill="none" stroke="#fff6e0" stroke-width="{8 * (1 - k) + 1:.0f}" opacity="{.75 * (1 - k):.2f}"/>'
-    r = random.Random(int(lt / per))
-    for _ in range(26):
-        a = r.uniform(math.pi * 1.05, math.pi * 1.95); d = r.uniform(80, 380) * k
-        s += f'<circle cx="{500 + math.cos(a) * d:.0f}" cy="{1130 + math.sin(a) * d * .5:.0f}" r="{r.uniform(3, 8):.1f}" fill="#f0e0c8" opacity="{.8 * (1 - k):.2f}"/>'
-    return doc(cam(s, 1.04 + .04 * u, 8 * math.exp(-hit * 14) * math.sin(hit * 70), 0), BG)
+    lt = t - b[1]; per = .56; hit = lt % per; kn = math.exp(-hit * 14)
+    s = well_inside(t, knock=kn)
+    s += dust(t, 3, 50, 220, 860, 450, 1300, .4 + .6 * kn)
+    flinch = 18 * kn
+    blink = t > ck(b, 2) + .2
+    s += closeup(HERO, 540, 1080 + flinch, 2.9, face="scared" if not blink else "worried", up=18, blink=blink)
+    pz = .14 * ap(t, ck(b, 2), .8)
+    return doc(cam(s, 1.04 + .04 * u + pz, 9 * kn * math.sin(hit * 80), 5 * kn), BG)
+
+
+def side_scene(t, x, y, s, hy=820, **kw):
+    o = cached(f"sea{hy}", lambda: sea(hy, 0)[:0]) + sea(hy, t)
+    o += turtle(t, x, y, s, **kw) + water_over(y + 20 * s / .5, t)
+    return o
 
 
 def s_miron(t, u, b):
-    lt = t - b[1]
-    s = cached("m_sky", lambda: sky_ocean(780)) + waves(t, 780)
-    s += cached("m_hex", lambda: hexes(hy=780, hcam=7.0, zmin=2.4, zmax=30, R=2.4, seed=3))
-    s += f'<g transform="translate({50 * u:.0f} {-5 * math.sin(lt * 1.7):.1f})">{hero_back(330, 1060, 1.65)}</g>'
-    return doc(cam(s, 1.0 + .1 * u, -30 * u, 30 * u), BG)
-
-
-def scheme_static():
-    s = '<rect width="1080" height="1920" fill="#1a1626"/>' + stars(50, 7, 0, 200, .4)
-    s += f'<text x="540" y="190" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="64" fill="#f0e8d8">СПИНА ЧЕРЕПАХИ</text>'
-    cx, cy, rx, ry = 540, 900, 400, 500
-    for (ax, ay, w, h, rot) in ((130, 540, 150, 220, -40), (950, 540, 150, 220, 40), (150, 1250, 160, 240, 40), (930, 1250, 160, 240, -40)):
-        s += f'<ellipse cx="{ax}" cy="{ay}" rx="{w}" ry="{h / 2:.0f}" transform="rotate({rot} {ax} {ay})" fill="#3a4a44"/>'
-    s += '<ellipse cx="540" cy="340" rx="100" ry="120" fill="#3a4a44"/><circle cx="500" cy="330" r="12" fill="#e0d890"/><circle cx="580" cy="330" r="12" fill="#e0d890"/>'
-    s += f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#52625a"/>'
-    R = 62; dxh = math.sqrt(3) * R; dzh = 1.5 * R; seams = ""; wells = []
-    row = 0; y = cy - ry
-    while y < cy + ry:
-        x = cx - rx - 40 + (row % 2) * dxh / 2
-        while x < cx + rx + 40:
-            if ((x - cx) / (rx - 14)) ** 2 + ((y - cy) / (ry - 14)) ** 2 < 1:
-                pts = " ".join(f"{x + R * .96 * math.cos(math.radians(30 + 60 * k)):.0f},{y + R * .96 * math.sin(math.radians(30 + 60 * k)):.0f}" for k in range(6))
-                seams += f'<polygon points="{pts}" fill="none" stroke="{LICH}" stroke-width="5" opacity=".9"/>'
-                wells.append((x, y))
-            x += dxh
-        y += dzh; row += 1
-    s += f'<g filter="url(#b6)" opacity=".8">{seams}</g>' + seams
-    r = random.Random(8); r.shuffle(wells)
-    return s, wells[:90]
+    lt = t - b[1]; t2 = ck(b, 2)
+    if t < t2:   # Мирон идёт по плитам панциря к нам
+        s = cached("mh_sky", lambda: sea(700, 0)) + waves(700, t)
+        s += cached("mh_hex", lambda: hexes(hy=700, hcam=6.5, zmin=2.2, zmax=28, R=2.4, wells=True, seed=6))
+        for k in range(4):   # люди вдали идут по своим делам
+            ph = (lt * .8 + k * .25) % 1; xx = (150 + k * 260 + lt * (30 if k % 2 else -30)) % 1080
+            s += person(xx, 800 + k * 18, .22 + k * .02, dict(walk=ph), folk(k + 3), d=1 if k % 2 else -1)
+        k = (t - b[1]) / (t2 - b[1])
+        s += person(260 + 260 * k, 1560 + 20 * k, 1.35 + .35 * k, dict(walk=(lt * 1.1) % 1, face="calm"), HERO)
+        return doc(cam(s, 1.0 + .06 * k, -30 * k, 0), BG)
+    # отъезд камеры: от города на макушке до всей черепахи сбоку
+    k = ss((t - t2) / max(.5, b[2] - t2 - .2))
+    s = sea(820, t) + turtle(t, 470, 990, .5, lights=.0) + water_over(1010, t)
+    tx, ty = 440, 990 - 190   # макушка купола
+    z = 6.5 - 5.5 * k
+    return doc(f'<g transform="translate(540 {960 - 200 * (1 - k):.0f}) scale({z:.3f}) translate({-(tx + (540 - tx) * k):.0f} {-(ty + (960 - ty) * k):.0f})">{s}</g>', BG)
 
 
 def s_scale(t, u, b):
     lt = t - b[1]
-    s, wells = cached("sc", scheme_static)
-    n = int(90 * ss(lt / 1.6))
-    s += "".join(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="13" fill="#ffcf4a" stroke="#2a1a10" stroke-width="3"/>' for (x, y) in wells[:n])
-    a = ap(t, ck(b, 1))
+    lights = ap(t, ck(b, 1), .8)
+    s = sea(820, t) + turtle(t, 470 - 40 * u, 990, .5, lights=lights) + water_over(1010, t)
+    # круг-лупа: улица на панцире крупно, люди идут
+    a = ap(t, b[1] + .4, .4)
     if a > 0:
-        s += f'<rect x="240" y="740" width="600" height="300" rx="30" fill="#14101a" opacity="{.8 * a:.2f}"/>' + bigtext("900", 930, 200, "#ffffff", a, .6 + .4 * a)
-        s += bigtext("ЧЕЛОВЕК", 1010, 60, "#ffcf4a", a)
-    return doc(cam(s, 1.5 - .5 * ss(lt / 2.2), 0, 120 * (1 - ss(lt / 2.2))), BG)
+        s += f'<path d="M430 790 L360 560" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/><circle cx="430" cy="792" r="12" fill="none" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/>'
+        inner = cached("lupa_bg", lambda: '<rect x="80" y="160" width="560" height="560" fill="#c87a5a"/>' + "".join(
+            f'<rect x="{90 + k * 110}" y="{330 - (k % 3) * 30}" width="90" height="{140 + (k % 3) * 30}" fill="{("#8a6a5a", "#7a5a4a", "#9a7a62")[k % 3]}"/><path d="M{84 + k * 110} {330 - (k % 3) * 30} L{135 + k * 110} {290 - (k % 3) * 30} L{186 + k * 110} {330 - (k % 3) * 30} Z" fill="#4a3430"/>' for k in range(5))
+            + f'<rect x="80" y="470" width="560" height="250" fill="#5e6a5a"/><path d="M80 520 L640 500 M80 620 L640 600" stroke="{LICH}" stroke-width="4"/>')
+        for k in range(6):
+            ph = (lt * .9 + k / 6) % 1; xx = 80 + ((k * 97 + lt * (60 if k % 2 else -50)) % 600)
+            inner += person(xx, 600 + (k % 3) * 40, .2 + (k % 3) * .03, dict(walk=ph), folk(k + 10), d=1 if k % 2 else -1)
+        s += (f'<g opacity="{a:.2f}" transform="translate(360 440) scale({.6 + .4 * a:.2f}) translate(-360 -440)"><defs><clipPath id="lp"><circle cx="360" cy="440" r="270"/></clipPath></defs>'
+              f'<g clip-path="url(#lp)">{inner}</g><circle cx="360" cy="440" r="270" fill="none" stroke="#fff" stroke-width="10"/></g>')
+    s += big("900", 1180, 220, "#ffffff", ap(t, ck(b, 1)), .7 + .3 * ap(t, ck(b, 1)))
+    s += big("ЧЕЛОВЕК", 1260, 64, "#ffcf4a", ap(t, ck(b, 1) + .15))
+    return doc(cam(s, 1.0 + .05 * u), BG)
 
 
 def s_ocean(t, u, b):
-    lt = t - b[1]
-    s = cached("o_sky", lambda: sky_ocean(520)) + waves(t, 520, 26, 7)
-    s += cached("o_hex", lambda: hexes(hy=1020, hcam=4.0, zmin=2.0, zmax=14, R=2.2, seed=9))
-    # всплеск у края панциря, капля летит на плиту
-    t1 = ck(b, 1) - b[1]
-    p = min(1, max(0, (lt - t1 + .9) / .9))
-    dx = 860 - 320 * p; dy = 980 - 260 * math.sin(math.pi * p) + 210 * p
-    if p < 1:
-        s += f'<path d="M{dx:.0f} {dy - 40:.0f} C{dx - 28:.0f} {dy + 10:.0f} {dx - 30:.0f} {dy + 40:.0f} {dx:.0f} {dy + 50:.0f} C{dx + 30:.0f} {dy + 40:.0f} {dx + 28:.0f} {dy + 10:.0f} {dx:.0f} {dy - 40:.0f} Z" fill="#e0402a"/>'
-    else:
-        k = lt - (t1); 
-        s += f'<ellipse cx="540" cy="1240" rx="{50 + 30 * min(1, k):.0f}" ry="{18 + 8 * min(1, k):.0f}" fill="#3a0c10"/><ellipse cx="540" cy="1238" rx="{36:.0f}" ry="12" fill="#e0402a" opacity="{max(0, 1 - k / 2):.2f}"/>'
-        for j in range(6):   # пар
-            tt = (k * .8 + j / 6) % 1
-            s += f'<circle cx="{540 + 40 * math.sin(j * 2 + k * 2):.0f}" cy="{1220 - 360 * tt:.0f}" r="{20 + 50 * tt:.0f}" fill="#f0e8e0" opacity="{.5 * (1 - tt):.2f}" filter="url(#b14)"/>'
-    a = ap(t, ck(b, 2))
-    s += bigtext("БЕРЕГОВ НЕТ", 420, 90, "#ffffff", a)
-    return doc(cam(s, 1.0 + .08 * u, 0, -20 * u), BG)
+    lt = t - b[1]; t1, t2 = ck(b, 1), ck(b, 2)
+    if t < t1:   # у самой воды: край панциря, волна бьёт и брызжет
+        s = cached("oc_sky", lambda: sea(900, 0)[:0]) + sea(900, t)
+        s += f'<path d="M-40 1120 C300 1000 700 960 1120 980 L1120 1960 L-40 1960 Z" fill="#5e6a5a"/><path d="M-40 1120 C300 1000 700 960 1120 980" stroke="{LICH}" stroke-width="6" opacity=".8"/>'
+        ph = (lt % 1.6) / 1.6
+        s += water_over(1180 - 120 * math.sin(math.pi * ph), t, .85, "#c03028")
+        for k in range(14):
+            a = math.pi * (1.1 + .8 * k / 13); d = 300 * math.sin(math.pi * ph)
+            s += f'<circle cx="{540 + math.cos(a) * d * 1.4:.0f}" cy="{1080 + math.sin(a) * d:.0f}" r="{8 + k % 4 * 4}" fill="#e0402a" opacity="{.9 * math.sin(math.pi * ph):.2f}"/>'
+        return doc(cam(s, 1.06 - .06 * ss((t - b[1]) / (t1 - b[1]))), BG)
+    if t < t2:   # капля падает на руку: ожог и пар
+        k = t - t1
+        s = '<defs><radialGradient id="hb" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#f09a6a"/><stop offset="1" stop-color="#5a1a20"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#hb)"/>'
+        jerk = -40 * math.exp(-(k - .55) * 6) if k > .55 else 0
+        s += f'<g transform="translate(0 {jerk:.0f})">{sleeve(1080, 1380, 300, 700, 120, "#6f8f64", "#55704d")}{palm_hand(640, 1050, 1.6, -60)}'
+        if k > .55:
+            s += f'<ellipse cx="560" cy="1030" rx="{20 + 14 * min(1, (k - .55) * 2):.0f}" ry="{14 + 8 * min(1, (k - .55) * 2):.0f}" fill="#b8302a"/>'
+        s += '</g>'
+        if k < .55:
+            dy = 300 + 730 * (k / .55) ** 2
+            s += f'<path d="M560 {dy - 50:.0f} C536 {dy:.0f} 534 {dy + 30:.0f} 560 {dy + 40:.0f} C586 {dy + 30:.0f} 584 {dy:.0f} 560 {dy - 50:.0f} Z" fill="#e0402a"/>'
+        else:
+            for j in range(7):
+                tt = ((k - .55) * .9 + j / 7) % 1
+                s += f'<circle cx="{560 + 40 * math.sin(j * 2 + k * 3):.0f}" cy="{1000 - 420 * tt:.0f}" r="{18 + 50 * tt:.0f}" fill="#f4ece4" opacity="{.55 * (1 - tt):.2f}" filter="url(#b14)"/>'
+        return doc(cam(s, 1.1 - .06 * k, 0, 0), BG)
+    # берегов нет: камера поднимается, черепаха — точка в красном море
+    k = ss((t - t2) / (b[2] - t2))
+    s = sea(560, t) + turtle(t, 540, 960, .2 - .12 * k, city=True) + water_over(968, t, .55)
+    s += big("БЕРЕГОВ НЕТ", 380, 92, "#ffffff", ap(t, t2 + .2))
+    return doc(cam(s, 1.0 + .2 * (1 - k)), BG)
 
 
 def s_dive(t, u, b):
-    lt = t - b[1]
-    s = '<defs><linearGradient id="dv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0583a"/><stop offset="1" stop-color="#200610"/></linearGradient></defs>'
-    s += '<rect width="1080" height="600" fill="#3a2a3c"/><rect y="600" width="1080" height="1320" fill="url(#dv)"/>'
-    d = 520 * ss((lt - 1.0) / 2.6)   # черепаха уходит под воду
-    s += f'<g transform="translate(0 {d:.0f})"><path d="M160 640 C200 430 420 360 560 360 C720 360 900 440 940 640 Z" fill="#3a4a44"/>'
-    s += "".join(f'<path d="M{240 + k * 100} {600 - 90 * math.sin(math.pi * (k + .5) / 7):.0f} l40 -30 l40 30 l-20 40 l-40 0 Z" fill="none" stroke="{LICH}" stroke-width="4" opacity=".7"/>' for k in range(7))
-    s += '<path d="M930 600 C990 560 1040 570 1060 610 C1040 640 990 650 930 640 Z" fill="#46564e"/><circle cx="1010" cy="600" r="7" fill="#e0d890"/>'
-    s += '<ellipse cx="240" cy="660" rx="110" ry="30" fill="#3a4a44"/><ellipse cx="840" cy="660" rx="110" ry="30" fill="#3a4a44"/></g>'
-    s += f'<rect y="600" width="1080" height="1320" fill="#a62a2a" opacity=".55"/>'   # вода поверх ушедшей части
-    s += f'<path d="M0 600 Q270 {590 + 6 * math.sin(lt * 3):.0f} 540 600 T1080 600" stroke="#ffd0b0" stroke-width="5" fill="none"/>'
-    r = random.Random(3)
-    for k in range(18):
+    lt = t - b[1]; t1, t2 = ck(b, 1), ck(b, 2)
+    if t < t2:
+        dv = ss((t - t1 - .2) / 2.2) if t > t1 else 0
+        s = sea(820, t) + turtle(t, 470, 990, .5, dive=dv * .7) + water_over(1010, t, .62 + .3 * dv)
+        r = random.Random(4)
+        for k in range(int(30 * dv)):
+            tt = (lt * .7 + r.random()) % 1
+            s += f'<circle cx="{r.uniform(150, 900):.0f}" cy="{1000 - 80 * tt:.0f}" r="{r.uniform(5, 14):.0f}" fill="none" stroke="#ffd0b0" stroke-width="3" opacity="{.8 * (1 - tt):.2f}"/>'
+        day = min(40, 1 + int(39 * ss((t - b[1]) / (t1 - b[1] + .3)))) if t < t1 + .5 else 40
+        s += big(f"ДЕНЬ {day}", 300, 110, "#ffffff" if day < 40 else "#ffcf4a")
+        return doc(cam(s, 1.0 + .08 * u, 0, 30 * dv), BG)
+    # под водой: таймер шесть минут, пузыри, тень черепахи
+    s = '<defs><linearGradient id="uw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8402a"/><stop offset=".4" stop-color="#6a1420"/><stop offset="1" stop-color="#1a0408"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#uw)"/>'
+    s += f'<g opacity=".55">{turtle(t, 540, 760 + 40 * (t - t2), .55, city=False)}</g>'
+    r = random.Random(5)
+    for k in range(40):
         tt = (lt * .5 + r.random()) % 1
-        s += f'<circle cx="{r.uniform(250, 850):.0f}" cy="{1300 - 700 * tt:.0f}" r="{r.uniform(4, 10):.0f}" fill="none" stroke="#ffc0a0" stroke-width="3" opacity="{.6 * (1 - tt):.2f}"/>'
-    a = ap(t, ck(b, 2))
-    sec = 360 - int(360 * max(0, min(1, (t - ck(b, 2)) / 3))) if a > 0 else 360
-    s += bigtext(f"{sec // 60:02d}:{sec % 60:02d}", 1120, 190, "#ffd596", a)
-    s += bigtext("РАЗ В 40 ДНЕЙ", 300, 70, "#ffffff", ap(t, b[1] + .3))
-    return doc(cam(s, 1.05 - .05 * u), BG)
+        s += f'<circle cx="{r.uniform(100, 980) + 20 * math.sin(lt * 2 + k):.0f}" cy="{1900 - 1800 * tt:.0f}" r="{r.uniform(4, 12):.0f}" fill="none" stroke="#ffc0a0" stroke-width="3" opacity="{.6 * (1 - tt):.2f}"/>'
+    sec = max(0, 360 - int(360 * (t - t2) / 2.4))
+    s += big(f"{sec // 60:02d}:{sec % 60:02d}", 1180, 210, "#ffd596")
+    return doc(cam(s, 1.02), BG)
+
+
+def bell_svg(x, y, s, a):
+    return (f'<g transform="translate({x:.0f} {y:.0f}) scale({s}) rotate({a:.1f})"><line x1="0" y1="-40" x2="0" y2="10" stroke="#2a1a10" stroke-width="10"/>'
+            f'<path d="M-90 170 C-90 60 -60 10 0 10 C60 10 90 60 90 170 L118 196 L-118 196 Z" fill="#d8b050"/><path d="M30 20 C70 40 90 100 90 170 L118 196 L60 196 C60 120 50 60 30 20 Z" fill="#a8822e"/>'
+            f'<path d="M-90 170 C-90 60 -60 10 0 10" stroke="#fff0b0" stroke-width="5" fill="none" opacity=".7"/><circle cx="{20 * math.sin(math.radians(a)):.0f}" cy="214" r="22" fill="#8a6a2a"/></g>')
+
+
+def tower(t, x, ground, s, ring_ph, ringer=None, shade="#3a2a28"):
+    """Колокольня на панцире; звонарь тянет верёвку. ring_ph — фаза удара 0..1."""
+    a = 28 * math.sin(2 * math.pi * ring_ph)
+    o = f'<g transform="translate({x} {ground}) scale({s})">'
+    o += f'<rect x="-150" y="-760" width="26" height="760" fill="{shade}"/><rect x="124" y="-760" width="26" height="760" fill="{shade}"/><rect x="-180" y="-790" width="360" height="40" fill="{shade}"/>'
+    o += f'<path d="M-200 -790 L0 -900 L200 -790 Z" fill="#4a3430"/>' + bell_svg(0, -740, .9, a)
+    pull = 60 * max(0, math.sin(2 * math.pi * ring_ph))
+    o += f'<line x1="{20 * math.sin(math.radians(a)):.0f}" y1="-560" x2="-60" y2="{-300 + pull:.0f}" stroke="#c8b898" stroke-width="5"/>'
+    if ringer is not None:
+        o += person(-60, 0, 1.0, dict(arms=((-170 + pull * .5, 10), (-160 + pull * .5, 0)), up=20, face="determined"), ringer)
+    return o + '</g>'
 
 
 def s_bell(t, u, b):
-    lt = t - b[1]
-    s = cached("b_sky", lambda: sky_ocean(900))
-    s += '<rect x="420" y="380" width="30" height="1000" fill="#2a1a20"/><rect x="630" y="380" width="30" height="1000" fill="#2a1a20"/><rect x="380" y="360" width="320" height="40" fill="#2a1a20"/>'
-    tend = ck(b, 2) + .6 - b[1]
-    n = min(11, int(lt / (tend / 11)) + 1)
-    ph = (lt / (tend / 11)) % 1 if n < 11 else 1
-    a = 26 * math.sin(math.pi * 2 * ph) * (1 if n < 11 else math.exp(-(lt - tend) * 3))
-    s += bell(540, 420, 1.2, a)
-    if n < 11 or lt < tend + .4:
+    lt = t - b[1]; t3 = ck(b, 3)
+    tend = ck(b, 2) + .5 - b[1]
+    n = min(11, int(lt / (tend / 11)) + 1); ph = (lt / (tend / 11)) % 1 if n < 11 else 0
+    if t < t3:
+        s = cached("bl_sky", lambda: sea(640, 0)) + waves(640, t)
+        s += cached("bl_hex", lambda: hexes(hy=640, hcam=6.5, zmin=2.2, zmax=26, R=2.4, wells=True, seed=8))
+        s += tower(t, 760, 1240, .75, ph, folk(21))
+        for k in range(7):   # люди бегут к колодцам и спрыгивают внутрь
+            r = random.Random(k); x0 = r.uniform(60, 1020); y0 = r.uniform(820, 1500); sc = .25 + (y0 - 700) / 1400
+            tx = x0 + r.choice((-1, 1)) * r.uniform(80, 200); p = ss((lt - k * .3) / 2.5)
+            gone = p > .97
+            if not gone:
+                x = x0 + (tx - x0) * p
+                s += f'<ellipse cx="{tx:.0f}" cy="{y0 + 6:.0f}" rx="{90 * sc:.0f}" ry="{30 * sc:.0f}" fill="#141418"/>'
+                s += person(x, y0 + 30 * sc * max(0, p - .85) * 6, sc, dict(walk=(lt * 1.6 + k / 7) % 1, run=True), folk(k + 30), d=1 if tx > x0 else -1)
+        s += big(str(n), 330, 230, "#ffcf4a" if n < 11 else "#ff5a3a", 1, 1 + .2 * (1 - min(1, ph * 5)))
         k = ph
-        s += f'<circle cx="540" cy="700" r="{120 + 300 * k:.0f}" fill="none" stroke="#fff0b0" stroke-width="{6 * (1 - k) + 1:.0f}" opacity="{.6 * (1 - k):.2f}"/>'
-    s += bigtext(str(n), 1150, 260, "#ffcf4a" if n < 11 else "#ff5a3a", 1, 1 + .15 * (1 - min(1, ph * 4)))
-    if lt > tend:
-        s += bigtext("ЗАКРЫВАЙ", 1268, 100, "#ffffff", ap(t, b[1] + tend, .2))
-    return doc(cam(s, 1.0 + .06 * u), BG)
+        s += f'<circle cx="760" cy="{1240 - .75 * 600:.0f}" r="{100 + 380 * k:.0f}" fill="none" stroke="#fff0b0" stroke-width="{7 * (1 - k) + 1:.0f}" opacity="{.6 * (1 - k):.2f}"/>'
+        return doc(cam(s, 1.0 + .05 * u, 6 * math.exp(-ph * 10) * math.sin(ph * 60), 0), BG)
+    # крышка захлопывается над головой
+    k = min(1, (t - t3) / .7)
+    s = well_inside(t, knock=0, light=1 - ss(k))
+    s += f'<rect width="1080" height="1920" fill="#000" opacity="{.6 * ss(k):.2f}"/>'
+    s += big("ЗАКРЫВАЙ", 900, 120, "#ffffff", ap(t, t3, .15))
+    jolt = 30 * math.exp(-(t - t3 - .5) * 8) if t - t3 > .5 else 0
+    return doc(cam(s, 1.0, 0, jolt), BG)
 
 
 def s_well(t, u, b):
-    lt = t - b[1]
-    s = cached("w_static", lambda: (lambda: (
-        '<rect width="1080" height="1920" fill="#1a1626"/>'
-        + f'<text x="540" y="190" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="64" fill="#f0e8d8">КОЛОДЕЦ В РАЗРЕЗЕ</text>'
-        + '<rect x="130" y="300" width="820" height="960" fill="#2a2a34"/>'
-        + "".join(f'<rect x="{130 + c * 205 - (r_ % 2) * 100}" y="{300 + r_ * 120}" width="200" height="116" fill="#5a5a60" stroke="#2a2a30" stroke-width="3" opacity=".55"/>' for r_ in range(8) for c in range(4))
-        + '<rect x="230" y="380" width="620" height="820" rx="26" fill="#3a2a34"/><rect x="230" y="380" width="620" height="820" rx="26" fill="none" stroke="#c8b898" stroke-width="5" opacity=".5"/>'
-        + '<rect x="170" y="290" width="740" height="94" rx="14" fill="#a4a49e"/>'
-        + f'<text x="540" y="352" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="48" fill="#2a2a30">КРЫШКА</text>'
-        + '<rect x="960" y="320" width="60" height="880" rx="12" fill="#2a2a34" stroke="#c8b898" stroke-width="4"/>'
-        + f'<text x="990" y="290" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="38" fill="#ffcf4a">6 МИН</text>'))())
-    cols = ["#b8322a", "#2f8a8a", "#c8962e", "#6a6aaa", "#5aa86a", "#c8607a", "#8a6a4a", "#3c6a98", "#9a4a8a", "#6a8a4a"]
-    n = int(10 * ss((t - ck(b, 1)) / 1.4))
-    for k in range(n):
-        x = 290 + (k % 5) * 125; y = 760 + (k // 5) * 230 + (k % 2) * 6 + 2 * math.sin(lt * 2 + k)
-        s += (f'<circle cx="{x}" cy="{y:.0f}" r="44" fill="{SK}"/><path d="M{x - 44} {y - 6:.0f} C{x - 40} {y - 52:.0f} {x + 40} {y - 52:.0f} {x + 44} {y - 6:.0f} C{x + 20} {y - 24:.0f} {x - 20} {y - 24:.0f} {x - 44} {y - 6:.0f} Z" fill="{HR}"/>'
-              f'<path d="M{x - 66} {y + 150:.0f} C{x - 66} {y + 56:.0f} {x - 30} {y + 44:.0f} {x} {y + 44:.0f} C{x + 30} {y + 44:.0f} {x + 66} {y + 56:.0f} {x + 66} {y + 150:.0f} Z" fill="{cols[k]}"/>'
-              f'<circle cx="{x - 14}" cy="{y + 4:.0f}" r="4" fill="#2a1a14"/><circle cx="{x + 14}" cy="{y + 4:.0f}" r="4" fill="#2a1a14"/>')
-    lvl = 6 - 6 * max(0, min(1, (t - ck(b, 2)) / 2.5))   # воздух убывает
+    lt = t - b[1]; t1 = ck(b, 1)
+    if t < t1:   # разрез панциря сбоку: стволы колодцев с людьми
+        s = sea(700, t)
+        g = "M-700 30 " + " ".join(f"L{x} {dome_y(x):.0f}" for x in range(-700, 701, 20)) + " L700 30 Z"
+        body = f'<path d="{g}" fill="#5e6a5a"/><g transform="scale(.94)"><path d="{g}" fill="#3a2a2a"/></g>'
+        for k in range(11):
+            x = -600 + k * 120; top = dome_y(x) + 6; p = ap(t, b[1] + .1 * k, .3)
+            body += f'<rect x="{x - 34}" y="{top:.0f}" width="68" height="{(-top + 10) * p:.0f}" fill="#160c10"/><rect x="{x - 42}" y="{top - 10:.0f}" width="84" height="14" rx="6" fill="#9a9a94"/>'
+            for j in range(3):
+                if p > .9:
+                    body += f'<circle cx="{x - 16 + j * 16}" cy="{-30 - j * 26:.0f}" r="9" fill="{SK}" opacity=".85"/>'
+        s += f'<g transform="translate(540 1050) scale(.72)">{body}</g>' + water_over(1072, t, .7)
+        s += big("90 КОЛОДЦЕВ", 420, 96, "#ffcf4a", ap(t, b[1] + .3))
+        return doc(cam(s, 1.0 + .06 * ss((t - b[1]) / (t1 - b[1]))), BG)
+    # один колодец изнутри: десятеро, воздух убывает
+    s = '<rect width="1080" height="1920" fill="#120a0e"/><rect x="110" y="300" width="860" height="1040" rx="40" fill="#2e2226"/>'
+    s += "".join(f'<rect x="{110 + c * 215 - (r_ % 2) * 107}" y="{300 + r_ * 130}" width="210" height="126" fill="#3a2c30" opacity=".6"/>' for r_ in range(8) for c in range(5))
+    s += '<rect x="80" y="250" width="920" height="70" rx="16" fill="#8a8a86"/>'
+    for k in range(10):
+        x = 230 + (k % 5) * 155; y = 1000 + (k // 5) * 300
+        s += person(x, y, .48, dict(arms=((-30, -90), (-20, -100)), face="worried" if k % 3 else "calm", up=10 * math.sin(lt + k), blink=(k == 4 and lt % 2 < .15)), folk(k + 40) if k != 2 else HERO, d=1 if k % 2 else -1)
+    lvl = 6 - 6 * max(0, min(1, (t - ck(b, 2)) / 2.4))
+    s += '<rect x="1000" y="360" width="50" height="840" rx="10" fill="#2a2a34" stroke="#c8b898" stroke-width="3"/>'
     for k in range(6):
         if k < lvl:
-            s += f'<rect x="968" y="{1190 - (k + 1) * 140}" width="44" height="128" rx="6" fill="{["#5aa86a", "#6aa860", "#a8b850", "#d8b840", "#e08a38", "#d8362b"][k]}" opacity="{min(1, lvl - k):.2f}"/>'
-    s += bigtext("90 КОЛОДЦЕВ", 1300, 56, "#ffcf4a", ap(t, b[1] + .2))
-    return doc(cam(s, 1.04 - .04 * u), BG)
+            s += f'<rect x="1006" y="{1190 - (k + 1) * 136}" width="38" height="126" rx="6" fill="{("#5aa86a", "#6aa860", "#a8b850", "#d8b840", "#e08a38", "#d8362b")[k]}" opacity="{min(1, lvl - k):.2f}"/>'
+    s += big("10 ЧЕЛОВЕК", 200, 80, "#ffffff", ap(t, t1))
+    return doc(cam(s, 1.06 - .06 * ss((t - t1) / 3)), BG)
 
 
 def s_rules(t, u, b):
-    s = cached("r_bg", lambda: '<rect width="1080" height="1920" fill="#3a3a44"/>' + "".join(
-        f'<rect x="{c * 190 - (r_ % 2) * 95}" y="{r_ * 140 - 40}" width="186" height="136" fill="#4e4e5a" stroke="#22222c" stroke-width="4"/>' for r_ in range(15) for c in range(7)))
-    s += f'<text x="540" y="240" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="104" fill="#ffd596" style="paint-order:stroke" stroke="#14141c" stroke-width="12">ТРИ ПРАВИЛА</text>'
-    items = (("1", "НЕ ХОДИ", "ПО ШВАМ"), ("2", "СЧИТАЙ", "КОЛОКОЛ"), ("3", "ОТКРЫВАЙ ПО", "ВТОРОМУ"))
-    icons = (f'<path d="M230 440 L330 420 L350 560 L250 580 Z" fill="#52625a"/><path d="M240 500 L344 480" stroke="{LICH}" stroke-width="8"/><circle cx="300" cy="500" r="82" fill="none" stroke="#e8443a" stroke-width="12"/><line x1="244" y1="444" x2="356" y2="556" stroke="#e8443a" stroke-width="12"/>',
-             '<path d="M240 880 C240 800 260 760 300 760 C340 760 360 800 360 880 L380 900 L220 900 Z" fill="#d8b050"/><circle cx="300" cy="920" r="16" fill="#8a6a2a"/>' + f'<text x="300" y="860" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="64" fill="#2a1a10">11</text>',
-             '<ellipse cx="300" cy="1190" rx="96" ry="38" fill="#8a8a86"/><ellipse cx="300" cy="1180" rx="80" ry="30" fill="#a4a49e"/><circle cx="300" cy="1170" r="90" fill="none" stroke="#e8443a" stroke-width="12"/><line x1="236" y1="1106" x2="364" y2="1234" stroke="#e8443a" stroke-width="12"/>')
-    for i, (n, a, bb) in enumerate(items):
-        p = ss((t - ck(b, (2, 5, 6)[i])) / .4)
-        if p <= 0:
-            continue
-        y = 360 + i * 330
-        s += f'<g transform="translate({-900 * (1 - p):.0f} 0)" opacity="{p:.2f}"><rect x="60" y="{y}" width="960" height="270" rx="26" fill="#22222c" stroke="#ffd596" stroke-width="5"/>'
-        s += f'<text x="140" y="{y + 190}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="190" fill="#ffcf4a">{n}</text>'
-        s += f'<text x="700" y="{y + 120}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="74" fill="#fff">{a}</text>'
-        s += f'<text x="700" y="{y + 212}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="78" fill="#ffcf4a">{bb}</text>{icons[i]}</g>'
-    return doc(cam(s, 1.0 + .03 * u), BG)
+    lt = t - b[1]; c2, c5, c6 = ck(b, 2), ck(b, 5), ck(b, 6)
+    if t < c2:   # дети хором: «три правила»
+        s = cached("ru_sky", lambda: sea(760, 0)) + waves(760, t)
+        s += cached("ru_hex", lambda: hexes(hy=760, hcam=6.5, zmin=2.2, zmax=26, R=2.4, seed=11))
+        for k in range(5):
+            hop = 30 * max(0, math.sin(lt * 6 + k))
+            s += person(170 + k * 185, 1460 - hop, .78, dict(arms=((-150, -20), (-160, 10)) if (int(lt * 3) + k) % 2 else None, face="calm"), folk(k + 50), d=1 if k < 3 else -1)
+        s += big("ТРИ ПРАВИЛА", 420, 120, "#ffd596", ap(t, b[1] + .1))
+        return doc(cam(s, 1.04 - .04 * u), BG)
+    if t < c5:   # 1: шов между плитами живой, нога замирает над ним
+        k = t - c2
+        s = '<rect width="1080" height="1920" fill="#2a2a2e"/>'
+        s += '<path d="M-40 760 L1120 700 L1120 1960 L-40 1960 Z" fill="#5e6a5a"/><path d="M-40 760 L400 1960" stroke="#3a4238" stroke-width="10"/>'
+        pulse = .5 + .5 * math.sin(k * 5)
+        s += f'<path d="M-40 1180 C300 1150 700 1240 1120 1190" stroke="#c85a5a" stroke-width="{60 + 30 * pulse:.0f}" fill="none" opacity=".9"/>'
+        s += f'<path d="M-40 1180 C300 1150 700 1240 1120 1190" stroke="{LICH}" stroke-width="18" fill="none" opacity="{.6 + .4 * pulse:.2f}" filter="url(#b6)"/>'
+        s += f'<path d="M-40 1180 C300 1150 700 1240 1120 1190" stroke="#ff8a7a" stroke-width="10" fill="none"/>'
+        stop = k > 1.0
+        s += person(220 + 200 * ss(min(1, k / 1.0)), 1150, 1.0, dict(walk=None if stop else (k * 1.2) % 1, face="scared" if stop else "calm", up=-20 if stop else 0, lean=-6 if stop else 0), HERO)
+        s += big("1 · НЕ ХОДИ ПО ШВАМ", 250, 78, "#ffd596")
+        s += big("ЧЕРЕПАХА ЖИВАЯ", 1640, 60, "#ff8a7a", ap(t, ck(b, 3) + .2))
+        return doc(cam(s, 1.02 + .03 * pulse), BG)
+    if t < c6:   # 2: считай колокол
+        k = t - c5; ph = (k * 1.6) % 1
+        s = '<rect width="1080" height="1920" fill="#3a2e38"/>' + bell_svg(540, 520, 1.6, 30 * math.sin(2 * math.pi * ph))
+        s += big(str(1 + int(k * 1.6) % 11), 1260, 260, "#ffcf4a", 1, 1 + .2 * (1 - min(1, ph * 5)))
+        s += big("2 · СЧИТАЙ КОЛОКОЛ", 320, 78, "#ffd596")
+        return doc(cam(s, 1.0), BG)
+    # 3: стучат в крышку, рука не открывает
+    k = t - c6; hit = k % .6; kn = math.exp(-hit * 14)
+    s = well_inside(t, knock=kn)
+    s += big("3 · ОТКРЫВАЙ", 900, 90, "#ffd596") + big("ТОЛЬКО ПО ВТОРОМУ", 1010, 70, "#ffd596")
+    s += closeup(HERO, 540, 1330, 2.2, face="scared", up=20, blink=hit < .12)
+    s += big("ТУК", 300 - 30 * kn, 140, "#ffffff", kn)
+    return doc(cam(s, 1.0, 8 * kn * math.sin(hit * 80), 0), BG)
 
 
 def s_father(t, u, b):
-    lt = t - b[1]
-    s = cached("f_sky", lambda: sky_ocean(1000))
-    rise = 380 * ss(u)   # красная волна поднимается за отцом
-    s += f'<path d="M-20 {1000 - rise:.0f} C200 {900 - rise:.0f} 400 {960 - rise:.0f} 560 {880 - rise:.0f} C760 {800 - rise:.0f} 900 {900 - rise:.0f} 1100 {860 - rise:.0f} L1100 1100 L-20 1100 Z" fill="#b82a2a" opacity=".9"/>'
-    s += f'<path d="M-20 {1000 - rise:.0f} C200 {900 - rise:.0f} 400 {960 - rise:.0f} 560 {880 - rise:.0f} C760 {800 - rise:.0f} 900 {900 - rise:.0f} 1100 {860 - rise:.0f}" stroke="#ffd0b0" stroke-width="6" fill="none" opacity=".7"/>'
-    s += '<path d="M-20 1100 L1100 1100 L1100 1920 L-20 1920 Z" fill="#2a2a30"/><path d="M-20 1100 L1100 1100" stroke="#6dff9a" stroke-width="5" opacity=".7"/>'
-    s += '<rect x="560" y="560" width="26" height="560" fill="#12080e"/><rect x="760" y="560" width="26" height="560" fill="#12080e"/><rect x="530" y="540" width="290" height="34" fill="#12080e"/>'
-    a = 24 * math.sin(lt * 5.5)
-    s += f'<g opacity=".95">{bell(673, 580, .8, a)}</g>'
-    arm = 30 * math.sin(lt * 5.5)
-    s += f'<g transform="translate(420 1100)"><path d="M-40 -260 L40 -260 L50 -120 L-50 -120 Z" fill="#12080e"/><path d="M-46 -120 L-30 0 L-8 0 L0 -120 Z M0 -120 L14 0 L36 0 L46 -120 Z" fill="#12080e"/><circle cx="0" cy="-290" r="30" fill="#12080e"/>'
-    s += f'<line x1="30" y1="-250" x2="{150 + arm:.0f}" y2="{-370 - arm:.0f}" stroke="#12080e" stroke-width="18" stroke-linecap="round"/><line x1="{150 + arm:.0f}" y1="{-370 - arm:.0f}" x2="{253 + a * 3:.0f}" y2="-290" stroke="#12080e" stroke-width="5"/></g>'
-    return doc(cam(s, 1.0 + .12 * u, 30 * u, 40 * u), BG)
+    lt = t - b[1]; ph = (lt * 1.3) % 1
+    s = cached("fa_sky", lambda: sea(1100, 0)[:0]) + sea(1100, t)
+    s += '<path d="M-40 1400 C300 1330 760 1330 1120 1400 L1120 1960 L-40 1960 Z" fill="#5e6a5a"/><path d="M-40 1400 C300 1330 760 1330 1120 1400" stroke="#6dff9a" stroke-width="6" opacity=".8"/>'
+    s += tower(t, 640, 1380, 1.25, ph, FATHER)
+    rise = 520 * ss(u)   # нырок: красная вода поднимается вокруг
+    s += water_over(1700 - rise, t, .8, "#c03028")
+    return doc(cam(s, 1.0 + .1 * u, -20 * u, 120 * u, rot=-2 + 2 * u), BG)
 
 
 def s_inside(t, u, b):
-    lt = t - b[1]
-    s = cached("i_bg", lambda: '<defs><radialGradient id="wl" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="#6a4a3a"/><stop offset="1" stop-color="#120a10"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#wl)"/>'
-               + "".join(f'<rect x="{c * 190 - (r_ % 2) * 95}" y="{r_ * 150 + 500}" width="186" height="146" fill="#4a3a3a" opacity=".35" stroke="#120a10" stroke-width="4"/>' for r_ in range(10) for c in range(7)))
-    per = .8; hit = lt % per; j = 7 * math.exp(-hit * 16) * math.sin(hit * 80)
-    s += f'<g transform="translate({j:.1f} {abs(j) * .6:.1f})"><ellipse cx="540" cy="360" rx="420" ry="170" fill="#0a060a"/><ellipse cx="540" cy="350" rx="390" ry="154" fill="#7a7a76"/><ellipse cx="540" cy="340" rx="330" ry="126" fill="#908f8a"/>'
-    s += f'<ellipse cx="540" cy="350" rx="390" ry="154" fill="none" stroke="#ffb070" stroke-width="7" opacity="{.6 + .4 * math.exp(-hit * 8):.2f}"/><circle cx="540" cy="336" r="26" fill="#4a4a50"/></g>'
-    r = random.Random(7)
-    for k in range(50):
-        x = r.uniform(180, 900); y0 = r.uniform(400, 1300); y = 420 + (y0 - 420 + lt * r.uniform(80, 200)) % 900
-        s += f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{y + 18:.0f}" stroke="#e0c8a8" stroke-width="{r.uniform(2, 4):.1f}" opacity="{r.uniform(.3, .8):.2f}"/>'
-    for x in (100, 230, 850, 980):
-        s += f'<circle cx="{x}" cy="1080" r="52" fill="#120a10"/><path d="M{x - 90} 1400 C{x - 90} 1190 {x + 90} 1190 {x + 90} 1400 Z" fill="#120a10"/>'
-    s += f'<g transform="translate(0 {3 * math.sin(lt * 2):.1f})">' + cached("emil_w", lambda: emil_bust(540, 1040, 1.45, "worried")) + '</g>'
-    return doc(cam(s, 1.0 + .1 * ss(u), 0, 40 * ss(u)), BG)
+    lt = t - b[1]; c1 = ck(b, 1); weak = max(0.0, 1 - (t - c1) / 3.2) if t > c1 else 1
+    hit = lt % .8; kn = math.exp(-hit * 12) * weak
+    s = well_inside(t, knock=kn, light=.6)
+    s += dust(t, 9, 40, 200, 880, 450, 1300, .3 + .7 * kn)
+    s += closeup(HERO, 520, 1060, 3.0, face="worried", up=10, blink=True)
+    n = 9 + min(2, int((t - ck(b, 2)) / .6)) if t > ck(b, 2) else None
+    if n:
+        s += big(str(n), 680, 160, "#ffffff", .8)
+    return doc(cam(s, 1.0 + .08 * u, 6 * kn * math.sin(hit * 80), 0), BG)
 
 
 def s_empty(t, u, b):
-    lt = t - b[1]
-    s = cached("e_sky", lambda: sky_ocean(700)) + waves(t, 700)
-    s += cached("e_hex", lambda: hexes(hy=700, hcam=6.5, zmin=2.2, zmax=28, R=2.4, seed=12))
-    lift = 60 * ss(lt / 1.2)
-    s += lid(540, 1280, 330, 0)
-    s += f'<ellipse cx="540" cy="1290" rx="300" ry="118" fill="#0a060a"/>'
-    s += f'<g transform="translate({420 * ss(lt / 1.2):.0f} {-lift:.0f}) rotate({-20 * ss(lt / 1.2):.1f} 540 1280)"><ellipse cx="540" cy="1280" rx="330" ry="132" fill="#8a8a86"/><ellipse cx="540" cy="1268" rx="270" ry="104" fill="#a4a49e"/></g>'
-    s += bell(220, 1000, .45, 80)   # колокол лежит на плитах
-    s += f'<path d="M{150} 1080 L300 1090" stroke="#2a1a10" stroke-width="6"/>'
-    return doc(cam(s, 1.12 - .12 * u, 0, -30 * u), BG)
+    lt = t - b[1]; c1 = ck(b, 1)
+    if t < c1:
+        k = (t - b[1]) / (c1 - b[1])
+        return doc(cam(well_inside(t, lift=k), 1.0 + .2 * k), BG)
+    k = t - c1
+    s = cached("em_sky", lambda: sea(700, 0)) + waves(700, t)
+    s += cached("em_hex", lambda: hexes(hy=700, hcam=6.5, zmin=2.2, zmax=28, R=2.4, seed=12))
+    s += tower(t, 860, 1150, .55, .15 * math.sin(k * 2.2), None)   # верёвка качается, звонаря нет
+    s += '<ellipse cx="420" cy="1560" rx="300" ry="96" fill="#0a060a"/><ellipse cx="760" cy="1520" rx="260" ry="90" fill="#8a8a86"/><ellipse cx="760" cy="1510" rx="210" ry="70" fill="#a4a49e"/>'
+    s += person(420, 1640 - 220 * ss(k / 1.2), 1.15, dict(arms=((-150, 20), (-140, 10)) if k < 1.2 else None, face="worried", up=-5), HERO, d=1 if k < 2 else -1)
+    s += '<path d="M-40 1640 L1120 1640 L1120 1960 L-40 1960 Z" fill="#0a060a" opacity="0"/>'
+    return doc(cam(s, 1.08 - .08 * ss(k / 3), 40 * math.sin(k * .6), 0), BG)
 
 
 def s_early(t, u, b):
-    lt = t - b[1]
-    s = cached("ea_sky", lambda: sky_ocean(640))
-    tilt = 4 * ss(u)   # панцирь наклоняется: нырок начался
-    s += f'<g transform="rotate({tilt:.1f} 540 900)">' + cached("ea_hex", lambda: hexes(hy=640, hcam=7.0, zmin=2.4, zmax=26, R=2.4, wells=True, seed=4)) + '</g>'
-    rr = random.Random(5)
-    for k in range(9):
-        x0 = rr.uniform(80, 1000); y0 = rr.uniform(760, 1150); sc = .4 + (y0 - 700) / 700
-        x = x0 + (1 if k % 2 else -1) * 120 * ss((lt - k * .1) / 2)
-        rn = (1 if k % 2 else -1) * (.6 + .5 * math.sin(lt * 14 + k))
-        s += f'<g transform="translate({x:.0f} {y0:.0f}) scale({sc:.2f})"><path d="M{-14 + rn * 4:.0f} -150 L{14 + rn * 4:.0f} -150 L{20 + rn * 4:.0f} -70 L{-20 + rn * 4:.0f} -70 Z" fill="#12080e"/><path d="M-18 -70 L{-6 - rn * 6:.0f} 0 L{4 - rn * 6:.0f} 0 L4 -70 Z M4 -70 L{14 + rn * 8:.0f} 0 L{4 + rn * 8:.0f} 0 L-2 -70 Z" fill="#12080e"/><circle cx="{rn * 6:.0f}" cy="-168" r="17" fill="#12080e"/></g>'
-    edge = 200 * ss(u)   # красная вода заливает края
-    s += f'<path d="M-20 {1920 - edge:.0f} Q540 {1860 - edge * 1.4:.0f} 1100 {1920 - edge:.0f} L1100 1920 L-20 1920 Z" fill="#c8302a" opacity=".85"/>'
-    a = ap(t, ck(b, 3))
-    if a > 0:
-        s += f'<rect x="300" y="300" width="480" height="460" rx="40" fill="#14101a" opacity="{.75 * a:.2f}"/><g opacity="{a:.2f}">{bell(540, 360, .9, 0, True)}</g>'
-    s += bigtext("−3 ДНЯ", 1180, 120, "#ff5a3a", ap(t, ck(b, 2)))
-    al = .18 * (1 + math.sin(lt * 9)) * ss(u * 3)
-    s += f'<rect width="1080" height="1920" fill="#ff2a1a" opacity="{al:.2f}"/>'
-    return doc(cam(s, 1.04, 5 * math.sin(lt * 23) * ss(u), 0), BG)
-
-
-def fire_static():
-    s = sky_ocean(700)
-    s += '<path d="M520 700 C560 640 640 600 740 590 C860 570 960 580 1080 640 L1080 700 Z" fill="#3a4a44"/>'
-    s += '<path d="M700 650 q30 -30 60 0 M760 640 q30 -34 64 0 M820 630 q30 -34 64 0" stroke="#2a3630" stroke-width="5" fill="none" opacity=".8"/>'
-    s += '<path d="M870 560 C900 520 980 510 1040 540 C1090 560 1100 600 1080 624 C1020 640 940 640 880 610 Z" fill="#46564e"/><path d="M1000 612 Q1060 626 1084 612" stroke="#1e2a24" stroke-width="5" fill="none"/>'
-    s += '<circle cx="990" cy="566" r="12" fill="#e0d890"/><circle cx="992" cy="566" r="5" fill="#1a1a14"/><path d="M960 548 Q990 534 1020 548" stroke="#2a3630" stroke-width="7" fill="none"/>'
-    s += '<path d="M600 700 L1080 700" stroke="#6dff9a" stroke-width="8" opacity=".9"/>'
-    return s
+    lt = t - b[1]; c1, c2, c3 = ck(b, 1), ck(b, 2), ck(b, 3)
+    dv = ss((t - c1) / 1.4) if t > c1 else 0
+    s = sea(820, t) + turtle(t, 470, 990, .5, dive=dv * .45, lights=1.0) + water_over(1010, t, .62)
+    if dv > 0:   # крошечные люди бегут по куполу
+        for k in range(10):
+            x = 470 + (-280 + k * 60 + 30 * math.sin(lt * 3 + k)) ; y = 990 + dome_y((x - 470) / .5) * .5 + 900 * dv * .45 * .5
+            s += sil(x, y - 2, .05, ph=(lt * 2 + k / 10) % 1, run=True)
+    s += f'<rect width="1080" height="1920" fill="#ff2a1a" opacity="{.16 * (1 + math.sin(lt * 9)) * dv:.2f}"/>'
+    if t > c2:
+        s += f'<rect x="240" y="200" width="600" height="300" rx="30" fill="#14101a" opacity="{.8 * ap(t, c2):.2f}"/>'
+        s += big("ДЕНЬ 37 / 40", 330, 80, "#ffffff", ap(t, c2)) + big("−3 ДНЯ", 450, 100, "#ff5a3a", ap(t, c2 + .3))
+    if t > c3:
+        a = ap(t, c3)
+        s += f'<g opacity="{a:.2f}">{bell_svg(540, 1150, .9, 0)}<circle cx="540" cy="1250" r="170" fill="none" stroke="#e8443a" stroke-width="16"/><line x1="420" y1="1130" x2="660" y2="1370" stroke="#e8443a" stroke-width="16"/></g>'
+    return doc(cam(s, 1.0 + .05 * u, 5 * math.sin(lt * 23) * dv, 0), BG)
 
 
 def s_fire(t, u, b):
-    lt = t - b[1]
-    s = cached("fi", fire_static)
-    fl = 1 + .15 * math.sin(lt * 13) + .1 * math.sin(lt * 7.3)
-    a = ap(t, ck(b, 2) - .3, .6)
-    s += f'<defs><radialGradient id="fg8"><stop offset="0" stop-color="#ffd27a" stop-opacity=".95"/><stop offset=".4" stop-color="#ff8a2a" stop-opacity=".5"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient></defs>'
-    s += f'<g opacity="{.15 + .85 * a:.2f}"><circle cx="800" cy="650" r="{170 * fl:.0f}" fill="url(#fg8)"/><path d="M786 690 C776 650 {796 + 6 * math.sin(lt * 11):.0f} 636 {800 + 4 * math.sin(lt * 9):.0f} {612 - 14 * (fl - 1) * 4:.0f} C810 636 830 650 818 690 Z" fill="#ffe08a"/></g>'
-    s += cached("fi_hex", lambda: hexes(hy=700, hcam=6.0, zmin=2.4, zmax=30, R=2.4, seed=5))
-    s += f'<g transform="translate({-40 * u:.0f} 0)">{hero_back(310, 1130, 1.5)}</g>'
-    return doc(cam(s, 1.0 + .35 * ss(u), -160 * ss(u), 200 * ss(u)), BG)
+    lt = t - b[1]; c1, c2 = ck(b, 1), ck(b, 2)
+    if t < c2 + 1.2:
+        k = ss((t - b[1]) / (c1 - b[1] + .6))
+        s = sea(820, t) + turtle(t, 470, 990, .5, lights=1.0) + water_over(1010, t)
+        hx, hy = 470 + 820 * .5 + 30, 990 - 70 * .5 - 30   # голова
+        if t > c1:   # запретный шов вокруг шеи
+            p = .5 + .5 * math.sin((t - c1) * 6)
+            s += f'<ellipse cx="{470 + 380:.0f}" cy="{990 - 20:.0f}" rx="22" ry="44" fill="none" stroke="{LICH}" stroke-width="{6 + 6 * p:.0f}" opacity=".9" filter="url(#b6)"/>'
+            s += f'<ellipse cx="{470 + 380:.0f}" cy="{990 - 20:.0f}" rx="22" ry="44" fill="none" stroke="#e8fff0" stroke-width="3"/>'
+        if t > c2 - .2:
+            f = ap(t, c2 - .2, .5); fl = 1 + .2 * math.sin(lt * 13) + .1 * math.sin(lt * 7.3)
+            fx, fy = 470 + 410, 990 - 98
+            s += (f'<circle cx="{fx}" cy="{fy}" r="{70 * fl * f:.0f}" fill="#ff9a3a" opacity=".55" filter="url(#b14)"/>'
+                  f'<path d="M{fx - 14} {fy + 6} C{fx - 20} {fy - 10} {fx - 4 + 4 * math.sin(lt * 11):.0f} {fy - 22} {fx:.0f} {fy - 44 * fl * f:.0f} C{fx + 6} {fy - 20} {fx + 20} {fy - 8} {fx + 14} {fy + 6} Z" fill="#ff8a2a"/>'
+                  f'<path d="M{fx - 7} {fy + 6} C{fx - 10} {fy - 4} {fx - 2} {fy - 12} {fx:.0f} {fy - 26 * fl * f:.0f} C{fx + 3} {fy - 12} {fx + 10} {fy - 4} {fx + 7} {fy + 6} Z" fill="#ffe08a"/>')
+        tx, ty = 470 + 400, 990 - 70
+        z = 1 + 3.2 * k
+        return doc(f'<g transform="translate(540 960) scale({z:.3f}) translate({-(540 + (tx - 540) * k):.0f} {-(960 + (ty - 960) * k):.0f})">{s}</g>', BG)
+    # Мирон на краю панциря смотрит на огонь, свет на лице
+    k = t - c2 - 1.2; fl = 1 + .15 * math.sin(lt * 13)
+    s = '<defs><linearGradient id="nt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1828"/><stop offset="1" stop-color="#6a3040"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#nt)"/>'
+    s += f'<circle cx="980" cy="640" r="{220 * fl:.0f}" fill="#ff8a2a" opacity=".35" filter="url(#b14)"/><circle cx="980" cy="640" r="18" fill="#ffe08a"/>'
+    s += closeup(HERO, 420, 900, 2.6, face="worried", up=4)
+    s += f'<rect x="420" width="660" height="1920" fill="#ff8a2a" opacity="{.12 * fl:.2f}"/>'
+    return doc(cam(s, 1.0 + .06 * ss(k / 2), 0, 0), BG)
 
 
 SC = {"hook": s_hook, "miron": s_miron, "scale": s_scale, "ocean": s_ocean, "dive": s_dive, "bell": s_bell, "well": s_well,
