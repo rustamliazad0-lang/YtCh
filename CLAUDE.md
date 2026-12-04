@@ -70,6 +70,7 @@
 | Куда двигаем сюжет: Бункер 3-10, Остров 1-5, пробные рубрики (2026-11-29) | `series/roadmap-2026-11-29.md` |
 | Герой новых историй: внешность по фото владельца, рисунок и лист | `series/hero.md`, `series/hero/` |
 | Библия владельца по аниме The Promised Neverland (сюжет, персонажи, мир, стандарт кадров), получена 2026-12-04 | `series/neverland/00_MASTER_BIBLE.md` |
+| Замена имён героев и мест из Neverland на похожие (на утверждение) | `series/neverland/01_RENAMES.md` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
