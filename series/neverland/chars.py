@@ -67,22 +67,7 @@ def head(c, view, emo="спокойствие"):
     sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL)); hc, hl = c["hair"], c["hair_l"]; st = c["style"]
     back, front, o = "", "", ""
     hol = mixc(hc, "#000000", .24)
-    # волосы позади лица
-    if st == "afro":
-        cx = {"front": 0, "three": -3, "side": -8, "back": 0}[view]
-        back += f'<ellipse cx="{cx}" cy="-8" rx="45" ry="47" fill="{hc}"/>'
-        for a in range(0, 360, 30):
-            back += f'<circle cx="{cx + 43 * math.cos(math.radians(a)):.0f}" cy="{-8 + 45 * math.sin(math.radians(a)):.0f}" r="10" fill="{hc}"/>'
-    if st == "short" and view == "back" and c.get("ahoge"):
-        pass
-    if st == "bob":
-        back += "M-41 -6 C-46 -40 -22 -54 0 -54 C22 -54 46 -40 41 -6 L40 34 C28 40 -28 40 -40 34 Z" if view in ("front", "back") else ""
-        back = f'<path d="{back}" fill="{hc}" stroke="{hol}" stroke-width="1.5"/>' if view in ("front", "back") else (
-            f'<path d="M-40 -6 C-46 -40 -22 -54 6 -54 C30 -54 42 -40 38 -6 L{-30 if view == "three" else -36} 36 C-26 40 -34 38 -40 34 Z" fill="{hc}" stroke="{hol}" stroke-width="1.5"/>')
-    if st == "bun":
-        bx, by = {"front": (-30, -36), "three": (-36, -30), "side": (-38, -22), "back": (-8, -36)}[view]
-        back += f'<circle cx="{bx}" cy="{by}" r="19" fill="{hc}" stroke="{hol}" stroke-width="1.5"/><circle cx="{bx - 4}" cy="{by - 5}" r="7" fill="{hl}" opacity=".6"/>'
-    o += back
+    o += hair_layer(c, view, back=True)
     # лицо
     if view == "front":
         o += f'<circle cx="-33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/><circle cx="33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/>'
@@ -126,75 +111,183 @@ def head(c, view, emo="спокойствие"):
             o += f'<circle cx="0" cy="{ey}" r="11" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><circle cx="21" cy="{ey}" r="9" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><path d="M11 {ey} L12 {ey}" stroke="{gc}" stroke-width="1.7"/><path d="M-11 {ey} L-24 {ey - 1}" stroke="{gc}" stroke-width="1.5"/>'
         else:
             o += f'<circle cx="15" cy="{ey}" r="10" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><path d="M5 {ey} L-8 {ey - 1}" stroke="{gc}" stroke-width="1.5"/>'
-    # волосы спереди: одна мягкая масса с неровным краем (как на образце) и чёлка прядями
-    o += hair_mass(c, view, hol)
-    # блик на волосах
-    o += f'<path d="M-18 -44 C-6 -50 10 -48 18 -42" stroke="{hl}" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".7"/>'
+    o += hair_layer(c, view, back=False)
     return o
 
 
-HS = {   # R, число прядей по контуру, их высота, острые ли кончики, чёлка (число прядей, длина)
-    "short": (41, 9, 7, False, (5, 10)), "spiky": (41, 8, 10, False, (4, 14)), "spiky_dark": (41, 9, 9, True, (5, 11)),
-    "sweep": (40, 7, 9, True, (4, 10)), "spiky_small": (40, 8, 10, True, (5, 11)), "bun": (40, 0, 0, False, (0, 0)),
-    "bob": (41, 0, 0, False, (6, 6)), "afro": (0, 0, 0, False, (0, 0)),
+# ---------- волосы: одна цельная масса на голове, пряди свисают вниз (по силе тяжести), чёлка зубцами вниз ----------
+def _q(a, b, bend):
+    """Кривая от a к b, изогнутая на bend по нормали."""
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2; dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1
+    return f"Q{mx - dy / L * bend:.1f} {my + dx / L * bend:.1f} {b[0]:.1f} {b[1]:.1f}"
+
+
+def _ell(cx, cy, rx, ry, a):
+    return (cx + rx * math.cos(math.radians(a)), cy - ry * math.sin(math.radians(a)))
+
+
+def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky):
+    """Край причёски по дуге от a0 к a1. Пучки на боках свисают вниз, на макушке смотрят вверх-наружу."""
+    o = ""; prev = _ell(cx, cy, rx, ry, a0); step = (a1 - a0) / n; h = math.radians(abs(step) / 2)
+    for k in range(n):
+        aa = a0 + step * (k + 1); am = a0 + step * (k + .5)
+        nxt = _ell(cx, cy, rx, ry, aa)
+        if amp <= 0:                     # гладкая дуга
+            mid = _ell(cx, cy, rx / math.cos(h), ry / math.cos(h), am)
+            o += f"Q{mid[0]:.1f} {mid[1]:.1f} {nxt[0]:.1f} {nxt[1]:.1f}"
+        elif spiky:
+            side = max(-1.0, min(1.0, (am - 90) / 70))      # -1 правый бок, +1 левый бок, 0 макушка
+            ta = am + side * abs(step) * droop / 60          # кончик смещён вниз по контуру
+            a_ = amp * (.75 + .25 * abs(side))
+            tip = _ell(cx, cy, rx + a_, ry + a_, ta)
+            lead = 1 if (ta - am) * (1 if step > 0 else -1) > 0 else -1
+            o += _q(prev, tip, -a_ * .3 * lead) + _q(tip, nxt, -a_ * .12 * lead)
+        else:
+            mid = _ell(cx, cy, rx / math.cos(h) + amp * 1.4, ry / math.cos(h) + amp * 1.4, am)
+            o += f"Q{mid[0]:.1f} {mid[1]:.1f} {nxt[0]:.1f} {nxt[1]:.1f}"
+        prev = nxt
+    return o
+
+
+def _bangs(pts, notch, bend):
+    """Чёлка справа налево: зубцы pts [(x, y)] вниз, между ними выемки на высоте notch."""
+    o = ""; pr = None
+    for k, (x, y) in enumerate(reversed(pts)):
+        if pr is not None:
+            nx_ = (pr[0] + x) / 2; o += _q(pr, (nx_, notch), bend) + _q((nx_, notch), (x, y), bend)
+        else:
+            o += f"L{x:.1f} {y:.1f}"
+        pr = (x, y)
+    return o
+
+
+HAIR = {
+    # R, верх, бок до y, пучков, высота пучка, свисание, острые?, зубцы чёлки, высота выемок
+    "Эмма": dict(R=42, top=50, side=16, n=11, amp=5, droop=0, spiky=False, bangs=[(-28, -6), (-14, -4), (0, -8), (14, -3), (27, -7)], notch=-24, bend=-2, ahoge=True),
+    "Норман": dict(R=41, top=48, side=10, n=9, amp=7, droop=40, spiky=True, bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
+    "Рэй": dict(R=42, top=49, side=8, n=9, amp=11, droop=55, spiky=True, bangs=[(-28, -6), (-15, 4), (-2, -4), (12, -8), (26, -12)], notch=-25, bend=-3),
+    "Дон": dict(R=41, top=48, side=4, n=8, amp=9, droop=45, spiky=True, bangs=[(-24, -14), (-10, -12), (4, -15), (18, -13), (28, -17)], notch=-28, bend=-2),
+    "Фил": dict(R=41, top=48, side=8, n=9, amp=10, droop=50, spiky=True, bangs=[(-27, -8), (-14, -2), (0, -7), (13, -4), (26, -10)], notch=-25, bend=-3),
+    "Джильда": dict(R=43, top=50, side=32, n=6, amp=0, droop=0, spiky=False, bangs=[(-30, -12), (-15, -10), (0, -10), (15, -10), (30, -12)], notch=-13, bend=0, bob=True),
+    "Изабелла": dict(R=41, top=48, side=14, n=6, amp=0, droop=0, spiky=False, bangs=None, notch=0, bend=0, bun=True),
+    "Кроне": dict(afro=True),
 }
 
 
-def hair_mass(c, view, hol):
-    st = c["style"]; hc = c["hair"]
-    if st == "afro":
-        cx = {"front": 0, "three": 1, "side": -2, "back": 0}[view]; o = ""
-        if view != "back":
-            for a in range(205, 340, 22):
-                o += f'<circle cx="{cx + 34 * math.cos(math.radians(a)):.0f}" cy="{-4 + 40 * math.sin(math.radians(a)):.0f}" r="10" fill="{hc}"/>'
-        return o
-    R, n, amp, sharp, (nb, lb) = HS[st]
-    cx = {"front": 0, "three": 3, "side": 0, "back": 0}[view]
-    a0, a1 = {"front": (194, -14), "three": (200, -12), "side": (212, -2), "back": (210, -30)}[view]
-    ry = R * 1.02
-    def P(a, r):
-        return (cx + r * math.cos(math.radians(a)) - (5 if view == "side" and 90 < a % 360 < 270 else 0), -6 - ry / R * r * math.sin(math.radians(a)))
-    pts = []
-    m = n * 2 if n else 24
-    for k in range(m + 1):
-        a = a0 + (a1 - a0) * k / m
-        r = R + (amp if (k % 2 and n) else 0) * (1 if 25 < a < 155 or view == "back" else .6)
-        pts.append(P(a, r))
-    d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}"
-    for k in range(1, len(pts)):
-        if sharp or k % 2 == 0 or not n:
-            d += f" L{pts[k][0]:.1f} {pts[k][1]:.1f}"
+def _front_path(H):
+    R, top, sd = H["R"], H["top"], H["side"]; cx, cy = 0, -8
+    o = f"M{-R + 1} {sd}"
+    if H.get("bob"):
+        o += f"L{-R - 1} {sd - 20} "
+    o += _rim(cx, cy, R, top - 8, 195 if not H.get("bob") else 180, -15 if not H.get("bob") else 0, H["n"], H["amp"], H["droop"], H["spiky"])
+    if H.get("bob"):
+        o += f"L{R + 1} {sd}"
+    else:
+        o += f"L{R - 1} {sd}"
+    if H.get("bob"):        # прямые боковые занавески, прямая чёлка
+        o += f"L{R - 11} {sd} L{R - 12} -8 " + _bangs(H["bangs"], H["notch"], 0) + f" L{-R + 12} -8 L{-R + 11} {sd} Z"
+    elif H.get("bun"):      # пробор по центру, две гладкие пряди к вискам
+        o += f"Q{R - 4} -6 {R - 9} -14 Q22 -36 0 -40 Q-22 -36 {-R + 9} -14 Q{-R + 4} -6 {-R + 1} {sd} Z"
+    else:
+        o += f"Q{R - 7} {sd - 12} {R - 10} -14 " + _bangs(H["bangs"], H["notch"], H["bend"]) + f" Q{-R + 7} {sd - 12} {-R + 1} {sd} Z"
+    return o
+
+
+def _side_path(H):
+    R, top = H["R"], H["top"]; cx, cy = -6, -9; ry = top - 8
+    F = _ell(cx, cy, R, ry, 42); Fs = f"{F[0]:.1f} {F[1]:.1f}"
+    if H.get("bob"):
+        return f"M{Fs} " + _rim(cx, cy, R, ry, 42, 190, 6, 0, 0, False) + " L-47 32 L0 32 L1 -10 Q16 -12 31 -11 Q32 -22 " + Fs + " Z"
+    nape = _ell(cx, cy, R, ry, 230)
+    o = f"M{Fs} " + _rim(cx, cy, R, ry, 42, 230, max(5, H["n"] - 2), H["amp"], H["droop"], H["spiky"])
+    o += f" Q{nape[0] + 6:.1f} {nape[1] + 4:.1f} -15 14 Q-11 -6 6 -18"
+    if H.get("bun"):
+        return o + f" Q22 -26 {Fs} Z"
+    t1, t2 = H["bangs"][-2][1], H["bangs"][-1][1]
+    return o + " " + _q((6, -18), (21, t1 - 2), -2) + " " + _q((21, t1 - 2), (25, H["notch"]), -1) + " " + _q((25, H["notch"]), (33, t2 - 2), -2) + f" Q34 -24 {Fs} Z"
+
+
+def _back_path(H):
+    R, top, sd = H["R"], H["top"], H["side"]; cx, cy = 0, -8
+    a0, a1 = (180, 0) if H.get("bob") else (200, -20)
+    st = _ell(cx, cy, R, top - 8, a0)
+    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, a0, a1, H["n"] + 2, H["amp"], H["droop"], H["spiky"])
+    if H.get("bob"):
+        return o + f" L{R + 1} 32 Q0 36 {-R - 1} 32 Z"
+    if H.get("bun"):
+        return o + f" Q{R - 6} 22 0 24 Q{-R + 6} 22 {st[0]:.1f} {st[1]:.1f} Z"
+    xs = [R - 10 - k * (2 * R - 20) / 5 for k in range(6)]
+    o += f" L{R - 6} 14"
+    for k, x in enumerate(xs):
+        o += _q((x + 4, 12), (x - 3, 24 + (3 if k % 2 else 0)), -2) + _q((x - 3, 24 + (3 if k % 2 else 0)), (x - 8, 12), -1)
+    return o + " Z"
+
+
+def hair_layer(c, view, back):
+    name = [k for k, v in CH.items() if v is c][0]; H = HAIR[name]
+    hc, hl = c["hair"], c["hair_l"]; hol = mixc(hc, "#000000", .28); hsh = mixc(hc, "#000000", .12)
+    if H.get("afro"):
+        if not back and view == "back":
+            pts = [(44 * math.cos(math.radians(a)), -6 + 46 * math.sin(math.radians(a)), 12 + (a % 40) / 10) for a in range(0, 360, 30)]
+            circ = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>' for x, y, r in pts)
+            core = '<ellipse cx="0" cy="-6" rx="42" ry="44"/>'
+            return f'<g fill="{hol}" stroke="{hol}" stroke-width="2.4">{core}{circ}</g><g fill="{hc}">{core}{circ}</g>' + "".join(f'<path d="M{x - r * .5:.1f} {y - r * .2:.1f} q{r * .5:.1f} {-r * .5:.1f} {r:.1f} 0" stroke="{hl}" stroke-width="2" fill="none" opacity=".5"/>' for x, y, r in pts[::2])
+        if not back and view == "side":
+            pts = [(-6 + 34 * math.cos(math.radians(a)), -8 + 38 * math.sin(math.radians(a)), 11 + (a % 40) / 10) for a in range(95, 275, 20)]
+            pts += [(4 + 22 * math.cos(math.radians(a)), -12 + 30 * math.sin(math.radians(a)), 9) for a in range(240, 300, 20)]
+            circ = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>' for x, y, r in pts)
+            core = '<path d="M-38 -8 C-38 -40 -4 -50 14 -42 Q-4 -20 -12 6 Q-14 24 -24 30 C-34 26 -38 12 -38 -8 Z"/>'
+            return f'<g fill="{hol}" stroke="{hol}" stroke-width="2.4">{core}{circ}</g><g fill="{hc}">{core}{circ}</g>'
+        cx = {"front": 0, "three": -3, "side": -8, "back": 0}[view]; o = ""
+        pts = []
+        if back:
+            for a in range(0, 360, 24):
+                rr = 45 + 3 * math.sin(a * 3)
+                pts.append((cx + rr * math.cos(math.radians(a)), -8 + rr * 1.04 * math.sin(math.radians(a)), 11 + (a % 48) / 12))
+            core = f'<ellipse cx="{cx}" cy="-8" rx="44" ry="46"/>'
         else:
-            nx = pts[k + 1] if k + 1 < len(pts) else pts[k]
-            d += f" Q{pts[k][0]:.1f} {pts[k][1]:.1f} {nx[0]:.1f} {nx[1]:.1f}"
-    if view == "back":   # затылок: волосы закрывают голову до шеи, нижний край прядями
-        bot = 22 if st != "bob" else 36
-        for k in range(7):
-            x = R - 2 * R * k / 6; y = bot + (6 if k % 2 else 0) * (0 if st in ("bun", "bob") else 1)
-            d += f" L{cx + x * .95:.1f} {y:.1f}"
-        return f'<path d="{d} Z" fill="{hc}" stroke="{hol}" stroke-width="1.2" stroke-linejoin="round"/>'
-    # чёлка: от правого края лба к левому, кончики прядей вниз
-    lx, rx = {"front": (-34, 34), "three": (-28, 38), "side": (-6, 34)}[view]
-    side_y = {"front": 8, "three": 6, "side": -4}[view]
-    if st == "bob":
-        side_y = 34
-    d += f" L{cx + rx:.1f} {side_y}"
-    if nb:
-        for k in range(nb * 2 + 1):
-            x = rx - (rx - lx) * k / (nb * 2)
-            base = -22 + 6 * abs(k / (nb * 2) - .5) * 2
-            y = base + (lb if k % 2 else 0)
-            if st == "bob":
-                y = -12
-            d += f" L{cx + x:.1f} {y:.1f}"
-    else:   # гладкая причёска с пробором
-        d += f" Q{cx + rx * .6:.1f} -30 {cx + (lx + rx) / 2 + 6:.1f} -36 Q{cx + lx * .6:.1f} -30 {cx + lx:.1f} -6"
-    d += f" L{cx + lx:.1f} {side_y}"
-    o = f'<path d="{d} Z" fill="{hc}" stroke="{hol}" stroke-width="1.2" stroke-linejoin="round"/>'
-    if st == "short" and c.get("ahoge"):
-        ax = cx + 2
-        o += f'<path d="M{ax} -48 C{ax - 4} -66 {ax + 16} -74 {ax + 22} -60 C{ax + 26} -50 {ax + 10} -50 {ax + 13} -58" stroke="{hol}" stroke-width="6" fill="none" stroke-linecap="round"/>'
-        o += f'<path d="M{ax} -48 C{ax - 4} -66 {ax + 16} -74 {ax + 22} -60 C{ax + 26} -50 {ax + 10} -50 {ax + 13} -58" stroke="{hc}" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
+            for a in range(200, 345, 18):
+                pts.append((cx + 3 + 33 * math.cos(math.radians(a)), -6 + 38 * math.sin(math.radians(a)), 9 + (a % 36) / 9))
+            core = ""
+        circ = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>' for x, y, r in pts)
+        o += f'<g fill="{hol}" stroke="{hol}" stroke-width="2.4">{core}{circ}</g><g fill="{hc}">{core}{circ}</g>'
+        if back:
+            o += "".join(f'<path d="M{x - r * .5:.1f} {y - r * .2:.1f} q{r * .5:.1f} {-r * .5:.1f} {r:.1f} 0" stroke="{hl}" stroke-width="2" fill="none" opacity=".5"/>' for x, y, r in pts[::2])
+        return o
+    tf = {"front": "", "three": "translate(4 0) scale(.95 1)", "side": "", "back": ""}[view]
+    st = f'fill="{hc}" stroke="{hol}" stroke-width="1.8" stroke-linejoin="round"'
+    o = ""
+    if back:   # тень волос позади лица: даёт объём, видна между прядями и под бобом
+        if view == "front" or view == "three":
+            R = H["R"]; sd = H["side"]
+            o += f'<path d="M{-R + 5} {sd - 6} C{-R - 1} -40 -20 -50 0 -50 C20 -50 {R + 1} -40 {R - 5} {sd - 6} Z" fill="{hsh}" transform="{tf}"/>'
+        if H.get("bun"):
+            bx, by = {"front": (-38, 2), "three": (-40, 0), "side": (-44, -4), "back": (34, 4)}[view]
+            o += f'<circle cx="{bx}" cy="{by}" r="16" {st}/><path d="M{bx - 9} {by - 4} Q{bx} {by - 12} {bx + 9} {by - 4}" stroke="{hol}" stroke-width="1.1" fill="none" opacity=".5"/>'
+        return o
+    if view == "back":
+        d = _back_path(H)
+    elif view == "side":
+        d = _side_path(H)
+    else:
+        d = _front_path(H)
+    o += f'<path d="{d}" {st} transform="{tf}"/>'
+    # тонкие линии прядей от макушки к выемкам чёлки
+    if view in ("front", "three") and H.get("bangs") and not H.get("bob"):
+        bs = H["bangs"]
+        for k in range(len(bs) - 1):
+            nx_ = (bs[k][0] + bs[k + 1][0]) / 2
+            o += f'<path d="M{nx_ * .55:.1f} -40 Q{nx_ * .9:.1f} -34 {nx_:.1f} {H["notch"] - 1}" stroke="{hol}" stroke-width="1" fill="none" opacity=".45" transform="{tf}"/>'
+    if view == "back":
+        o += f'<path d="M0 -48 Q-4 -20 -2 10 M-20 -40 Q-26 -10 -24 14 M20 -40 Q26 -10 24 14" stroke="{hol}" stroke-width="1" fill="none" opacity=".35"/>'
+    # мягкий блик
+    if view != "back":
+        hd = {"front": "M-26 -36 Q0 -48 26 -36", "three": "M-22 -36 Q2 -48 28 -36", "side": "M-30 -30 Q-8 -48 18 -40"}[view]
+        o += f'<path d="{hd}" stroke="{hl}" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".5" transform="{tf}"/>'
+    if H.get("ahoge"):
+        ax = {"front": 2, "three": 6, "side": 0, "back": 0}[view]
+        cd = f"M{ax} -48 C{ax - 2} -62 {ax + 12} -70 {ax + 18} -60 C{ax + 22} -52 {ax + 10} -50 {ax + 11} -57"
+        o += f'<path d="{cd}" stroke="{hol}" stroke-width="5.4" fill="none" stroke-linecap="round"/><path d="{cd}" stroke="{hc}" stroke-width="3" fill="none" stroke-linecap="round"/>'
     return o
 
 
@@ -204,12 +297,33 @@ def limb(p1, p2, w, fill, ol):
             f'<path d="{d}" stroke="{fill}" stroke-width="{w}" stroke-linecap="round" fill="none"/>')
 
 
-def poly(pts, fill, ol, sw=1.6):
-    return f'<path d="M{" L".join(f"{x:.1f} {y:.1f}" for x, y in pts)} Z" fill="{fill}" stroke="{ol}" stroke-width="{sw}" stroke-linejoin="round"/>'
+def _rounded(pts, r=7):
+    """Замкнутый контур со скруглёнными углами (мягкие формы как на листе-образце)."""
+    n = len(pts); o = ""
+    for k in range(n):
+        p0, p1, p2 = pts[k - 1], pts[k], pts[(k + 1) % n]
+        def cut(a, b):
+            L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; t = min(r, L * .45) / L
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        a = cut(p1, p0); b = cut(p1, p2)
+        o += (f"M{a[0]:.1f} {a[1]:.1f}" if k == 0 else f" L{a[0]:.1f} {a[1]:.1f}") + f" Q{p1[0]:.1f} {p1[1]:.1f} {b[0]:.1f} {b[1]:.1f}"
+    return o + " Z"
 
 
-def shade(pts, mid, fill, op=.9):
-    return f'<path d="M{" L".join(f"{max(x, mid):.1f} {y:.1f}" for x, y in pts)} Z" fill="{fill}" opacity="{op}"/>'
+def arm(sh, el, wr, w1, w2, f1, f2, ol):
+    """Рука одним контуром: плечо, локоть, запястье без шва на сгибе."""
+    d = f"M{sh[0]:.1f} {sh[1]:.1f} L{el[0]:.1f} {el[1]:.1f} L{wr[0]:.1f} {wr[1]:.1f}"
+    return (f'<path d="{d}" stroke="{ol}" stroke-width="{w1 + 2.8}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+            f'<path d="M{sh[0]:.1f} {sh[1]:.1f} L{el[0]:.1f} {el[1]:.1f}" stroke="{f1}" stroke-width="{w1}" stroke-linecap="round" fill="none"/>'
+            f'<path d="M{el[0]:.1f} {el[1]:.1f} L{wr[0]:.1f} {wr[1]:.1f}" stroke="{f2}" stroke-width="{w2}" stroke-linecap="round" fill="none"/>')
+
+
+def poly(pts, fill, ol, sw=1.6, r=7):
+    return f'<path d="{_rounded(pts, r)}" fill="{fill}" stroke="{ol}" stroke-width="{sw}" stroke-linejoin="round"/>'
+
+
+def shade(pts, mid, fill, op=.9, r=7):
+    return f'<path d="{_rounded([(max(x, mid), y) for x, y in pts], r)}" fill="{fill}" opacity="{op}"/>'
 
 
 def body(c, view):
@@ -224,7 +338,7 @@ def body(c, view):
     def leg(x, depth_shade=False):
         r = ""
         if out == "pants":
-            r += limb((x, hip), (x, -16), 15, WHITE_S if depth_shade else WHITE, WHITE_OL)
+            r += limb((x, hip), (x, -16), 17, WHITE_S if depth_shade else WHITE, WHITE_OL)
         elif out == "shorts":
             r += limb((x, -96), (x, -16), 13, sks if depth_shade else sk, skol)
             r += limb((x, hip), (x, -92), 17, WHITE_S if depth_shade else WHITE, WHITE_OL)
@@ -240,7 +354,7 @@ def body(c, view):
         return f'<path d="M{x - 8} -20 L{x + 8} -20 L{x + 9} -14 C{x + L} -12 {x + L + 2} -2 {x + L - 2} 0 L{x - 9} 0 Z" fill="{col}" stroke="#5a381f" stroke-width="1.2" stroke-linejoin="round"/>'
     o += f'<ellipse cx="{off}" cy="2" rx="{44 * max(sx, .7)}" ry="7" fill="#e9d8c8" opacity=".6"/>'
     if view in ("front", "back"):
-        xs = (-10, 10)
+        xs = (-11, 11)
         if not full:
             for x in xs:
                 o += leg(x) + boot(x, 1)
@@ -251,7 +365,7 @@ def body(c, view):
         if not full:
             o += leg(5, True) + boot(5, 1, True) + leg(-5) + boot(-5, 1)
     # корпус
-    shw = 22 * sx; waw = 19 * sx
+    shw = 27 * sx; waw = 24 * sx
     if out in ("pants", "shorts"):
         hem = -116 if out == "pants" else -108
         pts = [(off - shw, sh_y), (off + shw, sh_y), (off + waw + 3, hem), (off - waw - 3, hem)]
@@ -282,12 +396,12 @@ def body(c, view):
     # руки
     if view in ("front", "back"):
         for sg in (-1, 1):
-            sh = (sg * (shw + 1), -199); el = (sg * (shw + 5), -158); wr = (sg * (shw + 3), -118)
-            o += limb(sh, el, 12, gar, garol) + limb(el, wr, 11, gars if sg > 0 else gar, garol)
+            sh = (sg * (shw - 2), -197); el = (sg * (shw + 3), -158); wr = (sg * (shw + 2), -120)
+            o += arm(sh, el, wr, 15, 14, gar, gars if sg > 0 else gar, garol)
             o += f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
     elif view == "three":
-        sh = (off + 14, -199); el = (off + 17, -158); wr = (off + 16, -118)       # дальняя рука
-        o += limb(sh, el, 13, gars, garol) + limb(el, wr, 12, gars, garol)
+        sh = (off + 16, -197); el = (off + 19, -158); wr = (off + 18, -120)       # дальняя рука
+        o += arm(sh, el, wr, 15, 14, gars, gars, garol)
         o += f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="6.5" fill="{sks}" stroke="{skol}" stroke-width="1.3"/>'
     else:
         sh = (off, -199); el = (off + 4, -158); wr = (off + 7, -119)
@@ -299,12 +413,12 @@ def body_front_arm(c, view):
     out = c["out"]; sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL))
     gar, garol = (BLACK, BLACK_OL) if out == "mama" else (WHITE, WHITE_OL)
     if view == "three":
-        sh = (-17, -199); el = (-20, -158); wr = (-17, -118)
+        sh = (-17, -197); el = (-21, -158); wr = (-18, -120)
     elif view == "side":
         sh = (0, -199); el = (5, -158); wr = (9, -119)
     else:
         return ""
-    return (limb(sh, el, 12, gar, garol) + limb(el, wr, 11, gar, garol) +
+    return (arm(sh, el, wr, 15, 14, gar, gar, garol) +
             f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>')
 
 
