@@ -117,15 +117,20 @@ def sky_life(t, hy, seed=2, n_birds=9):
     return o
 
 
-def dome_folk(t, x, y, s, n=16, run=False, seed=7, dive=0.0):
-    """Крошечные люди на куполе: масштаб города относительно черепахи."""
+def dome_folk(t, n=16, run=False, seed=7, dive=0.0):
+    """Крошечные люди на куполе в координатах черепахи (рисуются внутри её группы, двигаются вместе с ней).
+    При нырке бегут и уходят вниз в колодцы: их обрезает поверхность панциря."""
     r = random.Random(seed); o = ""
+    clip = "M-900 -1200 L900 -1200 L900 " + " L".join(f"{x} {dome_y(x) - 2:.0f}" for x in range(700, -701, -20)) + " L-900 0 Z"
+    o += f'<defs><clipPath id="dmc"><path d="{clip}"/></clipPath></defs><g clip-path="url(#dmc)">'
     for k in range(n):
-        u = r.uniform(-560, 560); sp = (r.choice((-1, 1)) * (90 if run else 25))
+        u = r.uniform(-560, 560); sp = r.choice((-1, 1)) * (110 if run else 25)
+        thr = .04 + .3 * k / n; q = ss((dive - thr) / .12) if dive > 0 else 0
+        if q >= 1:
+            continue
         u = (u + t * sp + 600) % 1200 - 600
-        px = x + u * s; py = y + (dome_y(u) - 4) * s + 900 * dive * s
-        o += sil(px, py, .06 * s, ph=(t * (2.2 if run else 1.1) + k / n) % 1, run=run)
-    return o
+        o += sil(u, dome_y(u) - 4 + 40 * q, .04, ph=(t * (2.2 if run else 1.1) + k / n) % 1, run=run)
+    return o + '</g>'
 
 
 def foam(t, y, x0, x1):
@@ -140,9 +145,7 @@ def foam(t, y, x0, x1):
 def big_turtle(t, x=None, y=None, s=None, op=.62, people=True, run=False, dive=0.0, **kw):
     x = TX if x is None else x; y = TY if y is None else y; s = TS if s is None else s
     o = sea(HY, t) + sky_life(t, HY)
-    o += turtle(t, x, y, s, dive=dive, **kw)
-    if people:
-        o += dome_folk(t, x, y, s, run=run, dive=dive * .6)
+    o += turtle(t, x, y, s, dive=dive, extra=dome_folk(t, run=run, dive=dive) if people else "", **kw)
     o += water_over(y + 40 * s, t, op) + foam(t, y + 40 * s, x - 560 * s, x + 760 * s)
     return o
 
@@ -156,13 +159,19 @@ def side_scene(t, x, y, s, hy=820, **kw):
 def s_miron(t, u, b):
     lt = t - b[1]; t2 = ck(b, 2)
     if t < t2:   # Мирон идёт по плитам панциря к нам
-        s = cached("mh_sky", lambda: sea(700, 0)) + waves(700, t)
-        s += cached("mh_hex", lambda: hexes(hy=700, hcam=6.5, zmin=2.2, zmax=28, R=2.4, wells=True, seed=6))
-        for k in range(4):   # люди вдали идут по своим делам
-            ph = (lt * .8 + k * .25) % 1; xx = (150 + k * 260 + lt * (30 if k % 2 else -30)) % 1080
-            s += person(xx, 800 + k * 18, .22 + k * .02, dict(walk=ph), folk(k + 3), d=1 if k % 2 else -1)
+        C = Cam(540, 700, 900, 6.5)
+        s = cached("mh_sky", lambda: sea(700, 0)) + sky_life(t, 700) + waves(700, t)
+        s += cached("mh_town", lambda: town(C, 700, seed=6)[0])
+        r = random.Random(4); ppl = []
+        for q in range(9):   # прохожие идут по улице со скоростью шага
+            X = r.uniform(-TW + 1, TW - 1); Z0 = r.uniform(10, 45); dz = r.choice((-1, 1))
+            _, Z, ph = runner(lt, 0, 0, Z0, 0, dz, run=False)
+            ppl.append((Z, X, q, ph))
+        for Z, X, q, ph in sorted(ppl, key=lambda w: -w[0]):
+            s += C.man(X, Z, dict(walk=ph), folk(q + 3), d=1 if X < 0 else -1)
         k = (t - b[1]) / (t2 - b[1])
-        s += person(260 + 260 * k, 1560 + 20 * k, 1.35 + .35 * k, dict(walk=(lt * 1.1) % 1, face="calm"), HERO)
+        X, Z, ph = runner(lt, 0, -2.6, 6.0, .55, -1, run=False)
+        s += C.man(X, Z, dict(walk=ph, face="calm"), HERO)
         return doc(cam(s, 1.0 + .06 * k, -30 * k, 0), BG)
     # отъезд камеры: от города на макушке до всей черепахи сбоку
     k = ss((t - t2) / max(.5, b[2] - t2 - .2))
@@ -270,6 +279,57 @@ def tower(t, x, ground, s, ring_ph, ringer=None, shade="#3a2a28", rs=1.0):
     return o + '</g>'
 
 
+TW = 6.0          # полуширина улицы на панцире
+
+
+def mixc(c1, c2, t):
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
+def lid(C, X, Z):
+    x, y = C.p(X, 0, Z); rr = .95 * C.k(Z)
+    return (f'<ellipse cx="{x:.0f}" cy="{y + rr * .1:.0f}" rx="{rr * 1.02:.0f}" ry="{rr * .42:.0f}" fill="#2a2a30"/>'
+            f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{rr:.0f}" ry="{rr * .4:.0f}" fill="#8a8a86"/><ellipse cx="{x:.0f}" cy="{y - rr * .04:.0f}" rx="{rr * .7:.0f}" ry="{rr * .27:.0f}" fill="#a2a29c"/>'
+            f'<circle cx="{x:.0f}" cy="{y - rr * .05:.0f}" r="{max(2, rr * .08):.0f}" fill="#4a4a50"/>')
+
+
+def town(C, hy, seed=8, zmax=60):
+    """Улица города на панцире в перспективе: плиты, дома по обе стороны, у двери каждого дома свой колодец."""
+    r = random.Random(seed); hs = []; wells = []
+    for side in (-1, 1):
+        Z = 3.0
+        while Z < zmax:
+            w = r.uniform(6, 10); h = r.uniform(6, 10)
+            hs.append((side, Z, Z + w, h, r.choice(("#8a6a5a", "#7a5a4a", "#9a7a62", "#86625a", "#a08068")), r.random()))
+            wells.append((side * (TW - 1.4), Z + w / 2))
+            Z += w + r.choice((0, 0, 1.2))
+    o = hexes(hy=hy, hcam=C.h, zmin=2.2, zmax=zmax, R=2.4, seed=seed)
+    for X, Z in sorted(wells, key=lambda q: -q[1]):
+        o += lid(C, X, Z)
+    for side, z0, z1, h, col, v in sorted(hs, key=lambda q: -q[1]):
+        X = side * TW; fog = min(.75, (z0 / zmax) ** 1.2 * .75)
+        base = mixc(col, "#c8907a", fog); dark = mixc(base, "#1a0a10", .38); rr = random.Random(int(v * 1e6))
+        o += C.poly([(X, 0, z0), (X, h, z0), (X + side * 5, h, z0), (X + side * 5, 0, z0)], fill=dark)        # торец
+        o += C.poly([(X, 0, z0), (X, h, z0), (X, h, z1), (X, 0, z1)], fill=base)                           # фасад
+        o += C.poly([(X, h, z0 - .3), (X + side * 2.6, h + 2.4, z0 - .3), (X + side * 2.6, h + 2.4, z1 + .3), (X, h, z1 + .3)], fill=mixc("#4a3430", "#c8907a", fog))
+        o += C.poly([(X, 0, z0), (X, .6, z0), (X, .6, z1), (X, 0, z1)], fill=dark)                         # цоколь
+        zm = (z0 + z1) / 2
+        for fl in range(int((h - 1.2) // 2.6)):
+            y0 = 1.0 + fl * 2.6 + (.0 if fl else 1.4)
+            if y0 + 1.3 > h - .3:
+                break
+            zz = z0 + 1.0
+            while zz < z1 - 1.6:
+                if fl or abs(zz + .45 - zm) > 1.3:
+                    lit = rr.random() < .35
+                    o += C.poly([(X, y0, zz), (X, y0 + 1.3, zz), (X, y0 + 1.3, zz + .9), (X, y0, zz + .9)], fill="#ffd27a" if lit else mixc("#2a1a20", base, fog * .6))
+                    o += C.poly([(X, y0 - .12, zz - .1), (X, y0, zz - .1), (X, y0, zz + 1.0), (X, y0 - .12, zz + 1.0)], fill=mixc(base, "#ffffff", .2))
+                zz += 2.0
+        o += C.poly([(X, 0, zm - .6), (X, 2.1, zm - .6), (X, 2.1, zm + .6), (X, 0, zm + .6)], fill="#2a1a18")       # дверь
+    return o, wells
+
+
 BWELLS = []
 
 
@@ -278,19 +338,17 @@ def s_bell(t, u, b):
     tend = ck(b, 2) + .5 - b[1]
     n = min(11, int(lt / (tend / 11)) + 1); ph = (lt / (tend / 11)) % 1 if n < 11 else 0
     if t < t3:   # площадь в перспективе: люди бегут к колодцам со скоростью бега и прыгают внутрь
-        s = cached("bl_sky", lambda: sea(640, 0)) + sky_life(t, 640) + waves(640, t)
-        s += cached("bl_hex", lambda: hexes(hy=640, hcam=6.5, zmin=2.2, zmax=40, R=2.4, wells=True, seed=8, wl=BWELLS))
-        if not BWELLS:
-            hexes(hy=640, hcam=6.5, zmin=2.2, zmax=40, R=2.4, wells=True, seed=8, wl=BWELLS)
         C = Cam(540, 640, 900, 6.5)
-        tz = 22.0; tgx, tgy = C.p(5.5, 0, tz)
+        s = cached("bl_sky", lambda: sea(640, 0)) + sky_life(t, 640) + waves(640, t)
+        if not BWELLS:
+            BWELLS.extend(town(C, 640, seed=8)[1])
+        s += cached("bl_town", lambda: town(C, 640, seed=8)[0])
+        tz = 40.0; tgx, tgy = C.p(0, 0, tz)
         items = [(tz, "tower")]
         r = random.Random(3); t0 = b[1] + .2
-        for k in range(26):
-            wx, wz = BWELLS[k % len(BWELLS)]
-            if wz > 36:
-                continue
-            X0 = wx + r.uniform(-9, 9); Z0 = max(3.0, wz + r.uniform(-6, 9))
+        for k in range(28):   # каждый бежит к колодцу у своего дома
+            X0 = r.uniform(-TW + .8, TW - .8); Z0 = r.uniform(3.5, 34)
+            wx, wz = min(BWELLS, key=lambda w: (w[0] - X0) ** 2 + (w[1] - Z0) ** 2 * .5)
             dist = math.hypot(wx - X0, wz - Z0); st = t0 + r.uniform(0, 2.6)
             X, Z, rph = runner(t, st, X0, Z0, wx - X0, wz - Z0, run=True)
             run_t = dist / 5.0; drop = (t - st - run_t) / .35     # прыжок в колодец

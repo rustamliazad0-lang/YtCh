@@ -80,7 +80,7 @@ def head(x, y, t, s=1.0, blink=False, look=0.0):
     return o + '</g>'
 
 
-def turtle(t, x=540, y=900, s=1.0, dive=0.0, swim=1.0, city=True, lights=0.0, blink=False):
+def turtle(t, x=540, y=900, s=1.0, dive=0.0, swim=1.0, city=True, lights=0.0, blink=False, extra=""):
     """Вся черепаха сбоку, ватерлиния по y (экранные координаты). dive 0..1: опускает и наклоняет носом вниз."""
     st = math.sin(t * 1.4 * swim)
     bob = 10 * math.sin(t * 1.4) * (1 - dive)
@@ -90,7 +90,7 @@ def turtle(t, x=540, y=900, s=1.0, dive=0.0, swim=1.0, city=True, lights=0.0, bl
     o += flipper(420, 60, 30 - 34 * st, 640, 150, SKND)                   # передняя дальняя
     o += head(820, -70 + 6 * math.sin(t * 1.4 + 1), t, 1.0, blink)
     o += f'<path d="M560 40 C640 30 700 0 740 -20 L780 60 C720 80 640 90 560 90 Z" fill="{SKN}"/>'
-    o += shell(t, city=city, lights=lights)
+    o += shell(t, city=city, lights=lights) + extra
     o += flipper(-500, 60, 150 - 18 * st, 460, 120)                      # задняя ближняя
     o += flipper(360, 70, 40 + 34 * st, 700, 160)                        # передняя ближняя
     return o + '</g>'

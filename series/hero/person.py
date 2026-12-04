@@ -65,6 +65,36 @@ def head(c, look=0.0, up=0.0, face="calm", blink=False):
     return f'<g transform="rotate({-up * .6:.1f})">{o}</g>'
 
 
+def mix_(c1, c2, t):
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
+def hand(wr, ang, sk, skd, fist=False, far=False):
+    """Кисть сбоку (ладонь к телу, большой палец спереди), ось вдоль предплечья. Длина ~11% роста.
+    Расслабленная: ладонь, четыре пальца единой массой с лёгким изгибом к ладони и прорезями между ними, большой палец
+    отходит от основания ладони вперёд. Кулак: округлый блок, костяшки, большой палец поверх."""
+    o = f'<g transform="translate({wr[0]:.1f} {wr[1]:.1f}) rotate({-ang:.1f})">'
+    if fist:
+        o += f'<path d="M-11 0 L11 0 C16 8 19 18 18 28 C17 38 10 42 0 42 C-10 42 -16 36 -16 26 C-16 16 -14 8 -11 0 Z" fill="{sk}"/>'
+        for j in range(3):   # согнутые пальцы
+            o += f'<path d="M-15 {20 + j * 7} C-9 {22 + j * 7} -3 {22 + j * 7} 2 {20 + j * 7}" stroke="{skd}" stroke-width="2" fill="none" stroke-linecap="round"/>'
+        o += f'<path d="M6 6 C15 10 18 18 14 26 C11 30 5 28 4 22 Z" fill="{skd if not far else sk}" opacity=".9"/>'   # большой палец поверх
+        o += f'<path d="M-16 26 C-16 36 -10 42 0 42" stroke="{RIM}" stroke-width="2" fill="none" opacity=".55"/>'
+    else:
+        # ладонь: от запястья расширяется, ребро ладони сзади ровное
+        o += f'<path d="M-10 0 L10 0 C13 8 15 16 15 26 L-13 28 C-13 18 -12 8 -10 0 Z" fill="{sk}"/>'
+        # пальцы: длинная масса, кончики сужаются и чуть подогнуты к телу (вперёд по ходу оси)
+        o += (f'<path d="M-13 26 L15 25 C16 36 15 48 11 58 C9 63 4 63 3 58 C1 62 -4 62 -5 57 C-7 61 -12 60 -12 54 '
+              f'C-14 46 -14 36 -13 26 Z" fill="{sk}"/>')
+        o += f'<path d="M3 34 L3 56 M-5 33 L-5 54" stroke="{skd}" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>'
+        o += f'<path d="M-13 27 C-6 30 6 30 15 26" stroke="{skd}" stroke-width="1.6" fill="none" opacity=".6"/>'   # линия костяшек
+        # большой палец: от основания ладони вперёд и вниз, два сегмента
+        o += f'<path d="M9 6 C17 10 21 18 22 27 C23 33 19 36 16 33 C14 27 11 20 6 16 Z" fill="{skd}"/>'
+        o += f'<path d="M-13 28 C-14 40 -13 50 -12 56" stroke="{RIM}" stroke-width="2" fill="none" opacity=".55"/>'
+    return o + '</g>'
+
+
 def person(x, y, s=1.0, pose=None, c=None, d=1):
     """pose: walk (фаза 0..1 или None), run (bool), arms: ((плечо, локоть), (плечо, локоть)) в градусах от вертикали,
     face, up (взгляд вверх, градусы), lean (наклон корпуса), blink."""
@@ -92,21 +122,36 @@ def person(x, y, s=1.0, pose=None, c=None, d=1):
         r += f'<path d="M{an[0] - 16:.0f} {an[1] - 10:.0f} L{an[0] + 10:.0f} {an[1] - 12:.0f} C{an[0] + 34:.0f} {an[1] - 8:.0f} {an[0] + 38:.0f} {an[1] + 4:.0f} {an[0] + 32:.0f} {an[1] + 6:.0f} L{an[0] - 18:.0f} {an[1] + 6:.0f} Z" fill="{c["boot"]}" transform="rotate({-sa * .3:.1f} {an[0]:.0f} {an[1]:.0f})"/>'
         return r
     far_leg = legs[0]; near_leg = legs[1]
-    # руки
+    # руки: локоть сгибается только вперёд; при ходьбе рука почти прямая, при беге согнута под прямым углом
     if p["arms"] is None:
-        aa = -amp * (1.0 if run else 1.1) * sw if ph is not None else 4
-        arms = ((-aa, -70 if run else -10), (aa, -70 if run else -10)) if ph is not None else ((6, -6), (-4, -8))
+        if ph is not None:
+            aa = amp * (1.2 if run else 1.0) * sw
+            arms = ((-aa + 4, (85 if run else 12) + max(0, -aa) * .5), (aa + 4, (85 if run else 12) + max(0, aa) * .5))
+        else:
+            arms = ((4, 10), (2, 12))
     else:
         arms = p["arms"]
     tor = f'rotate({lean:.1f} {hip[0]} {hip[1]})'
-    sh_far = (10, hip[1] - 196); sh_near = (-14, hip[1] - 190)
+    sh_far = (12, hip[1] - 192); sh_near = (-12, hip[1] - 186)
     def arm(sh, a1, a2, far):
-        col = c["jacket_d"] if far else c["jacket"]
-        el = _pt(sh, a1, 100); wr = _pt(el, a1 + a2, 92)
-        r = _cap(sh, el, 22, 18, col) + _cap(el, wr, 18, 15, col)
-        hx, hy = _pt(wr, a1 + a2, 22)
-        r += f'<g transform="translate({wr[0]:.1f} {wr[1]:.1f}) rotate({-(a1 + a2):.1f})"><path d="M-12 -4 L12 -4 L13 26 C12 40 4 44 0 44 C-6 44 -13 38 -13 26 Z" fill="{c["skin_d"] if far else c["skin"]}"/>'
-        r += f'<path d="M-12 6 C-22 10 -22 22 -14 26 Z" fill="{c["skin_d"] if far else c["skin"]}"/></g>'
+        a2 = min(150, abs(a2))                       # анатомия: сгиб только в сторону ладони
+        col = c["jacket_d"] if far else c["jacket"]; dk = c["jacket_d"]
+        sk = c["skin_d"] if far else c["skin"]
+        el = _pt(sh, a1, 104); wr = _pt(el, a1 + a2, 94)
+        # трапеция к шее и дельта: плечо сидит на корпусе, а не приклеено шаром
+        r = ""
+        if not far:   # тёмная кромка: рука читается на фоне куртки того же цвета
+            r += _cap(sh, el, 26.5, 18.5, mix_(dk, "#000000", .25)) + _cap(el, wr, 19.5, 15.5, mix_(dk, "#000000", .25))
+        r += _cap((sh[0] + 14, sh[1] - 10), sh, 14, 25, col)
+        r += _cap(sh, el, 24, 16, col)                                   # плечо сужается к локтю
+        r += _cap(el, wr, 17, 13, col)                                   # предплечье толще у локтя
+        if not far:   # складки рукава на сгибе
+            ex, ey = el; ang = math.radians(a1 + a2 / 2)
+            for j in (-1, 1):
+                r += f'<path d="M{ex + j * 6 * math.cos(ang):.1f} {ey - j * 6 * math.sin(ang):.1f} l{8 * math.sin(ang):.1f} {8 * math.cos(ang):.1f}" stroke="{dk}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>'
+        cx, cy = _pt(el, a1 + a2, 82)
+        r += f'<g transform="translate({cx:.1f} {cy:.1f}) rotate({-(a1 + a2):.1f})"><rect x="-14" y="-3" width="28" height="15" rx="5" fill="{dk}"/></g>'   # манжета
+        r += hand(wr, a1 + a2, sk, c["skin_d"], fist=run or a2 > 70, far=far)
         return r
     o += leg(far_leg[1], far_leg[2], far_leg[3], True)
     body_far = arm(sh_far, arms[1][0], arms[1][1], True); body = ""
