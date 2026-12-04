@@ -13,3 +13,7 @@ series/dragon/vframes/
 series/turtle/vframes/
 series/dragon/video/
 series/turtle/video/
+series/neverland/vframes/*.svg
+series/neverland/video/*_seg*
+series/neverland/video/*_list.txt
+series/neverland/video/*_v.mp4

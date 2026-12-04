@@ -17,6 +17,7 @@ CH = {
     "Кроне": dict(hair="#2a2220", hair_l="#40342f", eye="#2a2a2a", out="mama", k=1.06, style="afro", skin=("#8c5c3e", "#764a30", "#5e3a24")),
     "Дон": dict(hair="#9a6a4a", hair_l="#b4866a", eye="#6a4630", out="shorts", k=.92, style="sweep"),
     "Джильда": dict(hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
+    "Конни": dict(hair="#c49a6c", hair_l="#dcb88e", eye="#6a5a48", out="dress", k=.8, style="bob"),
     "Фил": dict(hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
 }
 
@@ -166,6 +167,7 @@ HAIR = {
     "Норман": dict(R=41, top=48, side=10, n=9, amp=7, droop=40, spiky=True, bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
     "Рэй": dict(R=42, top=49, side=8, n=9, amp=11, droop=55, spiky=True, bangs=[(-28, -6), (-15, 4), (-2, -4), (12, -8), (26, -12)], notch=-25, bend=-3),
     "Дон": dict(R=41, top=48, side=4, n=8, amp=9, droop=45, spiky=True, bangs=[(-24, -14), (-10, -12), (4, -15), (18, -13), (28, -17)], notch=-28, bend=-2),
+    "Конни": dict(R=42, top=49, side=22, n=9, amp=3, droop=0, spiky=False, bangs=[(-27, -10), (-13, -7), (0, -10), (13, -7), (27, -10)], notch=-21, bend=-1),
     "Фил": dict(R=41, top=48, side=8, n=9, amp=10, droop=50, spiky=True, bangs=[(-27, -8), (-14, -2), (0, -7), (13, -4), (26, -10)], notch=-25, bend=-3),
     "Джильда": dict(R=43, top=50, side=32, n=6, amp=0, droop=0, spiky=False, bangs=[(-30, -12), (-15, -10), (0, -10), (15, -10), (30, -12)], notch=-13, bend=0, bob=True),
     "Изабелла": dict(R=41, top=48, side=14, n=6, amp=0, droop=0, spiky=False, bangs=None, notch=0, bend=0, bun=True),
@@ -352,7 +354,7 @@ def shade(pts, mid, fill, op=.9, r=7):
     return f'<path d="{_rounded([(max(x, mid), y) for x, y in pts], r)}" fill="{fill}" opacity="{op}"/>'
 
 
-def body(c, view):
+def body(c, view, pose=None):
     o = ""; out = c["out"]; sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL))
     full = out == "mama"
     gar, gars, garol = (BLACK, BLACK_S, BLACK_OL) if full else (WHITE, WHITE_S, WHITE_OL)
@@ -379,7 +381,9 @@ def body(c, view):
         L = 24 if view == "side" else 20
         return f'<path d="M{x - 8} -20 L{x + 8} -20 L{x + 9} -14 C{x + L} -12 {x + L + 2} -2 {x + L - 2} 0 L{x - 9} 0 Z" fill="{col}" stroke="#5a381f" stroke-width="1.2" stroke-linejoin="round"/>'
     o += f'<ellipse cx="{off}" cy="2" rx="{44 * max(sx, .7)}" ry="7" fill="#e9d8c8" opacity=".6"/>'
-    if view in ("front", "back"):
+    if pose:
+        o += _posed_legs(c, view, pose, leg_colors(c))
+    elif view in ("front", "back"):
         xs = (-11, 11)
         if not full:
             for x in xs:
@@ -420,7 +424,9 @@ def body(c, view):
     neck = f'<rect x="{off - 7}" y="-228" width="14" height="26" fill="{sk}" stroke="{skol}" stroke-width="1"/>'
     o += neck
     # руки
-    if view in ("front", "back"):
+    if pose:
+        o += _posed_arms(c, view, pose, far=True)
+    elif view in ("front", "back"):
         for sg in (-1, 1):
             sh = (sg * (shw - 2), -197); el = (sg * (shw + 3), -158); wr = (sg * (shw + 2), -120)
             o += arm(sh, el, wr, 15, 14, gar, gars if sg > 0 else gar, garol)
@@ -434,10 +440,12 @@ def body(c, view):
     return o
 
 
-def body_front_arm(c, view):
+def body_front_arm(c, view, pose=None):
     """Ближняя рука рисуется поверх корпуса (для 3/4 и профиля)."""
     out = c["out"]; sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL))
     gar, garol = (BLACK, BLACK_OL) if out == "mama" else (WHITE, WHITE_OL)
+    if pose:
+        return _posed_arms(c, view, pose, far=False)
     if view == "three":
         sh = (-17, -197); el = (-21, -158); wr = (-18, -120)
     elif view == "side":
@@ -448,17 +456,146 @@ def body_front_arm(c, view):
             f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>')
 
 
-def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0):
+def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0, pose=None, flip=False, head_rot=0.0):
+    """pose: dict(ph=фаза шага в радианах, run=False, arms=..., stand=True) — см. _gait. flip: смотреть влево."""
     c = CH[name]; k = c["k"] * s
-    off = {"front": 0, "back": 0, "three": 3, "side": 0}[view]
     hx = {"front": 0, "back": 0, "three": 3, "side": 0}[view]
-    o = body(c, view) + body_front_arm(c, view)
-    o += f'<g transform="translate({hx} -266) scale(1.42)">{head(c, view, emo)}</g>'
-    return f'<g transform="translate({x} {y}) scale({k:.3f})">{o}</g>'
+    dy = _gait(view, pose)[2] if pose else 0.0
+    o = body(c, view, pose) + body_front_arm(c, view, pose)
+    tilt = head_rot + (1.6 * math.sin(pose.get("ph", 0) * 2) if pose and pose.get("ph") is not None and not pose.get("stand") else 0)
+    o += f'<g transform="translate({hx} -266) rotate({tilt:.2f} 0 40) scale(1.42)">{head(c, view, emo)}</g>'
+    fl = "scale(-1 1)" if flip else ""
+    return f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.3f}) {fl} translate(0 {dy:.1f})">{o}</g>'
+
+
+# ---------- движение: суставы ног и рук, шаг без скольжения ----------
+L_TH, L_SH, L_UA, L_FA = 50.0, 46.0, 39.0, 38.0
+
+
+def stride_units(run=False):
+    """Сколько единиц рисунка проходит фигура за полный цикл шага (2π), чтобы ступни не скользили."""
+    A = math.radians(38 if run else 24)
+    return 2 * 2 * (L_TH + L_SH) * math.sin(A) * .92
+
+
+def _leg_joints(a, b, hip):
+    kn = (hip[0] + L_TH * math.sin(a), hip[1] + L_TH * math.cos(a))
+    an = (kn[0] + L_SH * math.sin(a - b), kn[1] + L_SH * math.cos(a - b))
+    return kn, an
+
+
+def _gait(view, pose):
+    """Углы бёдер/коленей двух ног (дальняя, ближняя) и смещение корпуса вниз, чтобы опорная ступня стояла на земле."""
+    if pose.get("stand") or pose.get("ph") is None:
+        return [(0, .05), (0, .05)], 1.0, 0.0
+    run = pose.get("run", False); A = math.radians(38 if run else 24); ph = pose["ph"]
+    legs = []
+    for d in (0, math.pi):
+        p = ph + d; a = A * math.sin(p)
+        b = math.radians(6) + math.radians(85 if run else 32) * max(0.0, math.cos(p)) ** 1.5
+        legs.append((a, b))
+    if view in ("front", "back"):
+        return legs, 1.0, 0.0
+    lowest = max(_leg_joints(a, b, (0, -112))[1][1] for a, b in legs)
+    dy = -16 - lowest
+    if run:
+        dy -= 9 * abs(math.sin(ph))
+    return legs, 1.0, dy
+
+
+def leg_colors(c):
+    out = c["out"]; sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL))
+    if out == "pants":
+        return (WHITE, WHITE_S, WHITE_OL, 17), (WHITE, WHITE_S, WHITE_OL, 16)
+    if out == "shorts":
+        return (WHITE, WHITE_S, WHITE_OL, 17), (sk, sks, skol, 13)
+    if out == "dress":
+        return (sk, sks, skol, 13), (sk, sks, skol, 13)
+    return None, None
+
+
+def _boot_at(an, ang, far, view):
+    col = BOOT_S if far else BOOT
+    if view in ("front", "back"):
+        return f'<ellipse cx="{an[0]:.1f}" cy="{an[1] + 9:.1f}" rx="11" ry="8" fill="{col}" stroke="#5a381f" stroke-width="1.2"/>'
+    L = 22 if view == "side" else 18
+    x, y = an
+    return (f'<g transform="translate({x:.1f} {y:.1f}) rotate({-math.degrees(ang) * .5:.1f})">'
+            f'<path d="M-8 -4 L8 -4 L9 2 C{L} 4 {L + 2} 14 {L - 2} 16 L-9 16 Z" fill="{col}" stroke="#5a381f" stroke-width="1.2" stroke-linejoin="round"/></g>')
+
+
+def _posed_legs(c, view, pose, cols):
+    thc, shc = cols; legs, _, _ = _gait(view, pose); o = ""
+    fx = {"three": .8, "side": 1.0}.get(view, 0)
+    if view in ("front", "back"):
+        for i, x in enumerate((-11, 11)):
+            a, b = legs[i]; lift = 0 if pose.get("stand") or pose.get("ph") is None else 12 * max(0.0, math.sin(pose["ph"] + i * math.pi))
+            an = (x, -16 - lift)
+            if thc:
+                mid = (x, -64 - lift * .4)
+                o += arm((x, -112), mid, an, thc[3], shc[3], thc[0], shc[0], thc[2]) if thc[0] != shc[0] else limb((x, -112), an, thc[3], thc[0], thc[2])
+            o += _boot_at(an, 0, False, view)
+        return o
+    hips = {"three": (8, -6), "side": (4, -3)}[view]
+    for i in (0, 1):     # 0 дальняя (с тенью), 1 ближняя
+        a, b = legs[i]; hip = (hips[i], -112)
+        kn, an = _leg_joints(a, b, hip)
+        kn = (hip[0] + (kn[0] - hip[0]) * fx, kn[1]); an = (hip[0] + (an[0] - hip[0]) * fx, an[1])
+        far = i == 0
+        if thc:
+            tcol = thc[1] if far else thc[0]; scol = shc[1] if far else shc[0]
+            if c["out"] == "dress":
+                o += arm((hip[0], -92), kn, an, 13, 13, scol, scol, shc[2])
+            elif c["out"] == "shorts":
+                o += arm(hip, kn, an, 13, 13, scol, scol, shc[2])
+                mid = (hip[0] + (kn[0] - hip[0]) * .45, hip[1] + (kn[1] - hip[1]) * .45)
+                o += limb(hip, mid, 17, tcol, thc[2])
+            else:
+                o += arm(hip, kn, an, 17, 16, tcol, scol, thc[2])
+        o += _boot_at(an, a - b, far, view)
+    return o
+
+
+def _posed_arms(c, view, pose, far):
+    """Руки: вращение от плеча, сгиб только вперёд в локте, кисть за предплечьем. Мах противоположен ноге."""
+    out = c["out"]; sk, sks, skol = c.get("skin", (SKIN, SKIN_S, SKIN_OL)); mama = out == "mama"
+    gar, gars, garol = (BLACK, BLACK_S, BLACK_OL) if mama else (WHITE, WHITE_S, WHITE_OL)
+    run = pose.get("run", False); ph = pose.get("ph"); A = math.radians(38 if run else 24)
+    moving = ph is not None and not pose.get("stand")
+    def ang(i):
+        if pose.get("arms") and pose["arms"][i] is not None:
+            aa, eb = pose["arms"][i]; return math.radians(aa), math.radians(eb)
+        if not moving:
+            return math.radians(3), math.radians(8)
+        return -A * .85 * math.sin(ph + i * math.pi), math.radians(80 if run else 16)
+    def draw(sh, aa, eb, fx, fill, shf, hand_sk):
+        el = (sh[0] + L_UA * math.sin(aa) * fx, sh[1] + L_UA * math.cos(aa))
+        wr = (el[0] + L_FA * math.sin(aa + eb) * fx, el[1] + L_FA * math.cos(aa + eb))
+        hd = (wr[0] + 7 * math.sin(aa + eb) * fx, wr[1] + 7 * math.cos(aa + eb))
+        return arm(sh, el, wr, 15, 14, fill, shf, garol) + f'<circle cx="{hd[0]:.1f}" cy="{hd[1]:.1f}" r="7" fill="{hand_sk}" stroke="{skol}" stroke-width="1.3"/>'
+    if view in ("front", "back"):
+        if not far:
+            return ""
+        o = ""
+        for i, sg in enumerate((-1, 1)):
+            aa, eb = ang(i)
+            # спереди мах рук виден как укорочение; поднятая рука (aa > 60°) разворачивается в сторону
+            if abs(math.degrees(aa)) > 50:
+                o += draw((sg * 25, -197), aa * -sg, eb * -sg, 1.0, gar, gars if sg > 0 else gar, sk)
+            else:
+                sh = (sg * 25, -197); el = (sg * 30, -158 + 6 * (1 - math.cos(aa))); wr = (sg * 29, -120 + 14 * (1 - math.cos(aa + eb)) - 10 * abs(math.sin(eb)))
+                o += arm(sh, el, wr, 15, 14, gar, gars if sg > 0 else gar, garol) + f'<circle cx="{wr[0]:.1f}" cy="{wr[1] + 7:.1f}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
+        return o
+    fx = .8 if view == "three" else 1.0
+    if far:
+        aa, eb = ang(0); sh = (19, -197) if view == "three" else (2, -199)
+        return draw(sh, aa, eb, fx, gars, gars, sks)
+    aa, eb = ang(1); sh = (-17, -197) if view == "three" else (0, -199)
+    return draw(sh, aa, eb, fx, gar, gar, sk)
 
 
 def sheet():
-    names = list(CH)
+    names = [n for n in CH if n != "Конни"]
     o = '<rect width="1536" height="1024" fill="#fdf3ec"/>'
     for i, n in enumerate(names):
         col, row = i % 4, i // 4

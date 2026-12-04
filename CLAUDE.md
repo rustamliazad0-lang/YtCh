@@ -73,6 +73,7 @@
 | Замена имён из Neverland: ОТМЕНЕНА, имена оставляем оригинальные, рассказ от третьего лица | `series/neverland/01_RENAMES.md` |
 | **Главная инструкция по пересказам аниме** (стиль, лица, анимация, структура, порядок утверждений), читать перед любой работой по Neverland | `series/neverland/02_INSTRUCTION.md` |
 | Лист героев Neverland (код `chars.py`, рендер `shot.js`), образец владельца | `series/neverland/chars.py`, `series/neverland/ref/` |
+| Neverland, пробное видео главы 1 (сцены, ходьба/бег героев `char(pose=...)`): `python3 ep_test.py --frames 5,20`, целиком `python3 ep_test.py` | `series/neverland/ep_test.py`, `series/neverland/video/` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
