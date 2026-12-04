@@ -4,20 +4,20 @@
 char(name, view, emo) рисует фигуру ступнями в (0, 0), рост ~330 при масштабе 1. view: front/three/side/back."""
 import math
 
-SKIN, SKIN_S, SKIN_OL = "#f8dcc8", "#edc8b0", "#dcb8a0"
-WHITE, WHITE_S, WHITE_OL = "#f7f2ea", "#e6ddd0", "#cbbca8"
+SKIN, SKIN_S, SKIN_OL = "#fbe2d0", "#f3d0bb", "#ecc9b3"
+WHITE, WHITE_S, WHITE_OL = "#f8f3ec", "#ece3d8", "#e0d4c4"
 BOOT, BOOT_S = "#8a5a3a", "#6e442a"
-BLACK, BLACK_S, BLACK_OL = "#3d3733", "#2c2724", "#26211f"
+BLACK, BLACK_S, BLACK_OL = "#4a4440", "#3c3632", "#3c3632"
 
 CH = {
-    "Эмма": dict(hair="#f08c4e", hair_l="#f6a870", eye="#5fa86a", out="dress", k=.94, ahoge=True, style="short"),
+    "Эмма": dict(hair="#f2955c", hair_l="#f7b182", eye="#5fa86a", out="dress", k=.94, ahoge=True, style="short"),
     "Норман": dict(hair="#f3efe7", hair_l="#fffaf2", eye="#6aa4d8", out="pants", k=1.0, style="spiky"),
-    "Рэй": dict(hair="#2b2a31", hair_l="#47454e", eye="#2b2a33", out="pants", k=1.0, style="spiky_dark"),
+    "Рэй": dict(hair="#3a393f", hair_l="#55535a", eye="#2b2a33", out="pants", k=1.0, style="spiky_dark"),
     "Изабелла": dict(hair="#6e4c3c", hair_l="#8a6652", eye="#8a5ab0", out="mama", k=1.08, style="bun"),
     "Кроне": dict(hair="#2a2220", hair_l="#40342f", eye="#2a2a2a", out="mama", k=1.06, style="afro", skin=("#8c5c3e", "#764a30", "#5e3a24")),
-    "Дон": dict(hair="#8e5c3c", hair_l="#a87452", eye="#6a4630", out="shorts", k=.92, style="sweep"),
+    "Дон": dict(hair="#9a6a4a", hair_l="#b4866a", eye="#6a4630", out="shorts", k=.92, style="sweep"),
     "Джильда": dict(hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
-    "Фил": dict(hair="#4a5274", hair_l="#626c92", eye="#6a9ad0", out="shorts", k=.86, style="bowl"),
+    "Фил": dict(hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
 }
 
 CAP = {
@@ -73,6 +73,8 @@ def head(c, view, emo="спокойствие"):
         back += f'<ellipse cx="{cx}" cy="-8" rx="45" ry="47" fill="{hc}"/>'
         for a in range(0, 360, 30):
             back += f'<circle cx="{cx + 43 * math.cos(math.radians(a)):.0f}" cy="{-8 + 45 * math.sin(math.radians(a)):.0f}" r="10" fill="{hc}"/>'
+    if st == "short" and view == "back" and c.get("ahoge"):
+        pass
     if st == "bob":
         back += "M-41 -6 C-46 -40 -22 -54 0 -54 C22 -54 46 -40 41 -6 L40 34 C28 40 -28 40 -40 34 Z" if view in ("front", "back") else ""
         back = f'<path d="{back}" fill="{hc}" stroke="{hol}" stroke-width="1.5"/>' if view in ("front", "back") else (
@@ -98,23 +100,23 @@ def head(c, view, emo="спокойствие"):
         o += f'<circle cx="-33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/><circle cx="33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/>'
         o += f'<ellipse cx="0" cy="2" rx="33" ry="37" fill="{sk}"/>'
     # черты лица
-    ey = 4; ec = c["eye"]; r1 = 2.8 * es; r2 = 2.3 * es
+    ey = 6; ec = mixc(c["eye"], "#1a1416", .45); r1 = 3.0 * es; r2 = 2.5 * es
     def eye(x, r):
         return f'<circle cx="{x}" cy="{ey}" r="{r:.1f}" fill="{ec}"/>'
     def brow(x, a, w=11):
-        return f'<path d="M{x - w / 2:.1f} {ey - 10 - lift} L{x + w / 2:.1f} {ey - 10 - lift}" stroke="{hc if hc != "#f3efe7" else "#d8cfc0"}" stroke-width="2.2" stroke-linecap="round" transform="rotate({a:.1f} {x} {ey - 10 - lift})"/>'
+        return f'<path d="M{x - w / 2:.1f} {ey - 10 - lift} L{x + w / 2:.1f} {ey - 10 - lift}" stroke="{mixc(hc, sk, .35) if hc != "#f3efe7" else "#ddd2c2"}" stroke-width="1.7" stroke-linecap="round" transform="rotate({a:.1f} {x} {ey - 10 - lift})"/>'
     if view == "front":
         o += eye(-12, r1) + eye(12, r1) + brow(-12, -inner) + brow(12, inner)
-        o += f'<path d="M-1 12 Q-2.5 17 1 17" stroke="{skol}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
-        o += f'<path d="{mouth(mk, 0, 25, 5)}" stroke="#b9776a" stroke-width="1.9" fill="{"#e9948a" if mk in ("joy", "surprise") else "none"}" stroke-linecap="round" stroke-linejoin="round"/>'
+        o += f'<path d="M-1 12 Q-2.5 17 1 17" stroke="{skol}" stroke-width="1.3" fill="none" stroke-linecap="round"/>'
+        o += f'<path d="{mouth(mk, 0, 25, 5)}" stroke="#c98a7e" stroke-width="1.5" fill="{"#e9948a" if mk in ("joy", "surprise") else "none"}" stroke-linecap="round" stroke-linejoin="round"/>'
     elif view == "three":
         tb = -inner if emo != "задумчивость" else -10
         o += eye(0, r1) + eye(21, r2) + brow(0, -inner if emo != "задумчивость" else -12) + brow(21, inner if emo != "задумчивость" else 6, 9)
         o += f'<path d="M29 9 L33 16 L28 16" stroke="{skol}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-        o += f'<path d="{mouth(mk, 15, 25, 4.5)}" stroke="#b9776a" stroke-width="1.9" fill="{"#e9948a" if mk in ("joy", "surprise") else "none"}" stroke-linecap="round" stroke-linejoin="round"/>'
+        o += f'<path d="{mouth(mk, 15, 25, 4.5)}" stroke="#c98a7e" stroke-width="1.5" fill="{"#e9948a" if mk in ("joy", "surprise") else "none"}" stroke-linecap="round" stroke-linejoin="round"/>'
     elif view == "side":
         o += eye(15, r1) + brow(15, -inner)
-        o += f'<path d="{mouth(mk, 25, 25, 3.5)}" stroke="#b9776a" stroke-width="1.9" fill="none" stroke-linecap="round"/>'
+        o += f'<path d="{mouth(mk, 25, 25, 3.5)}" stroke="#c98a7e" stroke-width="1.5" fill="none" stroke-linecap="round"/>'
     # очки
     if c.get("glasses") and view != "back":
         gc = "#5a4a42"
@@ -124,32 +126,75 @@ def head(c, view, emo="спокойствие"):
             o += f'<circle cx="0" cy="{ey}" r="11" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><circle cx="21" cy="{ey}" r="9" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><path d="M11 {ey} L12 {ey}" stroke="{gc}" stroke-width="1.7"/><path d="M-11 {ey} L-24 {ey - 1}" stroke="{gc}" stroke-width="1.5"/>'
         else:
             o += f'<circle cx="15" cy="{ey}" r="10" fill="#fff" fill-opacity=".15" stroke="{gc}" stroke-width="1.7"/><path d="M5 {ey} L-8 {ey - 1}" stroke="{gc}" stroke-width="1.5"/>'
-    # волосы спереди
-    cp = BOWL[view] if st == "bowl" else CAP[view]
-    o += f'<path d="{cp}" fill="{hc}" stroke="{hol}" stroke-width="1.5" stroke-linejoin="round"/>'
-    xs = {"front": (-24, -8, 10, 26), "three": (-20, -2, 16, 32), "side": (-22, -6, 12, 28), "back": (-24, -8, 10, 26)}[view]
-    if st in ("spiky", "spiky_dark"):
-        for i, x in enumerate(xs):
-            hgt = (16, 22, 18, 12)[i]
-            o += f'<path d="M{x - 9} -46 L{x + 1 + (i - 1) * 2} {-46 - hgt} L{x + 9} -46 Z" fill="{hc}" stroke="{hol}" stroke-width="1.5" stroke-linejoin="round"/>'
-    if st == "sweep":
-        o += f'<path d="M{xs[1] - 6} -48 L{xs[1] + 12} -66 L{xs[1] + 22} -46 Z" fill="{hc}" stroke="{hol}" stroke-width="1.5" stroke-linejoin="round"/>'
-    if st == "short" and c.get("ahoge"):
-        ax = {"front": 0, "three": 2, "side": 4, "back": 0}[view]
-        o += f'<path d="M{ax} -50 C{ax - 4} -68 {ax + 16} -76 {ax + 22} -62 C{ax + 26} -52 {ax + 10} -52 {ax + 13} -60" stroke="{hol}" stroke-width="6.5" fill="none" stroke-linecap="round"/><path d="M{ax} -50 C{ax - 4} -68 {ax + 16} -76 {ax + 22} -62 C{ax + 26} -52 {ax + 10} -52 {ax + 13} -60" stroke="{hc}" stroke-width="3.6" fill="none" stroke-linecap="round"/>'
-        o += f'<path d="M-38 -2 L-47 4 L-37 8 Z M38 -2 L47 4 L37 8 Z" fill="{hc}" stroke="{hol}" stroke-width="1.5" stroke-linejoin="round"/>' if view in ("front", "back") else ""
-    if st == "bob" and view == "front":
-        o += f'<path d="M-38 6 L-35 32 L-27 32 L-29 -4 Z M38 6 L35 32 L27 32 L29 -4 Z" fill="{hc}"/>'
-    if st == "bob" and view == "three":
-        o += f'<path d="M-40 8 L-34 34 L-24 34 L-28 -2 Z" fill="{hc}"/>'
-    if st == "bob" and view == "side":
-        o += f'<path d="M-36 10 L-34 34 L-12 34 L-8 4 Z" fill="{hc}"/>'
-    if st == "afro" and view != "back":
-        cx = {"front": 0, "three": 1, "side": -2}[view]
-        for a in range(205, 340, 22):
-            o += f'<circle cx="{cx + 34 * math.cos(math.radians(a)):.0f}" cy="{-4 + 40 * math.sin(math.radians(a)):.0f}" r="10" fill="{hc}"/>'
+    # волосы спереди: одна мягкая масса с неровным краем (как на образце) и чёлка прядями
+    o += hair_mass(c, view, hol)
     # блик на волосах
     o += f'<path d="M-18 -44 C-6 -50 10 -48 18 -42" stroke="{hl}" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".7"/>'
+    return o
+
+
+HS = {   # R, число прядей по контуру, их высота, острые ли кончики, чёлка (число прядей, длина)
+    "short": (41, 9, 7, False, (5, 10)), "spiky": (41, 8, 10, False, (4, 14)), "spiky_dark": (41, 9, 9, True, (5, 11)),
+    "sweep": (40, 7, 9, True, (4, 10)), "spiky_small": (40, 8, 10, True, (5, 11)), "bun": (40, 0, 0, False, (0, 0)),
+    "bob": (41, 0, 0, False, (6, 6)), "afro": (0, 0, 0, False, (0, 0)),
+}
+
+
+def hair_mass(c, view, hol):
+    st = c["style"]; hc = c["hair"]
+    if st == "afro":
+        cx = {"front": 0, "three": 1, "side": -2, "back": 0}[view]; o = ""
+        if view != "back":
+            for a in range(205, 340, 22):
+                o += f'<circle cx="{cx + 34 * math.cos(math.radians(a)):.0f}" cy="{-4 + 40 * math.sin(math.radians(a)):.0f}" r="10" fill="{hc}"/>'
+        return o
+    R, n, amp, sharp, (nb, lb) = HS[st]
+    cx = {"front": 0, "three": 3, "side": 0, "back": 0}[view]
+    a0, a1 = {"front": (194, -14), "three": (200, -12), "side": (212, -2), "back": (210, -30)}[view]
+    ry = R * 1.02
+    def P(a, r):
+        return (cx + r * math.cos(math.radians(a)) - (5 if view == "side" and 90 < a % 360 < 270 else 0), -6 - ry / R * r * math.sin(math.radians(a)))
+    pts = []
+    m = n * 2 if n else 24
+    for k in range(m + 1):
+        a = a0 + (a1 - a0) * k / m
+        r = R + (amp if (k % 2 and n) else 0) * (1 if 25 < a < 155 or view == "back" else .6)
+        pts.append(P(a, r))
+    d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}"
+    for k in range(1, len(pts)):
+        if sharp or k % 2 == 0 or not n:
+            d += f" L{pts[k][0]:.1f} {pts[k][1]:.1f}"
+        else:
+            nx = pts[k + 1] if k + 1 < len(pts) else pts[k]
+            d += f" Q{pts[k][0]:.1f} {pts[k][1]:.1f} {nx[0]:.1f} {nx[1]:.1f}"
+    if view == "back":   # затылок: волосы закрывают голову до шеи, нижний край прядями
+        bot = 22 if st != "bob" else 36
+        for k in range(7):
+            x = R - 2 * R * k / 6; y = bot + (6 if k % 2 else 0) * (0 if st in ("bun", "bob") else 1)
+            d += f" L{cx + x * .95:.1f} {y:.1f}"
+        return f'<path d="{d} Z" fill="{hc}" stroke="{hol}" stroke-width="1.2" stroke-linejoin="round"/>'
+    # чёлка: от правого края лба к левому, кончики прядей вниз
+    lx, rx = {"front": (-34, 34), "three": (-28, 38), "side": (-6, 34)}[view]
+    side_y = {"front": 8, "three": 6, "side": -4}[view]
+    if st == "bob":
+        side_y = 34
+    d += f" L{cx + rx:.1f} {side_y}"
+    if nb:
+        for k in range(nb * 2 + 1):
+            x = rx - (rx - lx) * k / (nb * 2)
+            base = -22 + 6 * abs(k / (nb * 2) - .5) * 2
+            y = base + (lb if k % 2 else 0)
+            if st == "bob":
+                y = -12
+            d += f" L{cx + x:.1f} {y:.1f}"
+    else:   # гладкая причёска с пробором
+        d += f" Q{cx + rx * .6:.1f} -30 {cx + (lx + rx) / 2 + 6:.1f} -36 Q{cx + lx * .6:.1f} -30 {cx + lx:.1f} -6"
+    d += f" L{cx + lx:.1f} {side_y}"
+    o = f'<path d="{d} Z" fill="{hc}" stroke="{hol}" stroke-width="1.2" stroke-linejoin="round"/>'
+    if st == "short" and c.get("ahoge"):
+        ax = cx + 2
+        o += f'<path d="M{ax} -48 C{ax - 4} -66 {ax + 16} -74 {ax + 22} -60 C{ax + 26} -50 {ax + 10} -50 {ax + 13} -58" stroke="{hol}" stroke-width="6" fill="none" stroke-linecap="round"/>'
+        o += f'<path d="M{ax} -48 C{ax - 4} -66 {ax + 16} -74 {ax + 22} -60 C{ax + 26} -50 {ax + 10} -50 {ax + 13} -58" stroke="{hc}" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
     return o
 
 
@@ -206,7 +251,7 @@ def body(c, view):
         if not full:
             o += leg(5, True) + boot(5, 1, True) + leg(-5) + boot(-5, 1)
     # корпус
-    shw = 26 * sx; waw = 22 * sx
+    shw = 22 * sx; waw = 19 * sx
     if out in ("pants", "shorts"):
         hem = -116 if out == "pants" else -108
         pts = [(off - shw, sh_y), (off + shw, sh_y), (off + waw + 3, hem), (off - waw - 3, hem)]
@@ -232,13 +277,13 @@ def body(c, view):
             o += poly([(off - 10, -198), (off + 10, -198), (off + 6, -126), (off - 6, -126)], WHITE, WHITE_OL, 1.2)
     # шея
     o = o.replace("", "")
-    neck = f'<rect x="{off - 7}" y="-228" width="14" height="26" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
+    neck = f'<rect x="{off - 7}" y="-228" width="14" height="26" fill="{sk}" stroke="{skol}" stroke-width="1"/>'
     o += neck
     # руки
     if view in ("front", "back"):
         for sg in (-1, 1):
             sh = (sg * (shw + 1), -199); el = (sg * (shw + 5), -158); wr = (sg * (shw + 3), -118)
-            o += limb(sh, el, 14, gar, garol) + limb(el, wr, 13, gars if sg > 0 else gar, garol)
+            o += limb(sh, el, 12, gar, garol) + limb(el, wr, 11, gars if sg > 0 else gar, garol)
             o += f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
     elif view == "three":
         sh = (off + 14, -199); el = (off + 17, -158); wr = (off + 16, -118)       # дальняя рука
@@ -259,7 +304,7 @@ def body_front_arm(c, view):
         sh = (0, -199); el = (5, -158); wr = (9, -119)
     else:
         return ""
-    return (limb(sh, el, 14, gar, garol) + limb(el, wr, 13, gar, garol) +
+    return (limb(sh, el, 12, gar, garol) + limb(el, wr, 11, gar, garol) +
             f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>')
 
 
@@ -268,7 +313,7 @@ def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0):
     off = {"front": 0, "back": 0, "three": 3, "side": 0}[view]
     hx = {"front": 0, "back": 0, "three": 3, "side": 0}[view]
     o = body(c, view) + body_front_arm(c, view)
-    o += f'<g transform="translate({hx} -262) scale(1.1)">{head(c, view, emo)}</g>'
+    o += f'<g transform="translate({hx} -266) scale(1.42)">{head(c, view, emo)}</g>'
     return f'<g transform="translate({x} {y}) scale({k:.3f})">{o}</g>'
 
 
@@ -281,20 +326,24 @@ def sheet():
         o += f'<rect x="{x0}" y="{y0}" width="368" height="410" rx="16" fill="none" stroke="#f1dccf" stroke-width="1.5"/>'
         o += f'<rect x="{x0 + 92}" y="{y0 - 36}" width="184" height="44" rx="22" fill="#f6dfd1"/><text x="{x0 + 184}" y="{y0 - 6}" text-anchor="middle" font-family="Arial, sans-serif" font-size="25" fill="#5a4a42">{n}</text>'
         for j, v in enumerate(("front", "three", "side", "back")):
-            o += char(n, v, x=x0 + 52 + j * 88, y=y0 + 384, s=.98)
+            o += char(n, v, x=x0 + 49 + j * 90, y=y0 + 388, s=.84)
+    o += ('<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/>'
+          '<feColorMatrix values="0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 .35  0 0 0 .07 0"/></filter><rect width="1536" height="1024" filter="url(#paper)"/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">{o}</svg>'
 
 
 def emotions(names=("Эмма", "Норман", "Рэй")):
     o = '<rect width="1536" height="1024" fill="#fdf3ec"/>'
-    emos = list(EMOS); sc = 1.8
+    emos = list(EMOS); sc = 1.3
     for r, n in enumerate(names):
         o += f'<text x="20" y="{r * 340 + 40}" font-family="Arial, sans-serif" font-size="26" fill="#5a4a42">{n}</text>'
         for j, e in enumerate(emos):
-            cx = 108 + j * 205; cy = r * 340 + 205         # cy: центр головы на экране
+            cx = 108 + j * 205; cy = r * 340 + 190         # cy: центр головы на экране
             o += f'<clipPath id="cl{r}{j}"><rect x="{cx - 102}" y="{cy - 150}" width="204" height="250"/></clipPath><g clip-path="url(#cl{r}{j})">'
             o += char(n, "three", e, x=cx - 6, y=cy + 262 * sc * CH[n]["k"], s=sc) + '</g>'
             o += f'<text x="{cx}" y="{cy + 126}" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#7a6a62">{e}</text>'
+    o += ('<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/>'
+          '<feColorMatrix values="0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 .35  0 0 0 .07 0"/></filter><rect width="1536" height="1024" filter="url(#paper)"/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">{o}</svg>'
 
 
