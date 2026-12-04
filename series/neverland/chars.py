@@ -82,8 +82,7 @@ def head(c, view, emo="спокойствие"):
         o += f'<circle cx="33" cy="10" r="3.6" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
         o += f'<circle cx="-6" cy="6" r="7" fill="{sks}" stroke="{skol}" stroke-width="1.4"/>'
     else:
-        o += f'<circle cx="-33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/><circle cx="33" cy="4" r="6" fill="{sk}" stroke="{skol}" stroke-width="1.4"/>'
-        o += f'<ellipse cx="0" cy="2" rx="33" ry="37" fill="{sk}"/>'
+        o += f'<rect x="-11" y="18" width="22" height="26" rx="8" fill="{sk}" stroke="{skol}" stroke-width="1.2"/>'   # шея сзади, голова целиком под волосами
     # черты лица
     ey = 6; ec = mixc(c["eye"], "#1a1416", .45); r1 = 3.0 * es; r2 = 2.5 * es
     def eye(x, r):
@@ -208,19 +207,44 @@ def _side_path(H):
 
 
 def _back_path(H):
-    R, top, sd = H["R"], H["top"], H["side"]; cx, cy = 0, -8
-    a0, a1 = (180, 0) if H.get("bob") else (200, -20)
-    st = _ell(cx, cy, R, top - 8, a0)
-    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, a0, a1, H["n"] + 2, H["amp"], H["droop"], H["spiky"])
+    """Сзади волосы закрывают всю голову до затылка: купол, бока до шеи, пряди на затылке."""
+    R, top = H["R"] + 1, H["top"]; cx, cy = 0, -8
     if H.get("bob"):
-        return o + f" L{R + 1} 32 Q0 36 {-R - 1} 32 Z"
+        st = _ell(cx, cy, R, top - 8, 180)
+        return f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, 180, 0, 6, 0, 0, False) + f" L{R + 1} 34 Q0 39 {-R - 1} 34 Z"
+    st = _ell(cx, cy, R, top - 8, 205)
+    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, 205, -25, H["n"] + 2, H["amp"], H["droop"], H["spiky"])
     if H.get("bun"):
-        return o + f" Q{R - 6} 22 0 24 Q{-R + 6} 22 {st[0]:.1f} {st[1]:.1f} Z"
-    xs = [R - 10 - k * (2 * R - 20) / 5 for k in range(6)]
-    o += f" L{R - 6} 14"
-    for k, x in enumerate(xs):
-        o += _q((x + 4, 12), (x - 3, 24 + (3 if k % 2 else 0)), -2) + _q((x - 3, 24 + (3 if k % 2 else 0)), (x - 8, 12), -1)
-    return o + " Z"
+        return o + f" Q{R - 6} 30 0 34 Q{-R + 6} 30 {st[0]:.1f} {st[1]:.1f} Z"
+    e = _ell(cx, cy, R, top - 8, -25)
+    o += f" Q{e[0] - 2:.1f} 26 {R - 12} 30"
+    xs = [R - 12 - k * (2 * R - 24) / 5 for k in range(6)]
+    for k, x in enumerate(xs[:-1]):
+        nx_ = xs[k + 1]; tip = ((x + nx_) / 2 + 2, 40 + (3 if k % 2 else 0))
+        o += " " + _q((x, 30), tip, -2) + " " + _q(tip, (nx_, 30), -1)
+    return o + f" Q{st[0] + 2:.1f} 26 {st[0]:.1f} {st[1]:.1f} Z"
+
+
+def _three_path(H):
+    """Три четверти без сжатия: затылок уходит влево, чёлка смещена к лицу, у уха височная прядь, ухо видно."""
+    R, top, sd = H["R"], H["top"], H["side"]; cx, cy = -3, -8; ry = top - 8
+    bx = lambda x: 8 + .86 * x
+    if H.get("bob"):
+        st = _ell(cx, cy, R + 2, ry, 180)
+        return (f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R + 2, ry, 180, 0, 6, 0, 0, False) +
+                f" L{cx + R + 2} 32 L33 32 L31 -9 " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], 0) +
+                f" L-19 -9 L-22 32 L{st[0]:.1f} 32 Z")
+    st = _ell(cx, cy, R + 2, ry, 200); en = _ell(cx, cy, R + 2, ry, -14)
+    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R + 2, ry, 200, -14, H["n"], H["amp"], H["droop"], H["spiky"])
+    o += f" Q{en[0] - 1:.1f} {sd - 6:.1f} {37} {sd - 4} Q34 {sd - 14} 31 -14"
+    if H.get("bun"):
+        o += " Q26 -34 8 -41 Q-8 -34 -17 -14"
+    else:
+        o += " " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], H["bend"])
+        o += " L-17 -14"
+    # височная прядь перед ухом, потом волосы за ухом и затылок
+    o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-31 -9 -35 -3 Q-38 12 -37 {sd + 6} Q{st[0] - 2:.1f} {sd:.1f} {st[0]:.1f} {st[1]:.1f} Z"
+    return o
 
 
 def hair_layer(c, view, back):
@@ -233,10 +257,10 @@ def hair_layer(c, view, back):
             core = '<ellipse cx="0" cy="-6" rx="42" ry="44"/>'
             return f'<g fill="{hol}" stroke="{hol}" stroke-width="2.4">{core}{circ}</g><g fill="{hc}">{core}{circ}</g>' + "".join(f'<path d="M{x - r * .5:.1f} {y - r * .2:.1f} q{r * .5:.1f} {-r * .5:.1f} {r:.1f} 0" stroke="{hl}" stroke-width="2" fill="none" opacity=".5"/>' for x, y, r in pts[::2])
         if not back and view == "side":
-            pts = [(-6 + 34 * math.cos(math.radians(a)), -8 + 38 * math.sin(math.radians(a)), 11 + (a % 40) / 10) for a in range(95, 275, 20)]
-            pts += [(4 + 22 * math.cos(math.radians(a)), -12 + 30 * math.sin(math.radians(a)), 9) for a in range(240, 300, 20)]
+            pts = [(-14 + 32 * math.cos(math.radians(a)), -8 + 40 * math.sin(math.radians(a)), 11 + (a % 40) / 10) for a in range(90, 290, 20)]
+            pts += [(-2 + 26 * math.cos(math.radians(a)), -10 + 32 * math.sin(math.radians(a)), 9) for a in (250, 270, 290, 310)]
             circ = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>' for x, y, r in pts)
-            core = '<path d="M-38 -8 C-38 -40 -4 -50 14 -42 Q-4 -20 -12 6 Q-14 24 -24 30 C-34 26 -38 12 -38 -8 Z"/>'
+            core = '<ellipse cx="-18" cy="-8" rx="27" ry="38"/>'
             return f'<g fill="{hol}" stroke="{hol}" stroke-width="2.4">{core}{circ}</g><g fill="{hc}">{core}{circ}</g>'
         cx = {"front": 0, "three": -3, "side": -8, "back": 0}[view]; o = ""
         pts = []
@@ -254,11 +278,11 @@ def hair_layer(c, view, back):
         if back:
             o += "".join(f'<path d="M{x - r * .5:.1f} {y - r * .2:.1f} q{r * .5:.1f} {-r * .5:.1f} {r:.1f} 0" stroke="{hl}" stroke-width="2" fill="none" opacity=".5"/>' for x, y, r in pts[::2])
         return o
-    tf = {"front": "", "three": "translate(4 0) scale(.95 1)", "side": "", "back": ""}[view]
+    tf = ""
     st = f'fill="{hc}" stroke="{hol}" stroke-width="1.8" stroke-linejoin="round"'
     o = ""
     if back:   # тень волос позади лица: даёт объём, видна между прядями и под бобом
-        if view == "front" or view == "three":
+        if view == "front":
             R = H["R"]; sd = H["side"]
             o += f'<path d="M{-R + 5} {sd - 6} C{-R - 1} -40 -20 -50 0 -50 C20 -50 {R + 1} -40 {R - 5} {sd - 6} Z" fill="{hsh}" transform="{tf}"/>'
         if H.get("bun"):
@@ -267,6 +291,8 @@ def hair_layer(c, view, back):
         return o
     if view == "back":
         d = _back_path(H)
+    elif view == "three":
+        d = _three_path(H)
     elif view == "side":
         d = _side_path(H)
     else:
