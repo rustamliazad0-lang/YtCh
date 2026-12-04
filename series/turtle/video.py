@@ -6,6 +6,7 @@ import math, os, random, sys
 _H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _H); sys.path.insert(0, os.path.join(_H, "..", "hero"))
 from frames import hexes, palm_hand, BG
+from persp import Cam, runner
 from art import turtle, sea, waves, water_over, shell, dome_y, LICH
 from person import person, sil, folk, HERO
 from story_common import doc, hud, FONT, sleeve, grip, SK, SKS
@@ -97,6 +98,55 @@ def s_hook(t, u, b):
     return doc(cam(s, 1.04 + .04 * u + pz, 9 * kn * math.sin(hit * 80), 5 * kn), BG)
 
 
+TX, TY, TS, HY = 330, 1080, .8, 950     # большая черепаха: камера у самой воды, панцирь выше горизонта
+
+
+def sky_life(t, hy, seed=2, n_birds=9):
+    """Облака в несколько слоёв и стаи птиц: глубина неба."""
+    r = random.Random(seed); o = ""
+    for k in range(9):
+        y = r.uniform(120, hy - 140); sp = 6 + 20 * (y / hy); w = r.uniform(220, 520) * (.5 + y / hy)
+        x = (r.uniform(0, 1600) - t * sp) % 1700 - 300
+        a = .10 + .14 * (y / hy)
+        o += f'<g opacity="{a:.2f}" fill="#ffd8c0">' + "".join(
+            f'<ellipse cx="{x + j * w * .22:.0f}" cy="{y - 18 * math.sin(j * 1.3):.0f}" rx="{w * .22:.0f}" ry="{w * .07:.0f}"/>' for j in range(4)) + '</g>'
+    for k in range(n_birds):
+        bx = (r.uniform(0, 1200) + t * r.uniform(25, 60)) % 1300 - 100; by = r.uniform(250, hy - 250) + 10 * math.sin(t + k)
+        sz = r.uniform(6, 14); fl = 6 * math.sin(t * 9 + k * 1.7)
+        o += f'<path d="M{bx - sz:.0f} {by - fl:.0f} Q{bx - sz * .4:.0f} {by - 2:.0f} {bx:.0f} {by:.0f} Q{bx + sz * .4:.0f} {by - 2:.0f} {bx + sz:.0f} {by - fl:.0f}" stroke="#2a1a24" stroke-width="2.4" fill="none"/>'
+    return o
+
+
+def dome_folk(t, x, y, s, n=16, run=False, seed=7, dive=0.0):
+    """Крошечные люди на куполе: масштаб города относительно черепахи."""
+    r = random.Random(seed); o = ""
+    for k in range(n):
+        u = r.uniform(-560, 560); sp = (r.choice((-1, 1)) * (90 if run else 25))
+        u = (u + t * sp + 600) % 1200 - 600
+        px = x + u * s; py = y + (dome_y(u) - 4) * s + 900 * dive * s
+        o += sil(px, py, .06 * s, ph=(t * (2.2 if run else 1.1) + k / n) % 1, run=run)
+    return o
+
+
+def foam(t, y, x0, x1):
+    """Пена у ватерлинии вдоль корпуса черепахи."""
+    o = ""
+    for k in range(int((x1 - x0) / 26)):
+        x = x0 + k * 26 + 8 * math.sin(t * 2 + k); a = .5 + .4 * math.sin(t * 3 + k * 1.3)
+        o += f'<ellipse cx="{x:.0f}" cy="{y + 6 * math.sin(x / 90 + t * 2):.0f}" rx="{16 + 6 * math.sin(k):.0f}" ry="5" fill="#ffe0cc" opacity="{a:.2f}"/>'
+    return o
+
+
+def big_turtle(t, x=None, y=None, s=None, op=.62, people=True, run=False, dive=0.0, **kw):
+    x = TX if x is None else x; y = TY if y is None else y; s = TS if s is None else s
+    o = sea(HY, t) + sky_life(t, HY)
+    o += turtle(t, x, y, s, dive=dive, **kw)
+    if people:
+        o += dome_folk(t, x, y, s, run=run, dive=dive * .6)
+    o += water_over(y + 40 * s, t, op) + foam(t, y + 40 * s, x - 560 * s, x + 760 * s)
+    return o
+
+
 def side_scene(t, x, y, s, hy=820, **kw):
     o = cached(f"sea{hy}", lambda: sea(hy, 0)[:0]) + sea(hy, t)
     o += turtle(t, x, y, s, **kw) + water_over(y + 20 * s / .5, t)
@@ -116,20 +166,20 @@ def s_miron(t, u, b):
         return doc(cam(s, 1.0 + .06 * k, -30 * k, 0), BG)
     # отъезд камеры: от города на макушке до всей черепахи сбоку
     k = ss((t - t2) / max(.5, b[2] - t2 - .2))
-    s = sea(820, t) + turtle(t, 470, 990, .5, lights=.0) + water_over(1010, t)
-    tx, ty = 440, 990 - 190   # макушка купола
-    z = 6.5 - 5.5 * k
+    s = big_turtle(t)
+    tx, ty = TX - 20, TY - 380 * TS   # макушка купола
+    z = 4.2 - 3.2 * k
     return doc(f'<g transform="translate(540 {960 - 200 * (1 - k):.0f}) scale({z:.3f}) translate({-(tx + (540 - tx) * k):.0f} {-(ty + (960 - ty) * k):.0f})">{s}</g>', BG)
 
 
 def s_scale(t, u, b):
     lt = t - b[1]
     lights = ap(t, ck(b, 1), .8)
-    s = sea(820, t) + turtle(t, 470 - 40 * u, 990, .5, lights=lights) + water_over(1010, t)
+    s = big_turtle(t, TX - 40 * u, lights=lights)
     # круг-лупа: улица на панцире крупно, люди идут
     a = ap(t, b[1] + .4, .4)
     if a > 0:
-        s += f'<path d="M430 790 L360 560" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/><circle cx="430" cy="792" r="12" fill="none" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/>'
+        s += f'<path d="M430 790 L380 700" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/><circle cx="430" cy="792" r="12" fill="none" stroke="#fff" stroke-width="4" opacity="{a:.2f}"/>'
         inner = cached("lupa_bg", lambda: '<rect x="80" y="160" width="560" height="560" fill="#c87a5a"/>' + "".join(
             f'<rect x="{90 + k * 110}" y="{330 - (k % 3) * 30}" width="90" height="{140 + (k % 3) * 30}" fill="{("#8a6a5a", "#7a5a4a", "#9a7a62")[k % 3]}"/><path d="M{84 + k * 110} {330 - (k % 3) * 30} L{135 + k * 110} {290 - (k % 3) * 30} L{186 + k * 110} {330 - (k % 3) * 30} Z" fill="#4a3430"/>' for k in range(5))
             + f'<rect x="80" y="470" width="560" height="250" fill="#5e6a5a"/><path d="M80 520 L640 500 M80 620 L640 600" stroke="{LICH}" stroke-width="4"/>')
@@ -181,7 +231,7 @@ def s_dive(t, u, b):
     lt = t - b[1]; t1, t2 = ck(b, 1), ck(b, 2)
     if t < t2:
         dv = ss((t - t1 - .2) / 2.2) if t > t1 else 0
-        s = sea(820, t) + turtle(t, 470, 990, .5, dive=dv * .7) + water_over(1010, t, .62 + .3 * dv)
+        s = big_turtle(t, dive=dv * .7, op=.62 + .3 * dv, run=dv > 0)
         r = random.Random(4)
         for k in range(int(30 * dv)):
             tt = (lt * .7 + r.random()) % 1
@@ -207,38 +257,63 @@ def bell_svg(x, y, s, a):
             f'<path d="M-90 170 C-90 60 -60 10 0 10" stroke="#fff0b0" stroke-width="5" fill="none" opacity=".7"/><circle cx="{20 * math.sin(math.radians(a)):.0f}" cy="214" r="22" fill="#8a6a2a"/></g>')
 
 
-def tower(t, x, ground, s, ring_ph, ringer=None, shade="#3a2a28"):
+def tower(t, x, ground, s, ring_ph, ringer=None, shade="#3a2a28", rs=1.0):
     """Колокольня на панцире; звонарь тянет верёвку. ring_ph — фаза удара 0..1."""
     a = 28 * math.sin(2 * math.pi * ring_ph)
     o = f'<g transform="translate({x} {ground}) scale({s})">'
     o += f'<rect x="-150" y="-760" width="26" height="760" fill="{shade}"/><rect x="124" y="-760" width="26" height="760" fill="{shade}"/><rect x="-180" y="-790" width="360" height="40" fill="{shade}"/>'
     o += f'<path d="M-200 -790 L0 -900 L200 -790 Z" fill="#4a3430"/>' + bell_svg(0, -740, .9, a)
     pull = 60 * max(0, math.sin(2 * math.pi * ring_ph))
-    o += f'<line x1="{20 * math.sin(math.radians(a)):.0f}" y1="-560" x2="-60" y2="{-300 + pull:.0f}" stroke="#c8b898" stroke-width="5"/>'
+    o += f'<line x1="{20 * math.sin(math.radians(a)):.0f}" y1="-560" x2="-60" y2="{(-300 + pull) * rs:.0f}" stroke="#c8b898" stroke-width="5"/>'
     if ringer is not None:
-        o += person(-60, 0, 1.0, dict(arms=((-170 + pull * .5, 10), (-160 + pull * .5, 0)), up=20, face="determined"), ringer)
+        o += person(-60, 0, rs, dict(arms=((-170 + pull * .5, 10), (-160 + pull * .5, 0)), up=20, face="determined"), ringer)
     return o + '</g>'
+
+
+BWELLS = []
 
 
 def s_bell(t, u, b):
     lt = t - b[1]; t3 = ck(b, 3)
     tend = ck(b, 2) + .5 - b[1]
     n = min(11, int(lt / (tend / 11)) + 1); ph = (lt / (tend / 11)) % 1 if n < 11 else 0
-    if t < t3:
-        s = cached("bl_sky", lambda: sea(640, 0)) + waves(640, t)
-        s += cached("bl_hex", lambda: hexes(hy=640, hcam=6.5, zmin=2.2, zmax=26, R=2.4, wells=True, seed=8))
-        s += tower(t, 760, 1240, .75, ph, folk(21))
-        for k in range(7):   # люди бегут к колодцам и спрыгивают внутрь
-            r = random.Random(k); x0 = r.uniform(60, 1020); y0 = r.uniform(820, 1500); sc = .25 + (y0 - 700) / 1400
-            tx = x0 + r.choice((-1, 1)) * r.uniform(80, 200); p = ss((lt - k * .3) / 2.5)
-            gone = p > .97
-            if not gone:
-                x = x0 + (tx - x0) * p
-                s += f'<ellipse cx="{tx:.0f}" cy="{y0 + 6:.0f}" rx="{90 * sc:.0f}" ry="{30 * sc:.0f}" fill="#141418"/>'
-                s += person(x, y0 + 30 * sc * max(0, p - .85) * 6, sc, dict(walk=(lt * 1.6 + k / 7) % 1, run=True), folk(k + 30), d=1 if tx > x0 else -1)
+    if t < t3:   # площадь в перспективе: люди бегут к колодцам со скоростью бега и прыгают внутрь
+        s = cached("bl_sky", lambda: sea(640, 0)) + sky_life(t, 640) + waves(640, t)
+        s += cached("bl_hex", lambda: hexes(hy=640, hcam=6.5, zmin=2.2, zmax=40, R=2.4, wells=True, seed=8, wl=BWELLS))
+        if not BWELLS:
+            hexes(hy=640, hcam=6.5, zmin=2.2, zmax=40, R=2.4, wells=True, seed=8, wl=BWELLS)
+        C = Cam(540, 640, 900, 6.5)
+        tz = 22.0; tgx, tgy = C.p(5.5, 0, tz)
+        items = [(tz, "tower")]
+        r = random.Random(3); t0 = b[1] + .2
+        for k in range(26):
+            wx, wz = BWELLS[k % len(BWELLS)]
+            if wz > 36:
+                continue
+            X0 = wx + r.uniform(-9, 9); Z0 = max(3.0, wz + r.uniform(-6, 9))
+            dist = math.hypot(wx - X0, wz - Z0); st = t0 + r.uniform(0, 2.6)
+            X, Z, rph = runner(t, st, X0, Z0, wx - X0, wz - Z0, run=True)
+            run_t = dist / 5.0; drop = (t - st - run_t) / .35     # прыжок в колодец
+            if drop > 1:
+                continue
+            if drop > 0:
+                X, Z = wx, wz
+            items.append((Z, ("man", X, Z, rph, max(0.0, drop), k, wx > X0)))
+        for Z, it in sorted(items, key=lambda q: -q[0]):
+            if it == "tower":
+                s += tower(t, tgx, tgy, C.k(tz) * 1.65 / 600 * 2.6, ph, folk(21), rs=1 / 2.6)
+                continue
+            _, X, Zm, phm, drop, k, right = it
+            x, y = C.p(X, 0, Zm); kk = C.k(Zm)
+            if drop > 0:   # уходит вниз под край крышки
+                cid = f"wc{k}"
+                s += f'<defs><clipPath id="{cid}"><rect x="{x - 2 * kk:.0f}" y="0" width="{4 * kk:.0f}" height="{y:.0f}"/></clipPath></defs>'
+                s += f'<g clip-path="url(#{cid})"><g transform="translate(0 {drop * 1.9 * kk:.0f})">{C.man(X, Zm, dict(arms=((-160, 10), (-150, 0)), face="scared"), folk(k + 30), shadow=False)}</g></g>'
+            else:
+                s += C.man(X, Zm, dict(walk=phm, run=True, face="scared"), folk(k + 30), d=1 if right else -1)
         s += big(str(n), 330, 230, "#ffcf4a" if n < 11 else "#ff5a3a", 1, 1 + .2 * (1 - min(1, ph * 5)))
         k = ph
-        s += f'<circle cx="760" cy="{1240 - .75 * 600:.0f}" r="{100 + 380 * k:.0f}" fill="none" stroke="#fff0b0" stroke-width="{7 * (1 - k) + 1:.0f}" opacity="{.6 * (1 - k):.2f}"/>'
+        s += f'<circle cx="{tgx:.0f}" cy="{tgy - 650 * C.k(tz) * 1.65 / 600 * 2.6:.0f}" r="{60 + 380 * k:.0f}" fill="none" stroke="#fff0b0" stroke-width="{7 * (1 - k) + 1:.0f}" opacity="{.6 * (1 - k):.2f}"/>'
         return doc(cam(s, 1.0 + .05 * u, 6 * math.exp(-ph * 10) * math.sin(ph * 60), 0), BG)
     # крышка захлопывается над головой
     k = min(1, (t - t3) / .7)
@@ -358,11 +433,7 @@ def s_empty(t, u, b):
 def s_early(t, u, b):
     lt = t - b[1]; c1, c2, c3 = ck(b, 1), ck(b, 2), ck(b, 3)
     dv = ss((t - c1) / 1.4) if t > c1 else 0
-    s = sea(820, t) + turtle(t, 470, 990, .5, dive=dv * .45, lights=1.0) + water_over(1010, t, .62)
-    if dv > 0:   # крошечные люди бегут по куполу
-        for k in range(10):
-            x = 470 + (-280 + k * 60 + 30 * math.sin(lt * 3 + k)) ; y = 990 + dome_y((x - 470) / .5) * .5 + 900 * dv * .45 * .5
-            s += sil(x, y - 2, .05, ph=(lt * 2 + k / 10) % 1, run=True)
+    s = big_turtle(t, dive=dv * .45, lights=1.0, run=dv > 0, people=True)
     s += f'<rect width="1080" height="1920" fill="#ff2a1a" opacity="{.16 * (1 + math.sin(lt * 9)) * dv:.2f}"/>'
     if t > c2:
         s += f'<rect x="240" y="200" width="600" height="300" rx="30" fill="#14101a" opacity="{.8 * ap(t, c2):.2f}"/>'
@@ -377,27 +448,28 @@ def s_fire(t, u, b):
     lt = t - b[1]; c1, c2 = ck(b, 1), ck(b, 2)
     if t < c2 + 1.2:
         k = ss((t - b[1]) / (c1 - b[1] + .6))
-        s = sea(820, t) + turtle(t, 470, 990, .5, lights=1.0) + water_over(1010, t)
-        hx, hy = 470 + 820 * .5 + 30, 990 - 70 * .5 - 30   # голова
+        s = big_turtle(t, lights=1.0)
+        R = lambda X, Y: (TX + X * TS, TY + Y * TS)
         if t > c1:   # запретный шов вокруг шеи
             p = .5 + .5 * math.sin((t - c1) * 6)
-            s += f'<ellipse cx="{470 + 380:.0f}" cy="{990 - 20:.0f}" rx="22" ry="44" fill="none" stroke="{LICH}" stroke-width="{6 + 6 * p:.0f}" opacity=".9" filter="url(#b6)"/>'
-            s += f'<ellipse cx="{470 + 380:.0f}" cy="{990 - 20:.0f}" rx="22" ry="44" fill="none" stroke="#e8fff0" stroke-width="3"/>'
+            nx, ny = R(760, -40)
+            s += f'<ellipse cx="{nx:.0f}" cy="{ny:.0f}" rx="{44 * TS:.0f}" ry="{88 * TS:.0f}" fill="none" stroke="{LICH}" stroke-width="{6 + 6 * p:.0f}" opacity=".9" filter="url(#b6)"/>'
+            s += f'<ellipse cx="{nx:.0f}" cy="{ny:.0f}" rx="{44 * TS:.0f}" ry="{88 * TS:.0f}" fill="none" stroke="#e8fff0" stroke-width="3"/>'
         if t > c2 - .2:
             f = ap(t, c2 - .2, .5); fl = 1 + .2 * math.sin(lt * 13) + .1 * math.sin(lt * 7.3)
-            fx, fy = 470 + 410, 990 - 98
+            fx, fy = R(870, -128); fx, fy = round(fx), round(fy)
             s += (f'<circle cx="{fx}" cy="{fy}" r="{70 * fl * f:.0f}" fill="#ff9a3a" opacity=".55" filter="url(#b14)"/>'
                   f'<path d="M{fx - 14} {fy + 6} C{fx - 20} {fy - 10} {fx - 4 + 4 * math.sin(lt * 11):.0f} {fy - 22} {fx:.0f} {fy - 44 * fl * f:.0f} C{fx + 6} {fy - 20} {fx + 20} {fy - 8} {fx + 14} {fy + 6} Z" fill="#ff8a2a"/>'
                   f'<path d="M{fx - 7} {fy + 6} C{fx - 10} {fy - 4} {fx - 2} {fy - 12} {fx:.0f} {fy - 26 * fl * f:.0f} C{fx + 3} {fy - 12} {fx + 10} {fy - 4} {fx + 7} {fy + 6} Z" fill="#ffe08a"/>')
-        tx, ty = 470 + 400, 990 - 70
-        z = 1 + 3.2 * k
+        tx, ty = R(800, -140)
+        z = 1 + 2.2 * k
         return doc(f'<g transform="translate(540 960) scale({z:.3f}) translate({-(540 + (tx - 540) * k):.0f} {-(960 + (ty - 960) * k):.0f})">{s}</g>', BG)
     # Мирон на краю панциря смотрит на огонь, свет на лице
     k = t - c2 - 1.2; fl = 1 + .15 * math.sin(lt * 13)
     s = '<defs><linearGradient id="nt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1828"/><stop offset="1" stop-color="#6a3040"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#nt)"/>'
     s += f'<circle cx="980" cy="640" r="{220 * fl:.0f}" fill="#ff8a2a" opacity=".35" filter="url(#b14)"/><circle cx="980" cy="640" r="18" fill="#ffe08a"/>'
     s += closeup(HERO, 420, 900, 2.6, face="worried", up=4)
-    s += f'<rect x="420" width="660" height="1920" fill="#ff8a2a" opacity="{.12 * fl:.2f}"/>'
+    s += f'<defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0"><stop offset=".3" stop-color="#ff8a2a" stop-opacity="0"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="{.3 * fl:.2f}"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#fg)"/>'
     return doc(cam(s, 1.0 + .06 * ss(k / 2), 0, 0), BG)
 
 

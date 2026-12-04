@@ -6,6 +6,8 @@ _H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _H); sys.path.insert(0, os.path.join(_H, "..", "hero"))
 from frames import feather, skyline, BG
 from art import ceiling, street, dragon_side
+from scene3d import street_scene, ropes, big_feather, W as SW, HC
+from persp import Cam, runner
 from person import person, sil, folk, HERO
 from story_common import doc, FONT, ruler, SK
 from story_video import timeline, ss, cam, assemble, main
@@ -64,8 +66,46 @@ def motes(t, n, seed, y0=0, y1=1500, col="#fff4d0", sp=30):
     return o
 
 
-def city_street(night=False):
-    return cached(f"street{night}", lambda: ceiling(0, 760) + street(540, 820, night=night))
+CAM = Cam(540, 1040, 1000, 1.7)
+CAMN = Cam(540, 420, 900, 22.0)     # высокая камера (второй этаж) для гигантского пера
+
+
+def city_street(night=False, t=0.0, cam=None):
+    cam = cam or CAM
+    return cached(f"street{night}{cam.vy}{cam.h}", lambda: street_scene(cam, 0, night)) + ropes(cam, t, night)
+
+
+def walkers(t, n, seed, zr=(6, 70), cam=None, up=0.0, face="calm", stand=False):
+    """Прохожие на мостовой: идут вдоль улицы со скоростью шага, далеко заворачивают (там они крошечные)."""
+    cam = cam or CAM; r = random.Random(seed); ppl = []
+    for k in range(n):
+        X = r.uniform(-SW + 1.8, SW - 1.8); Z0 = r.uniform(*zr); dz = r.choice((-1, 1))
+        if stand:
+            Z, ph = Z0, None
+        else:
+            _, dZ, ph = runner(t, 0, 0, 0, 0, dz, run=False); Z = zr[0] + (Z0 - zr[0] + dZ) % (zr[1] - zr[0])
+        ppl.append((Z, X, k, dz, ph))
+    o = ""
+    for Z, X, k, dz, ph in sorted(ppl, key=lambda q: -q[0]):
+        o += cam.man(X, Z, dict(walk=ph, up=up, face=face), folk(k + seed), d=1 if (X < 0) else -1)
+    return o
+
+
+def flee(t, t0, n, seed, cam=None, zr=(5, 40)):
+    """Бегут к дверям по краям улицы со скоростью бега и исчезают в проёме двери, не на ровном месте."""
+    cam = cam or CAM; r = random.Random(seed); ppl = []
+    for k in range(n):
+        X0 = r.uniform(-SW + 2, SW - 2); Z0 = r.uniform(*zr); side = -1 if X0 < 0 else 1
+        Zd = Z0 - r.uniform(1, 6); Xd = side * (SW - .2)
+        dist = math.hypot(Xd - X0, Zd - Z0)
+        X, Z, ph = runner(t, t0 + k * .05, X0, Z0, Xd - X0, Zd - Z0, run=True)
+        if math.hypot(X - X0, Z - Z0) >= dist:
+            continue          # вбежал в дверь
+        ppl.append((Z, X, k, side, ph, Zd))
+    o = ""
+    for Z, X, k, side, ph, Zd in sorted(ppl, key=lambda q: -q[0]):
+        o += cam.man(X, Z, dict(walk=ph, run=True, face="scared"), folk(k + seed), d=side)
+    return o
 
 
 def valley(t, wing=1.0, lights=0.0):
@@ -97,14 +137,15 @@ def crowd(t, n, seed, y0, y1, up=25, walk=False, run_to=None, lt=0.0):
 # ---------- сцены ----------
 def s_hook(t, u, b):
     lt = t - b[1]
-    s = city_street()
-    e = min(1, lt / 2.6)
-    fy = -500 + 1500 * e * e; fx = 540 + 120 * math.sin(lt * 2.2) * (1 - e); rot = 160 + 25 * math.sin(lt * 2.2) + 40 * e
-    sc = .5 + .9 * e
-    s += f'<g filter="url(#b14)" opacity=".5">{feather(fx - 40, fy - 60, 700 * sc, 240 * sc, rot + 6, op=.6, rim=False)}</g>' + feather(fx, fy, 700 * sc, 240 * sc, rot, op=.9)
-    s += crowd(t, 7, 3, 900, 1500, up=30 - 10 * e)
+    s = city_street(t=t)
+    e = min(1, lt / 3.2)
+    Y = 26 - 25 * e; Z0 = 34 - 4 * e
+    sx, sy = CAM.p(0, 0, Z0); kk = CAM.k(Z0)       # тень пера растёт на мостовой
+    s += f'<ellipse cx="{sx:.0f}" cy="{sy:.0f}" rx="{7 * kk * (.4 + .6 * e):.0f}" ry="{1.2 * kk * (.4 + .6 * e):.0f}" fill="#1a0a10" opacity="{.15 + .35 * e:.2f}"/>'
+    s += walkers(t, 14, 3, (6, 60), up=22, face="worried", stand=True)
+    s += big_feather(CAM, 1.5 * math.sin(lt * 1.4) * (1 - e), Z0, 42, 11.5, Y=Y, pitch=.12 * math.sin(lt * 2.2) * (1 - e), yaw=.25 * math.sin(lt * .9) * (1 - e), roll=.25 * math.sin(lt * 1.7) * (1 - e))
     s += motes(t, 30, 1, sp=-40)
-    s = cam(s, 1.08 - .06 * u, 0, -60 + 120 * ss(u))
+    s = cam(s, 1.06 - .04 * u, 0, -40 + 80 * ss(u))
     if lt < .35:
         s += f'<rect width="1080" height="1920" fill="#fffbe8" opacity="{.7 * (1 - lt / .35):.2f}"/>'
     return doc(s, BG)
@@ -113,8 +154,8 @@ def s_hook(t, u, b):
 def s_emil(t, u, b):
     lt = t - b[1]; t2 = ck(b, 2)
     if t < t2:
-        s = city_street() + motes(t, 30, 2, sp=-25)
-        s += crowd(t, 4, 9, 880, 1050, walk=True, lt=lt)
+        s = city_street(t=t) + motes(t, 30, 2, sp=-25)
+        s += walkers(t, 10, 9, (8, 70))
         s += closeup(HERO, 540, 1020, 2.4, face="calm", up=14 + 6 * math.sin(lt * 1.2), blink=(lt % 2.6) < .12)
         return doc(cam(s, 1.0 + .05 * u, 0, 0), BG)
     k = ss((t - t2) / max(.6, b[2] - t2 - .2))   # отъезд: город под крылом Дракона
@@ -158,19 +199,16 @@ def s_scheme(t, u, b):
 
 def s_street(t, u, b):
     lt = t - b[1]; c3 = ck(b, 3)
-    if t < c3:   # Белая Полоса идёт по улице к нам, люди бегут в подвалы
-        s = city_street()
-        q = .1 + 1.1 * ss((t - b[1]) / (c3 - b[1]))
-        def X(y):
-            k = (y - 820) / 1140; return 500 - 700 * k, 580 + 700 * k
-        y1 = 820 + 1140 * q ** 2; y0 = 820 + 1140 * (q * .75) ** 2
-        (a0, b0), (a1, b1) = X(y0), X(y1)
-        band = f"M{a0:.0f} {y0:.0f} L{b0:.0f} {y0:.0f} L{b1:.0f} {y1:.0f} L{a1:.0f} {y1:.0f} Z"
-        s += f'<g filter="url(#b14)"><path d="{band}" fill="#fff8e0" opacity=".9"/></g><path d="{band}" fill="#fffbe8"/>'
-        s += f'<path d="M540 -20 L{(a0 + b0) / 2 - 300:.0f} {y0:.0f} L{(a1 + b1) / 2 + 300:.0f} {y1:.0f} Z" fill="#fff8e0" opacity=".18"/>'
-        for side in (-1, 1):   # открытые спуски в подвал
-            s += f'<path d="M{540 + side * 470} 1560 L{540 + side * 600} 1540 L{540 + side * 640} 1700 L{540 + side * 470} 1720 Z" fill="#12080e"/>'
-        s += crowd(t, 8, 4, 900, 1600, run_to=lambda x: 60 if x < 540 else 1020, lt=lt)
+    if t < c3:   # Белая Полоса идёт по улице к нам стеной света, люди бегут в двери
+        s = city_street(t=t)
+        q = ss((t - b[1]) / (c3 - b[1]))
+        Zb = 160 * (1 - q) + 7 * q
+        a0, b0 = CAM.p(-SW - 6, 0, Zb), CAM.p(SW + 6, 0, Zb); c0, d0 = CAM.p(SW + 6, HC, Zb), CAM.p(-SW - 6, HC, Zb)
+        s += f'<polygon points="{a0[0]:.0f},{a0[1]:.0f} {b0[0]:.0f},{b0[1]:.0f} {c0[0]:.0f},{c0[1]:.0f} {d0[0]:.0f},{d0[1]:.0f}" fill="#fffbe8" opacity=".97"/>'
+        s += f'<polygon points="{a0[0]:.0f},{a0[1]:.0f} {b0[0]:.0f},{b0[1]:.0f} {c0[0]:.0f},{c0[1]:.0f} {d0[0]:.0f},{d0[1]:.0f}" fill="#fffbe8" opacity=".6" filter="url(#b14)" transform="translate(0 {30 * (1 - q):.0f})"/>'
+        g1, g2 = CAM.p(-SW, 0, Zb - 25), CAM.p(SW, 0, Zb - 25)
+        s += f'<polygon points="{g1[0]:.0f},{g1[1]:.0f} {g2[0]:.0f},{g2[1]:.0f} {b0[0]:.0f},{b0[1]:.0f} {a0[0]:.0f},{a0[1]:.0f}" fill="#fff4d0" opacity=".25"/>'
+        s += flee(t, b[1] + .3, 14, 4, zr=(5, min(60, Zb - 2)))
         return doc(cam(s, 1.04 + .04 * u, 4 * math.sin(lt * 21) * ss(u), 0), BG)
     # три минуты на свету: рука краснеет
     k = t - c3
@@ -209,15 +247,10 @@ def s_cellar(t, u, b):
 
 def s_amber(t, u, b):
     lt = t - b[1]
-    s = city_street()
-    s += f'<rect width="1080" height="800" fill="#ffd27a" opacity="{.15 + .1 * math.sin(lt * 1.5):.2f}"/>'
+    s = city_street(t=t)
+    s += f'<rect width="1080" height="{CAM.vy:.0f}" fill="#ffd27a" opacity="{.12 + .08 * math.sin(lt * 1.5):.2f}"/>'
+    s += walkers(t, 22, 60, (5, 90), up=(18 if t > ck(b, 2) else 0))
     s += motes(t, 50, 6, col="#ffe4a0", sp=15)
-    # жизнь улицы: люди идут в обе стороны по перспективе
-    for k in range(9):
-        lane = k % 3; dirn = 1 if k % 2 else -1
-        y = 980 + lane * 230; sc = .45 + lane * .3
-        x = (k * 240 + lt * 70 * dirn * (1 + lane * .5)) % 1300 - 110
-        s += person(x, y, sc, dict(walk=(lt * .9 + k / 9) % 1, up=(20 if t > ck(b, 2) and k % 3 == 0 else 0)), folk(k + 60), d=dirn)
     return doc(cam(s, 1.06, 40 - 80 * u, -20 * u), BG)
 
 
@@ -239,10 +272,10 @@ def s_room(t, u, b):
         return doc(cam(s, 1.08 - .08 * ss((t - c1) / (c4 - c1))), BG)
     # «откроется щель»: над крышами вспыхивает трещина, люди бегут в дом
     k = t - c4
-    s = city_street()
+    s = city_street(t=t)
     w = 6 + 60 * ss(k / .8)
     s += f'<path d="M{700 - w:.0f} 0 L{700 + w:.0f} 0 L{640 + w * 2:.0f} 800 L{640 - w * 2:.0f} 800 Z" fill="#fffbe8" opacity=".9"/><path d="M{700 - w * 3:.0f} 0 L{700 + w * 3:.0f} 0 L{640 + w * 8:.0f} 1900 L{640 - w * 8:.0f} 1900 Z" fill="#fffbe8" opacity=".25"/>'
-    s += crowd(t, 7, 12, 950, 1600, run_to=lambda x: 60 if x < 640 else 1020, lt=k)
+    s += flee(t, c4 + .2, 12, 12)
     s += f'<rect width="1080" height="1920" fill="#fffbe8" opacity="{.5 * math.exp(-k * 4):.2f}"/>'
     return doc(cam(s, 1.04, 6 * math.sin(k * 30) * math.exp(-k * 2), 0), BG)
 
@@ -250,7 +283,7 @@ def s_room(t, u, b):
 def s_rules(t, u, b):
     lt = t - b[1]; c2, c4, c6 = ck(b, 2), ck(b, 4), ck(b, 6)
     if t < c2:
-        s = city_street()
+        s = city_street(t=t)
         for k in range(5):
             hop = 30 * max(0, math.sin(lt * 6 + k))
             s += person(170 + k * 185, 1520 - hop, .75, dict(arms=((-150, -20), (-160, 10)) if (int(lt * 3) + k) % 2 else None), folk(k + 70), d=1 if k < 3 else -1)
@@ -266,7 +299,7 @@ def s_rules(t, u, b):
         return doc(cam(s, 1.0), BG)
     if t < c6:   # 2: не смотри вверх — вспышка, герой закрывает глаза
         k = t - c4
-        s = city_street()
+        s = city_street(t=t)
         fl = math.exp(-((k - .6) / .25) ** 2)
         cover = k > .7
         s += closeup(HERO, 540, 1000, 2.3, face="scared" if cover else "calm", up=30 if not cover else 5, blink=cover,
@@ -312,34 +345,40 @@ def s_mama(t, u, b):
 
 def s_nobody(t, u, b):
     lt = t - b[1]
-    s = city_street()
-    s += person(300, 1640, 1.3, dict(face="worried", arms=((-90, -10), (-30, -60)), up=0), RADA)
-    s += '<rect x="390" y="1080" width="120" height="90" rx="6" fill="#efe0b0" stroke="#7a5a3a" stroke-width="4" transform="rotate(-10 450 1120)"/>'
-    for k in range(5):   # люди проходят мимо, не глядя
-        x = (1150 - (lt * 160 + k * 300)) % 1500 - 200; y = 1300 + (k % 2) * 180
-        s += person(x, y, .8 + (k % 2) * .25, dict(walk=(lt * 1.1 + k / 5) % 1), folk(k + 80), d=-1)
+    s = city_street(t=t)
+    s += walkers(t, 16, 80, (5, 80))
+    s += CAM.man(-2.0, 3.2, dict(face="worried", arms=((-90, -10), (-30, -60))), RADA)
+    x, y = CAM.p(-1.75, 1.15, 3.2); kk = CAM.k(3.2)
+    s += f'<rect x="{x:.0f}" y="{y:.0f}" width="{.32 * kk:.0f}" height="{.24 * kk:.0f}" rx="6" fill="#efe0b0" stroke="#7a5a3a" stroke-width="4" transform="rotate(-10 {x:.0f} {y:.0f})"/>' 
     return doc(cam(s, 1.05 + .05 * u, -40 * u, 0), BG)
 
 
 def s_fall(t, u, b):
-    lt = t - b[1]; land = ck(b, 1) - b[1] + .8
-    s = city_street(night=True)
-    s += '<rect width="1080" height="1920" fill="#1a1030" opacity=".45"/>'
+    lt = t - b[1]; land = ck(b, 1) - b[1] + 1.0
+    s = city_street(night=True, t=t, cam=CAMN)
     p = min(1, lt / land); e = p * p
-    fy = -1300 + 2300 * e; rot = 180 - 90 * e
-    L = 1700
-    s += feather(540 + 300 * (1 - e), fy, L, 520, rot, op=.95)
+    Y = 85 * (1 - e); pitch = 1.1 * (1 - e)
     dt = lt - land; shake = 0
+    s += big_feather(CAMN, .5, 52, 70, 13.5, Y=Y, pitch=pitch, yaw=.06 + .25 * (1 - e))
     if dt > 0:
-        k = min(1, dt / 1.2); shake = 22 * math.exp(-dt * 5) * math.sin(dt * 60)
-        s += f'<ellipse cx="540" cy="1500" rx="{300 + 700 * k:.0f}" ry="{80 + 200 * k:.0f}" fill="none" stroke="#f0d8b0" stroke-width="{16 * (1 - k) + 2:.0f}" opacity="{.8 * (1 - k):.2f}"/>'
+        k = min(1, dt / 1.4); shake = 24 * math.exp(-dt * 5) * math.sin(dt * 60)
         rr = random.Random(2)
-        for j in range(50):
-            a = rr.uniform(math.pi, 2 * math.pi); d = rr.uniform(100, 700) * k
-            s += f'<circle cx="{540 + math.cos(a) * d:.0f}" cy="{1500 + math.sin(a) * d * .4 - 160 * k:.0f}" r="{rr.uniform(4, 14):.0f}" fill="#d8b890" opacity="{.7 * (1 - k):.2f}"/>'
-    for k in range(6):   # крошечные люди у края, отбегают
-        x = 120 + k * 170; back = 120 * ss(dt / .8) if dt > 0 else 0
-        s += person(x + (back if x > 540 else -back), 1760, .5, dict(walk=(lt * 2 + k / 6) % 1 if dt > 0 else None, run=dt > 0, up=25, face="scared"), folk(k + 90), d=1 if x > 540 else -1)
+        for j in range(70):   # пыль по всей длине пера
+            Zp = rr.uniform(12, 80); Xp = rr.choice((-1, 1)) * rr.uniform(5, 7 + 6 * k); x, y = CAMN.p(Xp, 3 * k * rr.random(), Zp)
+            s += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{CAMN.k(Zp) * rr.uniform(.3, .9):.0f}" fill="#d8b890" opacity="{.6 * (1 - k):.2f}"/>'
+    r = random.Random(5); ppl = []
+    for k in range(16):   # крошечные люди у краёв улицы, отбегают к стенам
+        X0 = r.choice((-1, 1)) * r.uniform(1.5, 5.5); Z0 = r.uniform(12, 80)
+        if dt > 0:
+            X, Z, ph = runner(t, b[1] + land, X0, Z0, (1 if X0 > 0 else -1), 0, run=True)
+            X = max(-SW + .3, min(SW - .3, X))
+        else:
+            X, Z, ph = X0, Z0, None
+        ppl.append((Z, X, k, ph))
+    for Z, X, k, ph in sorted(ppl, key=lambda q: -q[0]):
+        if abs(X) < 6.2 and dt > 0 and Z > 12 and abs(X) < 5.8 and False:
+            continue
+        s += CAMN.man(X, Z, dict(walk=ph, run=ph is not None, up=25, face="scared"), folk(k + 90), d=1 if X > 0 else -1)
     return doc(cam(s, 1.0 + .04 * u, shake, shake * .5), BG)
 
 

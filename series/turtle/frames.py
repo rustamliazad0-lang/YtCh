@@ -26,7 +26,7 @@ def sky_ocean(hy=700, bottom=1920):
     return s
 
 
-def hexes(hy=700, hcam=6.0, f=900, zmin=2.6, zmax=34, R=2.3, seam_scale=1.0, wells=False, seed=1):
+def hexes(hy=700, hcam=6.0, f=900, zmin=2.6, zmax=34, R=2.3, seam_scale=1.0, wells=False, seed=1, wl=None):
     """Плиты панциря в перспективе: шестиугольники, швы со светящимся лишайником; колодцы-крышки на части плит."""
     r = random.Random(seed); out = ""; seams = ""; lids = ""
     def P(X, Z):
@@ -56,6 +56,8 @@ def hexes(hy=700, hcam=6.0, f=900, zmin=2.6, zmax=34, R=2.3, seam_scale=1.0, wel
         seams += f'<path d="{d}" stroke="{LICH}" stroke-width="{sw:.1f}" fill="none" opacity="{.85 * (1 - t * .6):.2f}"/>'
         if wells and r.random() < .22 and cz > zmin + 3:
             X, Y = P(cx, cz); rr = 0.95 * f / cz
+            if wl is not None:
+                wl.append((cx, cz))
             lids += (f'<ellipse cx="{X:.0f}" cy="{Y + rr * .1:.0f}" rx="{rr * 1.02:.0f}" ry="{rr * .42:.0f}" fill="#2a2a30"/>'
                      f'<ellipse cx="{X:.0f}" cy="{Y:.0f}" rx="{rr:.0f}" ry="{rr * .4:.0f}" fill="#8a8a86"/><ellipse cx="{X:.0f}" cy="{Y - rr * .04:.0f}" rx="{rr * .7:.0f}" ry="{rr * .27:.0f}" fill="#a2a29c"/>'
                      f'<circle cx="{X:.0f}" cy="{Y - rr * .05:.0f}" r="{max(2, rr * .08):.0f}" fill="#4a4a50"/>')

@@ -99,7 +99,7 @@ def turtle(t, x=540, y=900, s=1.0, dive=0.0, swim=1.0, city=True, lights=0.0, bl
 def sea(hy, t, col1="#e0583a", col2="#3a0c18", sky=("#2e2438", "#8a5058", "#f09a6a")):
     o = (f'<defs><linearGradient id="sk{hy}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sky[0]}"/><stop offset=".6" stop-color="{sky[1]}"/><stop offset="1" stop-color="{sky[2]}"/></linearGradient>'
          f'<linearGradient id="oc{hy}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{col1}"/><stop offset=".25" stop-color="#a62a2a"/><stop offset="1" stop-color="{col2}"/></linearGradient></defs>'
-         f'<rect width="1080" height="{hy}" fill="url(#sk{hy})"/><rect y="{hy}" width="1080" height="{1920 - hy}" fill="url(#oc{hy})"/>')
+         f'<rect x="-1080" width="3240" height="{hy}" fill="url(#sk{hy})"/><rect x="-1080" y="{hy}" width="3240" height="{1920 - hy}" fill="url(#oc{hy})"/>')
     return o + waves(hy, t)
 
 
@@ -115,5 +115,5 @@ def waves(hy, t, n=30, seed=4):
 def water_over(y, t, op=.62, col="#a62a2a"):
     """Полупрозрачная вода поверх подводной части (рисовать после черепахи)."""
     pts = " ".join(f"{x},{y + 8 * math.sin(x / 90 + t * 2):.0f}" for x in range(-40, 1141, 40))
-    return (f'<polygon points="-40,1960 {pts} 1140,1960" fill="{col}" opacity="{op}"/>'
+    return (f'<polygon points="-1080,1960 -1080,{y} {pts} 2160,{y} 2160,1960" fill="{col}" opacity="{op}"/>'
             f'<polyline points="{pts}" fill="none" stroke="#ffd0b0" stroke-width="5" opacity=".7"/>')
