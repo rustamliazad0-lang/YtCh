@@ -71,6 +71,8 @@
 | Герой новых историй: внешность по фото владельца, рисунок и лист | `series/hero.md`, `series/hero/` |
 | Библия владельца по аниме The Promised Neverland (сюжет, персонажи, мир, стандарт кадров), получена 2026-12-04 | `series/neverland/00_MASTER_BIBLE.md` |
 | Замена имён из Neverland: ОТМЕНЕНА, имена оставляем оригинальные, рассказ от третьего лица | `series/neverland/01_RENAMES.md` |
+| **Главная инструкция по пересказам аниме** (стиль, лица, анимация, структура, порядок утверждений), читать перед любой работой по Neverland | `series/neverland/02_INSTRUCTION.md` |
+| Лист героев Neverland (код `chars.py`, рендер `shot.js`), образец владельца | `series/neverland/chars.py`, `series/neverland/ref/` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
