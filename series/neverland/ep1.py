@@ -83,14 +83,56 @@ def bunny(x, y, s, rot=0):
             f'<path d="M-9 -18 L0 -14 L9 -18 L9 -10 L0 -14 L-9 -10 Z" fill="#7fa0c8"/><circle cx="-14" cy="12" r="6" fill="#ece0d4" stroke="#cdbcaa" stroke-width="1.5"/><circle cx="14" cy="12" r="6" fill="#ece0d4" stroke="#cdbcaa" stroke-width="1.5"/></g>')
 
 
-def flower(x, y, s, rot=0):
-    o = f'<g transform="translate({x:.1f} {y:.1f}) rotate({rot:.1f}) scale({s:.3f})"><path d="M0 10 Q-6 60 -20 100" stroke="#4d7a4a" stroke-width="6" fill="none"/>'
-    o += '<path d="M-6 50 Q-30 40 -36 58 Q-18 62 -6 50 Z" fill="#5e8a56"/>'
-    for a in range(0, 360, 40):
-        o += f'<ellipse cx="0" cy="-20" rx="13" ry="24" fill="#c92f34" transform="rotate({a})"/>'
-    for a in range(20, 380, 40):
-        o += f'<ellipse cx="0" cy="-12" rx="8" ry="15" fill="#e0464a" transform="rotate({a})"/>'
-    return o + '<circle r="9" fill="#6e1418"/></g>'
+def flower(x, y, s, rot=0, open_=1.0):
+    """Красный цветок из этого мира: длинный тонкий стебель воткнут в грудь, цветок как лилия — шесть узких лепестков
+    загибаются назад, длинные тычинки. Насыщенно-красный, к центру темнее."""
+    o = f'<g transform="translate({x:.1f} {y:.1f}) rotate({rot:.1f}) scale({s:.3f})">'
+    o += '<path d="M0 0 Q4 -60 -2 -130" stroke="#3e6a3e" stroke-width="7" fill="none" stroke-linecap="round"/>'
+    o += '<path d="M1 -50 Q-30 -66 -40 -48 Q-20 -40 1 -50 Z" fill="#4e7e4a"/><path d="M0 -84 Q26 -104 38 -88 Q18 -78 0 -84 Z" fill="#5a8a52"/>'
+    o += '<g transform="translate(-2 -132)">'
+    for j, a in enumerate(range(-150, 210, 60)):
+        L = 54 * open_; c = "#b4202a" if j % 2 else "#d0303a"
+        o += (f'<path d="M0 0 C{-12} {-L * .45:.0f} {-10} {-L * .85:.0f} {4} {-L:.0f} C{14} {-L * .8:.0f} {10} {-L * .4:.0f} 0 0 Z" fill="{c}" transform="rotate({a})"/>'
+              f'<path d="M0 0 C-3 {-L * .4:.0f} -1 {-L * .7:.0f} 3 {-L * .9:.0f}" stroke="#ff7a74" stroke-width="2" fill="none" opacity=".6" transform="rotate({a})"/>')
+    for a in range(-40, 50, 20):   # тычинки
+        o += f'<path d="M0 0 Q4 -30 {16 * math.sin(math.radians(a)):.0f} -46" stroke="#e8c070" stroke-width="2" fill="none" transform="rotate({a})"/><circle cx="{16 * math.sin(math.radians(a)):.0f}" cy="-47" r="3.5" fill="#f2d48a" transform="rotate({a})"/>'
+    return o + '<circle r="9" fill="#5a0e14"/></g></g>'
+
+
+FLOWER_XY = (545, 1250)
+
+
+def truck_inside(t, l, zoom=1.0):
+    """Внутри кузова под тентом: смотрим с заднего борта вглубь. Дуги каркаса полукругом, зелёный брезент, доски пола,
+    лунный свет из-за спины. Конни лежит поперёк кузова, в груди красный цветок. Без крови."""
+    Ci = Cam(540, 760, 1000, 1.25)
+    o = '<rect x="-300" y="-300" width="1680" height="2520" fill="#0d110c"/>'
+    ribs = [1.6 + j * .75 for j in range(7)]
+    def arch(Z, sc=1.0):
+        pts = [(-1.15, 0, Z), (-1.15, .9, Z)]
+        for q in range(13):
+            a = math.pi * q / 12; pts.append((-1.15 * math.cos(a), .9 + 1.1 * math.sin(a), Z))
+        pts += [(1.15, .9, Z), (1.15, 0, Z)]
+        return [Ci.p(*p) for p in pts]
+    for j in range(len(ribs) - 1, 0, -1):   # брезент между дугами: дальше темнее
+        A, B = arch(ribs[j]), arch(ribs[j - 1])
+        sh = .5 + .5 * j / len(ribs)
+        col = W.mix("#55663e", "#0d110c", sh)
+        o += '<polygon points="' + " ".join(f"{x:.0f},{y:.0f}" for x, y in A + B[::-1]) + f'" fill="{col}"/>'
+        o += '<polyline points="' + " ".join(f"{x:.0f},{y:.0f}" for x, y in B) + f'" fill="none" stroke="{W.mix("#2e3824", "#0d110c", sh)}" stroke-width="{max(2, 12 / ribs[j - 1]):.1f}"/>'
+    fl = [Ci.p(-1.15, 0, 1.0), Ci.p(1.15, 0, 1.0), Ci.p(1.15, 0, ribs[-1]), Ci.p(-1.15, 0, ribs[-1])]
+    o += '<polygon points="' + " ".join(f"{x:.0f},{y:.0f}" for x, y in fl) + '" fill="#2c2620"/>'
+    for j in range(1, 8):
+        X = -1.15 + j * 2.3 / 8
+        o += W.line(Ci, (X, 0, 1.0), (X, 0, ribs[-1]), "#1a1612", 3)
+    # лунный свет из-за спины: светлое пятно-арка на полу и на брезенте
+    o += F.beam([Ci.p(-.9, 0, 1.0), Ci.p(.9, 0, 1.0), Ci.p(.6, 0, 3.4), Ci.p(-.6, 0, 3.4)], "#9fb2e0", .16, t)
+    o += F.sun(540, 1400, 900, "#b8c8f0", .14)
+    o += f'<g transform="translate(110 1270) rotate(90)">{C.char("Конни", "side", "грусть", x=0, y=0, s=3.3, pose=dict(stand=True), flip=True)}</g>'
+    o += flower(*FLOWER_XY, 1.3 + .02 * math.sin(l * 2), -6)
+    o += F.motes(t, 18, 75, "#d8e0f8", .4, size=(1.2, 3), drift=(3, -4))
+    o += '<path d="M-60 2000 L-60 1720 Q540 1660 1140 1720 L1140 2000 Z" fill="#141a12"/><path d="M-60 1720 Q540 1660 1140 1720" stroke="#2a3324" stroke-width="10" fill="none"/>'   # задний борт у камеры
+    return o
 
 
 def monster(x, y, h, step=0.0, eye=1.0):
@@ -169,8 +211,8 @@ def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11):
     o += W.far_forest(Cm, P, 60, 14, seed + 1) + W.ground(Cm, P, Cm.vy, seed + 2, tufts=180, flowers=0 if night else 30)
     o += W.forest_band(Cm, P, 28, 12, seed + 3, step=2.4)
     if truck_on:
-        o += W.path(Cm, P, 0, 0, 14, 26, 1.6, "#3a4460" if night else "#d8caa6", seed + 4) + W.truck(Cm, 1.2, 19, night=night)
-    o += W.stone_wall(Cm, P, 14, -40, -3.8, 4.0, night) + W.stone_wall(Cm, P, 14, 3.8, 40, 4.0, night)
+        o += W.path(Cm, P, 0, 0, 14, 26, 1.6, "#3a4460" if night else "#d8caa6", seed + 4) + W.truck(Cm, 1.0, 17.5, night=night)
+    o += W.brick_wall(Cm, P, 14, -40, -4.1, 8.0, night) + W.brick_wall(Cm, P, 14, 4.1, 40, 8.0, night, seed=6)
     o += W.gate(Cm, P, 0, 14, opn=opn, night=night, lamp=lamp)
     o += W.path(Cm, P, 0, 0, 2.5, 13.8, 1.4, "#3a4460" if night else "#e2d4b2", seed + 5)
     if night:
@@ -196,17 +238,23 @@ def night_air(t, par=(0, 0), n=18, seed=3):
 
 
 def s_hook(t, u, b):
-    k = shot(t, b, [.45])
+    k = shot(t, b, [.45, .7, .88])
     if k == 0:   # ночь: наезд из-за спин к открытым воротам, грузовик под фонарём, у фонаря вьются мотыльки
         l = since(t, b, 0); m = ss(l / 3.6)
         Cm = F.CamM(540, 1060, 1400, 1.1 + .25 * m, oz=1.3 * m, ox=-.15 * m)
         o = bg_gate(Cm, 1.0)
-        lx, ly = Cm.p(0, 6.0, 14)
+        lx, ly = Cm.p(0, W.LAMP_Y, 14)
         o += F.rays(lx, ly, 55, 125, 6, 900, "#ffe2a0", .12, 7, t) + F.moths(t, lx, ly, 7, 3, 60 * Cm.k(14) / 100)
         o += kid(Cm, "Норман", -.7, 4.6, "back", "испуг", pose=dict(stand=True))
         o += kid(Cm, "Эмма", .2, 4.1, "back", "испуг", pose=dict(stand=True, arms=[None, (55, 75)]))
         o += F.fg_grass(1980, *FG_NIGHT, seed=11, dx=-260 * m, sd=7, hmax=300) + night_air(t, (-120 * m, 0))
         return fin(o, dark=True)
+    if k == 2:   # «в кузове грузовика»: под тентом лежит Конни
+        l = since(t, b, .7)
+        return fin(cam(truck_inside(t, l + 2), 1.06 + .05 * ss(l / 1.6), -40, 0), dark=True)
+    if k == 3:   # «Мёртвой»: крупно цветок в груди
+        l = since(t, b, .88)
+        return fin(cam(truck_inside(t, l + 4), 2.3 + .15 * ss(l / 1.5), 540 - FLOWER_XY[0], 1000 - FLOWER_XY[1] + 20 * ss(l / 1.5), cx=FLOWER_XY[0], cy=FLOWER_XY[1] - 60), dark=True)
     l = since(t, b, .45)   # крупно: лицо Эммы, фон размыт, свет фонаря сбоку
     o = bgc("hook1", lambda: F.blur(W.sky(NIGHT, 1900, 3, clouds=False, stars=True) + W.forest_band(Cam(540, 1500, 1400, 1.1), NIGHT, 12, 12, 4, step=2.4), 10)
             + F.sun(900, 520, 600, "#ffd98a", .35))
@@ -399,7 +447,7 @@ def s_conny(t, u, b):
     z = 3.4 + .6 * l; ph = 2 * math.pi * .6 * l * PPM / C.stride_units()
     Cm = F.CamM(540, 900, 1300, 1.5, oz=.45 * l)
     o = W.sky(EVE, 900, 52) + W.far_forest(Cm, EVE, 60, 15, 53) + W.ground(Cm, EVE, 900, 54) + W.forest_band(Cm, EVE, 34, 12, 55, step=2.6)
-    o += W.stone_wall(Cm, EVE, 26, -40, -3.8, 4) + W.stone_wall(Cm, EVE, 26, 3.8, 40, 4) + W.gate(Cm, EVE, 0, 26, 0)
+    o += W.brick_wall(Cm, EVE, 26, -40, -4.1, 8.0) + W.brick_wall(Cm, EVE, 26, 4.1, 40, 8.0, seed=6) + W.gate(Cm, EVE, 0, 26, 0)
     o += W.path(Cm, EVE, 0, 0, 2, 25.6, 1.2, "#e2cfac", 56) + W.tree(Cm, EVE, -6, 10, 9, 57) + W.tree(Cm, EVE, 7, 12, 10, 58)
     o += F.depth_haze(820, 1000, "#f6c89a", .45)
     o += kid(Cm, "Изабелла", .45, z, "back", pose=dict(ph=ph)) + kid(Cm, "Конни", -.4, z, "back", pose=dict(ph=ph + 1.3))
@@ -459,29 +507,22 @@ def s_gate(t, u, b):
     if k == 0:   # ворота распахиваются, камера наезжает через плечо детей, у фонаря мотыльки, туман
         l = since(t, b, 0); m = ss(l / 3); Cm = F.CamM(540, 1040, 1400, 1.2 + .2 * m, oz=1.2 * m, ox=.2 * m)
         o = bg_gate(Cm, .55 + .45 * ss(l / 2))
-        lx, ly = Cm.p(0, 6.0, 14)
+        lx, ly = Cm.p(0, W.LAMP_Y, 14)
         o += F.rays(lx, ly, 55, 125, 6, 900, "#ffe2a0", .12, 71, t) + F.moths(t, lx, ly, 6, 72, 60 * Cm.k(14) / 100)
         o += kid(Cm, "Эмма", -.6, 4.2, "back", "испуг", pose=dict(stand=True)) + kid(Cm, "Норман", .6, 4.5, "back", "испуг", pose=dict(stand=True))
         return fin(o + night_air(t, (0, 0), 10, 73), dark=True)
     if k == 1:   # у борта: камера проезжает вдоль кузова, дети привстают на цыпочки
         l = since(t, b, .28); m = ss(l / 3); Cm = F.CamM(540, 1080, 1400, 1.0, ox=-.6 + .8 * m)
-        o = W.sky(NIGHT, 1080, 71, clouds=False, stars=True) + W.ground(Cm, NIGHT, 1080, 72, tufts=90, flowers=0) + W.forest_band(Cm, NIGHT, 16, 11, 73) + W.truck(Cm, 2.6, 6.0)
+        o = W.sky(NIGHT, 1080, 71, clouds=False, stars=True) + W.ground(Cm, NIGHT, 1080, 72, tufts=90, flowers=0) + W.forest_band(Cm, NIGHT, 16, 11, 73) + W.truck(Cm, 3.4, 6.0, flap=.7 * ss(l / 1.2))
         o += F.sun(1000, 500, 700, "#ffd98a", .22)
         up = .06 * ss(l / .8)
         o += kid(Cm, "Норман", -1.2, 4.0, "three", "испуг", pose=dict(stand=True, arms=[(150, 10), None]), lift=up)
         o += kid(Cm, "Эмма", -.5, 3.7, "three", "испуг", pose=dict(stand=True, arms=[(150, 10), (60, 80)]), lift=up)
         o += F.fg_grass(1990, *FG_NIGHT, seed=18, dx=-180 * m, hmax=240)
         return fin(o, dark=True)
-    if k == 2:   # в кузове: Конни лежит неподвижно, на груди цветок (без крови)
+    if k == 2:   # в кузове: Конни лежит неподвижно, в груди красный цветок (без крови)
         l = since(t, b, .55)
-        o = '<rect width="1080" height="1920" fill="#171b25"/><path d="M-50 1120 L1130 1080 L1130 1980 L-50 1980 Z" fill="#262b36"/>'
-        for j in range(9):
-            o += f'<line x1="{-40 + j * 140}" y1="{1110 - j * 4}" x2="{-160 + j * 170}" y2="1960" stroke="#1d2129" stroke-width="5"/>'
-        o += '<path d="M-50 0 L1130 0 L1130 380 Q540 300 -50 380 Z" fill="#4c4a3e"/><path d="M-50 380 Q540 300 1130 380" stroke="#2c2a22" stroke-width="10" fill="none"/>'
-        o += F.rays(1100, 380, 120, 165, 4, 1800, "#ffd98a", .1, 74, t) + F.sun(980, 420, 500, "#ffd98a", .18)
-        o += f'<g transform="translate(150 1500) rotate(90)">{C.char("Конни", "side", "грусть", x=0, y=0, s=2.6, pose=dict(stand=True), flip=True)}</g>'
-        o += flower(560, 1455, 1.1 + .03 * math.sin(l * 2), 10) + F.motes(t, 14, 75, "#ffe8b0", .4, size=(1.5, 3.5))
-        return fin(cam(o, 1.0 + .08 * ss(l / 3), -40 * ss(l / 3), 0), dark=True)
+        return fin(cam(truck_inside(t, l), 1.0 + .08 * ss(l / 3), -30 * ss(l / 3), 0), dark=True)
     l = since(t, b, .8)   # лица крупно, фон размыт
     o = bgc("gate3", lambda: F.blur(W.sky(NIGHT, 1900, 74, clouds=False, stars=True) + W.truck(Cam(540, 1300, 1400, 1.0), 2.4, 7.0), 9) + F.sun(980, 520, 600, "#ffd98a", .28))
     o += mid("Норман", 740 + 15 * ss(l / 3), 1800, 3.4, "three", "испуг", flip=True) + mid("Эмма", 340 - 15 * ss(l / 3), 1860, 3.6, "three", "испуг", rot=-2)

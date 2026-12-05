@@ -329,47 +329,72 @@ def fence(Cm, P, Z, x0, x1, night=False, step=1.4):
     return o
 
 
-def stone_wall(Cm, P, Z, x0, x1, H=4.0, night=False, seed=5):
-    col = "#b8ad9c" if not night else "#3a3f52"; o = poly(Cm, [(x0, 0, Z), (x1, 0, Z), (x1, H, Z), (x0, H, Z)], col)
-    r = random.Random(seed)
-    for row in range(int(H / .45)):
-        y = row * .45; X = x0 + (r.uniform(0, .6) if row % 2 else 0)
-        while X < x1:
-            w = r.uniform(.8, 1.4)
-            o += poly(Cm, [(X + .03, y + .03, Z - .01), (min(x1, X + w) - .03, y + .03, Z - .01), (min(x1, X + w) - .03, y + .42, Z - .01), (X + .03, y + .42, Z - .01)], mix(col, "#ffffff" if r.random() < .5 else "#000000", r.uniform(.03, .12)))
-            X += w
-    o += poly(Cm, [(x0, H, Z - .15), (x1, H, Z - .15), (x1, H + .25, Z - .15), (x0, H + .25, Z - .15)], mix(col, "#000000", .15))
+def brick_wall(Cm, P, Z, x0, x1, H=8.0, night=False, seed=5):
+    """Огромная кирпичная стена вокруг Грейс-Филда: кладка рядами, раствор, пилястры, карниз; снизу темнее (сырость)."""
+    col = "#a4583e" if not night else "#3c3442"; mort = "#cdb8a0" if not night else "#4a4654"
+    o = poly(Cm, [(x0, 0, Z), (x1, 0, Z), (x1, H, Z), (x0, H, Z)], mort)
+    r = random.Random(seed); bh = .25; bw = .55
+    k = Cm.k(Z); fine = k * bh > 5          # издалека кладка сливается в полосы
+    for row in range(int(H / bh)):
+        y = row * bh; X = x0 - (bw / 2 if row % 2 else 0)
+        if fine:
+            while X < x1:
+                xa, xb = max(x0, X), min(x1, X + bw)
+                if xb > xa:
+                    c = mix(col, "#ffffff" if r.random() < .4 else "#000000", r.uniform(0, .14))
+                    o += poly(Cm, [(xa + .02, y + .02, Z - .005), (xb - .02, y + .02, Z - .005), (xb - .02, y + bh - .02, Z - .005), (xa + .02, y + bh - .02, Z - .005)], c)
+                X += bw
+        else:
+            o += poly(Cm, [(x0, y + .02, Z - .005), (x1, y + .02, Z - .005), (x1, y + bh - .02, Z - .005), (x0, y + bh - .02, Z - .005)], mix(col, "#000000", r.uniform(0, .08)))
+    sh = "#000000"
+    i = f"bw{seed}{int(Z)}"
+    p0, p1 = Cm.p(0, H, Z), Cm.p(0, 0, Z)
+    o += (f'<defs><linearGradient id="{i}" x1="0" y1="{p0[1]:.0f}" x2="0" y2="{p1[1]:.0f}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="{sh}" stop-opacity="0"/>'
+          f'<stop offset=".7" stop-color="{sh}" stop-opacity=".05"/><stop offset="1" stop-color="{sh}" stop-opacity=".28"/></linearGradient></defs>')
+    o += poly(Cm, [(x0, 0, Z - .01), (x1, 0, Z - .01), (x1, H, Z - .01), (x0, H, Z - .01)], f"url(#{i})")
+    X = x0 + 3.0
+    while X < x1 - 1:                       # пилястры
+        o += box(Cm, X - .35, X + .35, 0, H + .2, Z - .3, Z, mix(col, "#000000", .05), mix(col, "#000000", .3), mix(col, "#ffffff", .1))
+        X += 6.0
+    o += box(Cm, x0, x1, H, H + .35, Z - .35, Z + .1, mix(mort, "#000000", .1), mix(mort, "#000000", .3), mix(mort, "#ffffff", .15))   # карниз
     return o
 
 
+def stone_wall(Cm, P, Z, x0, x1, H=4.0, night=False, seed=5):
+    return brick_wall(Cm, P, Z, x0, x1, max(H, 8.0), night, seed)
+
+
 def gate(Cm, P, X, Z, opn=0.0, night=False, lamp=0.0):
-    """Главные ворота: каменные столбы с шарами, кованые створки с пиками и завитками, арка с фонарём."""
+    """Главные ворота в кирпичной стене: высокие кирпичные столбы, кованые створки с пиками (почти до верха стены),
+    арка с фонарём над проездом."""
     k = Cm.k(Z); o = ""
-    st = "#b9ae9c" if not night else "#40465a"; st_s = mix(st, "#000000", .25)
-    iron = "#3a3530" if not night else "#10131d"
+    st = "#9a5038" if not night else "#3a3240"; st_s = mix(st, "#000000", .3); cap = "#c8b49a" if not night else "#4a4656"
+    iron = "#2e2a26" if not night else "#0c0f18"
+    GH = 6.6                                  # высота створок
     for sg in (-1, 1):
-        px = X + sg * 3.3
-        o += box(Cm, px - .45, px + .45, 0, 4.4, Z - .45, Z + .45, st, st_s, mix(st, "#ffffff", .2))
-        o += box(Cm, px - .6, px + .6, 4.4, 4.7, Z - .6, Z + .6, mix(st, "#ffffff", .15), st_s, mix(st, "#ffffff", .3))
-        c = Cm.p(px, 5.05, Z)
-        o += f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{.35 * k:.1f}" fill="{st}"/><circle cx="{c[0] - .1 * k:.1f}" cy="{c[1] - .1 * k:.1f}" r="{.15 * k:.1f}" fill="{mix(st, "#ffffff", .35)}"/>'
-        # створка поворачивается на петлях внутрь (к камере)
-        ang = opn * 1.25; hx = px - sg * .45
-        for j in range(11):
-            tt = (j + .5) / 11; L = 2.85 * tt
+        px = X + sg * 3.5
+        o += box(Cm, px - .6, px + .6, 0, 8.6, Z - .6, Z + .6, st, st_s, mix(st, "#ffffff", .15))
+        for yy in range(1, 34):               # швы кладки на столбе
+            o += line(Cm, (px - .6, yy * .25, Z - .61), (px + .6, yy * .25, Z - .61), mix(st, "#000000", .25), max(.6, .012 * k))
+        o += box(Cm, px - .75, px + .75, 8.6, 8.95, Z - .75, Z + .75, cap, mix(cap, "#000000", .3), mix(cap, "#ffffff", .2))
+        c = Cm.p(px, 9.35, Z)
+        o += f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{.4 * k:.1f}" fill="{cap}"/><circle cx="{c[0] - .12 * k:.1f}" cy="{c[1] - .12 * k:.1f}" r="{.16 * k:.1f}" fill="{mix(cap, "#ffffff", .35)}"/>'
+        ang = opn * 1.25; hx = px - sg * .6; W_ = 2.9
+        for j in range(13):
+            tt = (j + .5) / 13; L = W_ * tt
             bx = hx - sg * L * math.cos(ang); bz = Z - L * math.sin(ang)
-            top = 3.6 + .25 * math.sin(tt * math.pi)
+            top = GH + .35 * math.sin(tt * math.pi)
             o += line(Cm, (bx, .15, bz), (bx, top, bz), iron, max(1, .06 * k))
-            p = Cm.p(bx, top + .2, bz); q = Cm.p(bx, top, bz)
+            p = Cm.p(bx, top + .25, bz); q = Cm.p(bx, top, bz)
             o += f'<path d="M{q[0] - .07 * k:.1f} {q[1]:.1f} L{p[0]:.1f} {p[1]:.1f} L{q[0] + .07 * k:.1f} {q[1]:.1f} Z" fill="{iron}"/>'
-        for yy in (.4, 1.9, 3.3):
-            ex = hx - sg * 2.85 * math.cos(ang); ez = Z - 2.85 * math.sin(ang)
+        for yy in (.4, 2.4, 4.6, 6.2):
+            ex = hx - sg * W_ * math.cos(ang); ez = Z - W_ * math.sin(ang)
             o += line(Cm, (hx, yy, Z), (ex, yy, ez), iron, max(1, .09 * k))
-        for j in range(4):   # завитки
-            tt = (j + .5) / 4; L = 2.85 * tt; bx = hx - sg * L * math.cos(ang); bz = Z - L * math.sin(ang)
-            c = Cm.p(bx, 2.6, bz); R = .22 * k * max(.3, math.cos(ang))
+        for j in range(4):
+            tt = (j + .5) / 4; L = W_ * tt; bx = hx - sg * L * math.cos(ang); bz = Z - L * math.sin(ang)
+            c = Cm.p(bx, 5.4, bz); R = .24 * k * max(.3, math.cos(ang))
             o += f'<path d="M{c[0] - R:.1f} {c[1]:.1f} a{R:.1f} {R:.1f} 0 1 1 {R:.1f} {R:.1f}" stroke="{iron}" stroke-width="{max(1, .04 * k):.1f}" fill="none"/>'
-    a, b = Cm.p(X - 3.3, 4.7, Z), Cm.p(X + 3.3, 4.7, Z); top = Cm.p(X, 6.4, Z)
+    a, b = Cm.p(X - 3.5, 8.6, Z), Cm.p(X + 3.5, 8.6, Z); top = Cm.p(X, 10.0, Z)
     o += f'<path d="M{a[0]:.1f} {a[1]:.1f} Q{top[0]:.1f} {top[1] - (a[1] - top[1]) * .6:.1f} {b[0]:.1f} {b[1]:.1f}" stroke="{iron}" stroke-width="{.14 * k:.1f}" fill="none"/>'
     o += f'<path d="M{a[0]:.1f} {a[1] + .3 * k:.1f} Q{top[0]:.1f} {top[1] - (a[1] - top[1]) * .3:.1f} {b[0]:.1f} {b[1] + .3 * k:.1f}" stroke="{iron}" stroke-width="{.06 * k:.1f}" fill="none"/>'
     lx, ly = top[0], top[1] + .2 * k
@@ -384,18 +409,34 @@ def gate(Cm, P, X, Z, opn=0.0, night=False, lamp=0.0):
     return o
 
 
-def truck(Cm, X, Z, night=True, lights=1.0):
-    """Грузовик боком (кабина справа): кузов с тентом, откинутый задний борт, фары, колёсные арки, отражения."""
+LAMP_Y = 9.6     # высота фонаря над воротами (для лучей и мотыльков)
+
+
+def truck(Cm, X, Z, night=True, lights=1.0, flap=0.0):
+    """Армейский грузовик боком (кабина справа): кузов закрыт тентом полукругом, тент зелёный, натянут на дуги,
+    сзади полукруглый торец с пологом (flap: насколько откинут)."""
     k = Cm.k(Z); x, y = Cm.p(X, 0, Z)
-    body = "#566270" if night else "#7f8b84"; dark = "#262b33"; lt = mix(body, "#ffffff", .2)
+    body = "#3e4a32" if night else "#5a6844"; dark = "#1a1e18"; lt = mix(body, "#ffffff", .2)
+    cv = "#46553a" if night else "#6e7f4e"; cv_d = mix(cv, "#000000", .3); cv_l = mix(cv, "#e8f0d0", .22)
     o = f'<ellipse cx="{x:.1f}" cy="{y + .05 * k:.1f}" rx="{3.9 * k:.1f}" ry="{.32 * k:.1f}" fill="#000" opacity=".4"/>'
-    # кузов с тентом
-    o += f'<rect x="{x - 3.5 * k:.1f}" y="{y - 1.0 * k:.1f}" width="{4.8 * k:.1f}" height="{.35 * k:.1f}" fill="{body}"/>'
-    o += f'<path d="M{x - 3.5 * k:.1f} {y - 1.0 * k:.1f} L{x - 3.5 * k:.1f} {y - 2.7 * k:.1f} Q{x - 1.1 * k:.1f} {y - 3.0 * k:.1f} {x + 1.3 * k:.1f} {y - 2.7 * k:.1f} L{x + 1.3 * k:.1f} {y - 1.0 * k:.1f} Z" fill="#6e6a5a" />'
-    for j in range(5):
-        xx = x - 3.2 * k + j * 1.1 * k
-        o += f'<line x1="{xx:.1f}" y1="{y - 1.0 * k:.1f}" x2="{xx:.1f}" y2="{y - 2.78 * k:.1f}" stroke="#55523f" stroke-width="{max(1, .05 * k):.1f}"/>'
-    o += f'<path d="M{x - 3.5 * k:.1f} {y - 2.7 * k:.1f} Q{x - 1.1 * k:.1f} {y - 3.0 * k:.1f} {x + 1.3 * k:.1f} {y - 2.7 * k:.1f} L{x + 1.3 * k:.1f} {y - 2.5 * k:.1f} Q{x - 1.1 * k:.1f} {y - 2.8 * k:.1f} {x - 3.5 * k:.1f} {y - 2.5 * k:.1f} Z" fill="#7d7966"/>'
+    o += f'<rect x="{x - 3.5 * k:.1f}" y="{y - 1.05 * k:.1f}" width="{4.8 * k:.1f}" height="{.4 * k:.1f}" fill="{body}"/>'
+    # тент: длинный, сверху скруглён (полукруглое сечение)
+    L, R_ = x - 3.5 * k, x + 1.3 * k; yb, yt = y - 1.05 * k, y - 3.25 * k; rr = .75 * k
+    o += (f'<path d="M{L:.1f} {yb:.1f} L{L:.1f} {yt + rr:.1f} Q{L:.1f} {yt:.1f} {L + rr:.1f} {yt:.1f} L{R_ - rr:.1f} {yt:.1f} Q{R_:.1f} {yt:.1f} {R_:.1f} {yt + rr:.1f} L{R_:.1f} {yb:.1f} Z" fill="{cv}"/>')
+    o += f'<path d="M{L + rr * .6:.1f} {yt + .12 * k:.1f} L{R_ - rr * .6:.1f} {yt + .12 * k:.1f} L{R_ - rr * .3:.1f} {yt + .45 * k:.1f} L{L + rr * .3:.1f} {yt + .45 * k:.1f} Z" fill="{cv_l}" opacity=".55"/>'   # блик на верхнем скате
+    o += f'<rect x="{L:.1f}" y="{yb - .55 * k:.1f}" width="{R_ - L:.1f}" height="{.55 * k:.1f}" fill="{cv_d}" opacity=".35"/>'
+    for j in range(6):   # дуги каркаса под тентом и провисы между ними
+        xx = L + (j + .5) * (R_ - L) / 6
+        o += f'<path d="M{xx:.1f} {yb:.1f} L{xx:.1f} {yt + .1 * k:.1f}" stroke="{cv_d}" stroke-width="{max(1, .07 * k):.1f}" opacity=".6"/>'
+    for j in range(7):
+        xx = L + j * (R_ - L) / 6
+        o += f'<path d="M{xx + .1 * k:.1f} {yb - .1 * k:.1f} l{.06 * k:.1f} {.06 * k:.1f}" stroke="{dark}" stroke-width="{max(1, .04 * k):.1f}"/>'   # петли верёвки
+    o += f'<line x1="{L:.1f}" y1="{yb - .08 * k:.1f}" x2="{R_:.1f}" y2="{yb - .08 * k:.1f}" stroke="{dark}" stroke-width="{max(1, .025 * k):.1f}" opacity=".7"/>'
+    # задний торец: полукруг с пологом, чуть повёрнут к камере
+    ex = L - .35 * k
+    o += (f'<path d="M{L:.1f} {yb:.1f} L{ex:.1f} {yb + .05 * k:.1f} L{ex:.1f} {yt + rr + .1 * k:.1f} Q{ex:.1f} {yt + .05 * k:.1f} {L + rr * .4:.1f} {yt:.1f} L{L:.1f} {yt + rr:.1f} Z" fill="{cv_d}"/>')
+    if flap > 0:   # приоткрытый полог: тёмная щель
+        o += f'<path d="M{ex + .05 * k:.1f} {yb:.1f} L{ex + .05 * k:.1f} {yb - 1.6 * k * flap:.1f} Q{L - .05 * k:.1f} {yb - 1.2 * k * flap:.1f} {L - .05 * k:.1f} {yb:.1f} Z" fill="#07080a"/>'
     # кабина
     o += (f'<path d="M{x + 1.4 * k:.1f} {y - .65 * k:.1f} L{x + 1.4 * k:.1f} {y - 2.45 * k:.1f} Q{x + 1.4 * k:.1f} {y - 2.55 * k:.1f} {x + 1.55 * k:.1f} {y - 2.55 * k:.1f} '
           f'L{x + 2.55 * k:.1f} {y - 2.55 * k:.1f} L{x + 3.35 * k:.1f} {y - 1.45 * k:.1f} L{x + 3.45 * k:.1f} {y - .65 * k:.1f} Z" fill="{body}"/>')
@@ -413,7 +454,7 @@ def truck(Cm, X, Z, night=True, lights=1.0):
     for wx in (-2.6, -1.6, 2.4):
         o += f'<path d="M{x + (wx - .55) * k:.1f} {y - .55 * k:.1f} A{.55 * k:.1f} {.55 * k:.1f} 0 0 1 {x + (wx + .55) * k:.1f} {y - .55 * k:.1f} Z" fill="{dark}"/>'
         o += f'<circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.44 * k:.1f}" fill="#16191e"/><circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.22 * k:.1f}" fill="#4e5560"/><circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.07 * k:.1f}" fill="#8a929c"/>'
-    o += f'<line x1="{x - 3.5 * k:.1f}" y1="{y - 1.02 * k:.1f}" x2="{x + 1.3 * k:.1f}" y2="{y - 1.02 * k:.1f}" stroke="{lt}" stroke-width="{max(1, .03 * k):.1f}"/>'
+    o += f'<line x1="{x - 3.5 * k:.1f}" y1="{y - 1.07 * k:.1f}" x2="{x + 1.3 * k:.1f}" y2="{y - 1.07 * k:.1f}" stroke="{lt}" stroke-width="{max(1, .03 * k):.1f}"/>'
     return o
 
 
