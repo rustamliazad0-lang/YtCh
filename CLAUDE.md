@@ -76,6 +76,7 @@
 | Лист героев Neverland (код `chars.py`, рендер `shot.js`), образец владельца | `series/neverland/chars.py`, `series/neverland/ref/` |
 | Neverland, пробное видео главы 1 (сцены, ходьба/бег героев `char(pose=...)`): `python3 ep_test.py --frames 5,20`, целиком `python3 ep_test.py` | `series/neverland/ep_test.py`, `series/neverland/video/` |
 | Neverland серия 1 v2 (пересказ от третьего лица, ~139 с): `python3 ep1.py`, кадры `--frames 5,20`; детальные фоны с перспективой (дом, класс, столовая, ворота, грузовик, лес) | `series/neverland/ep1.py`, `series/neverland/world.py` |
+| Neverland: камера, которая едет по миру (`CamM`: наезд, кран, проезд), свет, лучи, частицы, размытый передний план (2026-12-05) | `series/neverland/fx.py` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |

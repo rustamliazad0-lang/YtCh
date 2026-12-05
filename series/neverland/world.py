@@ -69,7 +69,7 @@ def ground(Cm, P, hy, seed=2, tufts=260, flowers=40, zmin=2.0, zmax=60.0, xr=30)
         pts.append((Z, X))
     for Z, X in sorted(pts, reverse=True):
         x, y = Cm.p(X, 0, Z); k = Cm.k(Z); h = .14 * k
-        if y < hy or h < 1.2:
+        if y < hy or h < 1.2 or (hasattr(Cm, "vis") and not Cm.vis(Z)):
             continue
         c = haze(P["g"][2] if r.random() < .6 else P["g"][3], Z, P)
         o += (f'<path d="M{x - h * .5:.1f} {y:.1f} Q{x - h * .45:.1f} {y - h * .6:.1f} {x - h * .8:.1f} {y - h:.1f} M{x:.1f} {y:.1f} Q{x + h * .1:.1f} {y - h * .8:.1f} {x + h * .05:.1f} {y - h * 1.3:.1f} '
@@ -77,7 +77,7 @@ def ground(Cm, P, hy, seed=2, tufts=260, flowers=40, zmin=2.0, zmax=60.0, xr=30)
     for _ in range(flowers):
         Z = zmin + (zmax * .5 - zmin) * r.random() ** 1.6; X = r.uniform(-xr, xr) * (Z / zmax + .3)
         x, y = Cm.p(X, 0, Z); k = Cm.k(Z)
-        if y < hy:
+        if y < hy or (hasattr(Cm, "vis") and not Cm.vis(Z)):
             continue
         col = r.choice(P.get("flowers", ["#fff8ec", "#f6dc7a", "#f2b8b0"]))
         o += f'<circle cx="{x:.1f}" cy="{y - .05 * k:.1f}" r="{max(.8, .045 * k):.1f}" fill="{col}"/>'
@@ -105,28 +105,50 @@ def path(Cm, P, X0, X1, Z0, Z1, w, col, seed=3):
 
 # ---------------------------------------------------------------- деревья и лес
 def tree(Cm, P, X, Z, h=8.0, seed=0, shadow=True):
-    """Дерево: ствол с ветвями, крона из кластеров (тёмная основа, средний тон, светлая сторона к солнцу), тень."""
+    """Дерево: ствол с ветвями, крона-купол из множества кластеров. Свет в два тона: сторона к солнцу (слева сверху)
+    светлая, низ и правый край в тени, тёмные просветы внутри, тонкий светлый край. Без контура."""
+    if hasattr(Cm, "vis") and not Cm.vis(Z):
+        return ""
     r = random.Random(seed); k = Cm.k(Z); x, y = Cm.p(X, 0, Z)
-    if x < -600 or x > 1700:
+    if x < -700 or x > 1800:
         return ""
     tc = haze(P["trunk"], Z, P); d0, d1, d2 = (haze(c, Z, P) for c in P["tree"])
-    o = ""
+    dd = mix(d2, "#0a140e", .35); hi = mix(d0, "#fffbe0", .35)
+    S = k * h / 8; o = ""
     if shadow:
-        o += f'<ellipse cx="{x + .9 * k:.1f}" cy="{y + .15 * k:.1f}" rx="{1.8 * k * h / 8:.1f}" ry="{.35 * k:.1f}" fill="#1c2a1c" opacity=".16"/>'
-    tw = .22 * k * h / 8
-    o += f'<path d="M{x - tw:.1f} {y:.1f} L{x - tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw:.1f} {y:.1f} Z" fill="{tc}"/>'
-    o += f'<path d="M{x:.1f} {y - h * .38 * k:.1f} L{x - 1.1 * k:.1f} {y - h * .6 * k:.1f} M{x:.1f} {y - h * .45 * k:.1f} L{x + 1.0 * k:.1f} {y - h * .66 * k:.1f}" stroke="{tc}" stroke-width="{tw * .55:.1f}" stroke-linecap="round"/>'
-    o += f'<path d="M{x + tw * .1:.1f} {y:.1f} L{x + tw * .2:.1f} {y - h * .55 * k:.1f} L{x + tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw:.1f} {y:.1f} Z" fill="#000" opacity=".15"/>'
-    cl = [(r.uniform(-1.6, 1.6), r.uniform(.55, .95), r.uniform(.9, 1.5)) for _ in range(7)]
-    cl.sort(key=lambda q: -q[1])
-    for (dx, hy_, rr) in cl:
-        cx = x + dx * k * h / 8; cy = y - hy_ * h * k; R = rr * k * h / 8
-        o += f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R:.1f}" fill="{d2}"/>'
-        o += f'<circle cx="{cx - R * .18:.1f}" cy="{cy - R * .14:.1f}" r="{R * .8:.1f}" fill="{d1}"/>'
-        o += f'<circle cx="{cx - R * .36:.1f}" cy="{cy - R * .32:.1f}" r="{R * .45:.1f}" fill="{d0}"/>'
-        for q in range(3):   # листья по краю
-            a = r.uniform(3.4, 5.6)
-            o += f'<circle cx="{cx + math.cos(a) * R * .85:.1f}" cy="{cy + math.sin(a) * R * .85:.1f}" r="{R * .16:.1f}" fill="{d0}" opacity=".8"/>'
+        o += f'<ellipse cx="{x + .9 * k:.1f}" cy="{y + .15 * k:.1f}" rx="{1.9 * S:.1f}" ry="{.38 * k:.1f}" fill="#1c2a1c" opacity=".18"/>'
+    tw = .22 * S
+    o += (f'<path d="M{x - tw * 1.5:.1f} {y:.1f} Q{x - tw:.1f} {y - .1 * k:.1f} {x - tw * .8:.1f} {y - h * .2 * k:.1f} L{x - tw * .45:.1f} {y - h * .6 * k:.1f} '
+          f'L{x + tw * .45:.1f} {y - h * .6 * k:.1f} L{x + tw * .8:.1f} {y - h * .2 * k:.1f} Q{x + tw:.1f} {y - .1 * k:.1f} {x + tw * 1.5:.1f} {y:.1f} Z" fill="{tc}"/>')
+    for (bx, by0, by1) in ((-1.2, .36, .62), (1.1, .42, .68), (-.5, .5, .74)):
+        o += f'<path d="M{x:.1f} {y - h * by0 * k:.1f} Q{x + bx * .3 * S:.1f} {y - h * (by0 + .1) * k:.1f} {x + bx * S:.1f} {y - h * by1 * k:.1f}" stroke="{tc}" stroke-width="{tw * .5:.1f}" fill="none" stroke-linecap="round"/>'
+    o += f'<path d="M{x + tw * .15:.1f} {y:.1f} L{x + tw * .2:.1f} {y - h * .6 * k:.1f} L{x + tw * .45:.1f} {y - h * .6 * k:.1f} L{x + tw * 1.5:.1f} {y:.1f} Z" fill="#000" opacity=".18"/>'
+    # купол кроны: кластеры по эллипсу
+    cx0 = x; cy0 = y - h * .74 * k; RX = 1.75 * S; RY = 1.45 * S
+    cl = []
+    for j in range(26):
+        a = r.uniform(0, 2 * math.pi); d = r.random() ** .6
+        u, v = math.cos(a) * d, math.sin(a) * d
+        cl.append((cx0 + u * RX, cy0 + v * RY * (1.0 if v < 0 else .8), r.uniform(.42, .7) * S, u, v))
+    cl.sort(key=lambda q: q[4])
+    base = "".join(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R:.1f}"/>' for cx, cy, R, u, v in cl)
+    o += f'<g fill="{dd}">{base}</g>'
+    for cx, cy, R, u, v in cl:     # средний тон, сдвинут к свету
+        L = -.55 * u - .65 * v
+        if L > -.55:
+            o += f'<circle cx="{cx - R * .12:.1f}" cy="{cy - R * .14:.1f}" r="{R * .86:.1f}" fill="{d2 if L < 0 else d1}"/>'
+    for cx, cy, R, u, v in cl:     # светлая сторона
+        L = -.55 * u - .65 * v
+        if L > .1:
+            o += f'<circle cx="{cx - R * .25:.1f}" cy="{cy - R * .28:.1f}" r="{R * .55:.1f}" fill="{d0}"/>'
+        if L > .5:
+            o += f'<circle cx="{cx - R * .38:.1f}" cy="{cy - R * .42:.1f}" r="{R * .22:.1f}" fill="{hi}" opacity=".8"/>'
+    for _ in range(4):             # тёмные просветы
+        a = r.uniform(.2, 2.6); d = r.uniform(.2, .55)
+        o += f'<ellipse cx="{cx0 + math.cos(a) * RX * d:.1f}" cy="{cy0 + math.sin(a) * RY * d * .7:.1f}" rx="{.18 * S:.1f}" ry="{.1 * S:.1f}" fill="{dd}" opacity=".7"/>'
+    for _ in range(9):             # листья по краю (зубчатый силуэт)
+        a = r.uniform(math.pi * .9, math.pi * 2.1)
+        o += f'<circle cx="{cx0 + math.cos(a) * RX * 1.02:.1f}" cy="{cy0 + math.sin(a) * RY * 1.02:.1f}" r="{.16 * S:.1f}" fill="{d1 if math.cos(a) < .2 else d2}"/>'
     return o
 
 

@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "hero"))
 import chars as C
 import world as W
+import fx as F
 from persp import Cam
 from story_common import doc, FONT
 from story_video import timeline, ss, cam, assemble, main
@@ -178,250 +179,313 @@ def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11):
 
 
 # ------------------------------------------------------------- сцены
+# У каждого плана своё движение камеры по миру (CamM: наезд oz, проезд ox, кран h), передний план размыт и едет быстрее,
+# в воздухе пыльца, пылинки или светлячки, свет лучами. Простых наездов зумом почти нет.
+SUNXY = (120, 230)            # солнце слева сверху (тени вправо, как в world.SUN)
+FG_DAY = ("#3f5a3a", "#5d7c50")
+FG_NIGHT = ("#121a2c", "#1e2a40")
+FG_EVE = ("#4a4a32", "#6e6a44")
+
+
+def day_air(t, par=(0, 0), n=34, sunxy=SUNXY, ray_a=.2, seed=1):
+    return F.rays(sunxy[0], sunxy[1], 25, 80, 7, 2300, "#fff4cf", ray_a, seed, t) + F.motes(t, n, seed + 1, "#fffbe6", .55, par=par, size=(1.4, 4))
+
+
+def night_air(t, par=(0, 0), n=18, seed=3):
+    return F.motes(t, n, seed, "#e8f59a", .9, area=(0, 700, 1080, 1800), size=(2, 4), drift=(10, -6), par=par, glow=True, blink=True)
+
+
 def s_hook(t, u, b):
     k = shot(t, b, [.45])
-    if k == 0:   # ночь: открытые ворота, грузовик под фонарём; Эмма и Норман выглядывают из-за стены, у Эммы кролик
-        l = since(t, b, 0); Cm = Cam(540, 1060, 1400, 1.1)
-        o = bgc("hook0", lambda: bg_gate(Cm, 1.0))
-        o += kid(Cm, "Норман", -.7, 4.6, "three", "испуг", pose=dict(stand=True))
-        o += kid(Cm, "Эмма", .2, 4.1, "three", "испуг", pose=dict(stand=True, arms=[None, (55, 75)]))
-        o += bunny(*Cm.p(.47, .72, 4.05), .5 * Cm.k(4.1) / 100)
-        return fin(cam(o, 1.0 + .06 * ss(l / 3.5), -10 * ss(l / 3.5), 0), dark=True)
-    l = since(t, b, .45)   # крупно: лицо Эммы, свет фонаря сбоку
-    o = bgc("hook1", lambda: W.sky(NIGHT, 1900, 3, clouds=False, stars=True) + '<circle cx="900" cy="500" r="420" fill="#ffd98a" opacity=".10"/>')
-    o += mid("Эмма", 520, 1880, 4.3, "three", "испуг", arms=[None, (60, 85)], rot=-3 + 2 * ss(l / 2))
-    o += bunny(560, 1430, 2.4, -6)
-    return fin(cam(o, 1.0 + .06 * ss(l / 3), 0, -30 * ss(l / 3)), dark=True)
+    if k == 0:   # ночь: наезд из-за спин к открытым воротам, грузовик под фонарём, у фонаря вьются мотыльки
+        l = since(t, b, 0); m = ss(l / 3.6)
+        Cm = F.CamM(540, 1060, 1400, 1.1 + .25 * m, oz=1.3 * m, ox=-.15 * m)
+        o = bg_gate(Cm, 1.0)
+        lx, ly = Cm.p(0, 6.0, 14)
+        o += F.rays(lx, ly, 55, 125, 6, 900, "#ffe2a0", .12, 7, t) + F.moths(t, lx, ly, 7, 3, 60 * Cm.k(14) / 100)
+        o += kid(Cm, "Норман", -.7, 4.6, "back", "испуг", pose=dict(stand=True))
+        o += kid(Cm, "Эмма", .2, 4.1, "back", "испуг", pose=dict(stand=True, arms=[None, (55, 75)]))
+        o += F.fg_grass(1980, *FG_NIGHT, seed=11, dx=-260 * m, sd=7, hmax=300) + night_air(t, (-120 * m, 0))
+        return fin(o, dark=True)
+    l = since(t, b, .45)   # крупно: лицо Эммы, фон размыт, свет фонаря сбоку
+    o = bgc("hook1", lambda: F.blur(W.sky(NIGHT, 1900, 3, clouds=False, stars=True) + W.forest_band(Cam(540, 1500, 1400, 1.1), NIGHT, 12, 12, 4, step=2.4), 10)
+            + F.sun(900, 520, 600, "#ffd98a", .35))
+    o += mid("Эмма", 520 - 30 * ss(l / 3), 1880, 4.3, "three", "испуг", arms=[None, (60, 85)], rot=-3 + 2 * ss(l / 2))
+    o += bunny(560 - 30 * ss(l / 3), 1430, 2.4, -6)
+    o += F.motes(t, 14, 5, "#ffe8b0", .5, size=(2, 6))
+    return fin(cam(o, 1.02 + .05 * ss(l / 3), 0, -20 * ss(l / 3)), dark=True)
 
 
 def s_intro(t, u, b):
     k = shot(t, b, [.3, .62])
-    if k == 0:   # высокий общий план: дом посреди леса
-        l = since(t, b, 0); Cm = Cam(540, 520, 1150, 10.0)
-        o = bgc("intro0", lambda: bg_estate(Cm, DAY, seed=21, mz=34) + W.fence(Cm, DAY, 16, -30, 30) + W.forest_band(Cm, DAY, 13, 10, 22, x0=-40, x1=-9, step=3) + W.forest_band(Cm, DAY, 13, 10, 24, x0=9, x1=40, step=3))
-        return fin(cam(o, 1.08 - .08 * ss(l / 4), 0, 40 * ss(l / 4)))
-    if k == 1:   # лужайка у дома: дети бегают, малыши играют
-        l = since(t, b, .3); Cm = Cam(540, 860, 1300, 1.4)
-        o = bgc("intro1", lambda: bg_estate(Cm, DAY, seed=23) + W.tree(Cm, DAY, -9, 15, 10, 5) + W.tree(Cm, DAY, 10, 17, 11, 6))
+    if k == 0:   # кран: с высоты над лесом опускаемся к дому, солнце сбоку, лучи, птицы
+        l = since(t, b, 0); m = ss(l / 4.2)
+        Cm = F.CamM(540, 520 + 220 * m, 1150, 13.0 - 8.5 * m, oz=-2 + 9 * m)
+        o = bg_estate(Cm, DAY, seed=21, mz=34) + W.fence(Cm, DAY, 16, -30, 30)
+        o += W.forest_band(Cm, DAY, 13, 10, 22, x0=-40, x1=-9, step=3) + W.forest_band(Cm, DAY, 13, 10, 24, x0=9, x1=40, step=3)
+        o += F.depth_haze(Cm.vy - 160, Cm.vy + 140, "#fdf3dc", .45)
+        o += F.birds(l, 620, 330, 5, 7, "#6a6a70") + F.sun(*SUNXY, 700, "#fff3cf", .7) + day_air(t, (0, 300 * m), 22)
+        o += F.fg_frame_top(*FG_DAY, seed=4, dx=60 * m, y=-80 - 260 * (1 - m))
+        return fin(o)
+    if k == 1:   # лужайка: камера проезжает вбок вслед за бегущими, ствол и куст на переднем плане проносятся мимо
+        l = since(t, b, .3); m = l
+        Cm = F.CamM(540, 860, 1300, 1.4, ox=-1.2 + .9 * m)
+        o = bg_estate(Cm, DAY, seed=23) + W.tree(Cm, DAY, -9, 15, 10, 5) + W.tree(Cm, DAY, 10, 17, 11, 6)
+        o += F.dapple(Cm, -12, 12, 3, 12, 8, a=.18)
         t0 = b[1] + (b[2] - b[1]) * .3
         o += walker(Cm, "Джильда", t, t0, 3.0, 7, -.6)
         o += walker(Cm, "Дон", t, t0, -4.5, 5.2, 1.7, run=True, emo="радость")
         o += walker(Cm, "Фил", t, t0 + .3, -5.8, 4.6, 1.6, run=True, emo="радость")
         o += walker(Cm, "Эмма", t, t0, 3.2, 3.6, -1.5, run=True, emo="радость")
-        return fin(cam(o, 1.0 + .04 * ss(l / 4), 40 * ss(l / 4), 0))
-    l = since(t, b, .62); Cm = Cam(540, 880, 1400, 1.3)   # Мама идёт по дорожке к дому, за ней малыши
-    o = bgc("intro2", lambda: bg_estate(Cm, DAY, seed=25, mz=24))
+        sx = Cm.p(2.2, 0, 1.6)[0]
+        o += F.fg_trunk(sx, "#4a3a2c", 190, 9) + F.fg_bush(Cm.p(-1.4, 0, 1.4)[0], 2000, 2.2, *FG_DAY, seed=9)
+        o += day_air(t, (-500 * m * .3, 0))
+        return fin(o)
+    l = since(t, b, .62); m = ss(l / 4)   # Мама идёт к дому, камера отъезжает назад и чуть вбок, за ней малыши
+    Cm = F.CamM(540, 880, 1400, 1.3 + .3 * m, oz=.4 - 1.2 * m, ox=-1.0 + 1.6 * m)
+    o = bg_estate(Cm, DAY, seed=25, mz=24) + F.dapple(Cm, -8, 8, 3, 10, 26, a=.16)
     t0 = b[1] + (b[2] - b[1]) * .62
     o += walker(Cm, "Изабелла", t, t0, -2.6, 4.6, .55)
     o += walker(Cm, "Конни", t, t0, -3.7, 5.1, .55)
     o += walker(Cm, "Фил", t, t0 + .2, -4.4, 4.2, .55)
-    return fin(cam(o, 1.02, -20 * ss(l / 4), 0))
+    o += F.fg_grass(1990, *FG_DAY, seed=12, dx=-200 * m, hmax=220) + day_air(t, (-300 * m, 0))
+    return fin(o)
+
+
+def dining_light(Cm, t, wins=2, D=12, W_=10):
+    """Столбы солнца из окон левой стены столовой и пылинки в них."""
+    o = ""
+    x0 = -W_ / 2; z0 = 1.0
+    for j in range(wins):
+        za = z0 + 1.5 + j * (D - 3) / max(1, wins - .5); zb = za + 1.3
+        if not Cm.vis(za):
+            continue
+        pts = [Cm.p(x0, 3.0, za), Cm.p(x0, 3.0, zb), Cm.p(x0 + 3.4, 0, zb + 1.3), Cm.p(x0 + 3.4, 0, za + 1.3), Cm.p(x0, 1.2, za)]
+        o += F.beam(pts, "#fff0c0", .28, t + j)
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        o += F.motes(t, 16, 40 + j, "#fff6dc", .8, area=(min(xs), min(ys), max(xs), max(ys)), size=(1.2, 3.2), drift=(4, -6))
+    return o
 
 
 def s_mama(t, u, b):
     k = shot(t, b, [.5])
-    if k == 0:   # столовая: Мама разносит тарелки, дети за длинным столом
-        l = since(t, b, 0); Cm = Cam(540, 760, 1500, 1.5); tz = 2.4
-        o = bgc("mama0", lambda: bg_dining(Cm, 1.0, tz=20))
+    if k == 0:   # столовая: камера медленно едет вдоль стола, свет из окон столбами
+        l = since(t, b, 0); m = ss(l / 3.4); Cm = F.CamM(540, 760, 1500, 1.5, ox=-.6 + 1.0 * m, oz=-.2 + .3 * m); tz = 2.4
+        o = bg_dining(Cm, 1.0, tz=20)
         names = (("Дон", -2.0), ("Джильда", -1.0), ("Эмма", 0), ("Норман", 1.0), ("Рэй", 2.0))
         o += "".join(kid(Cm, n, X, tz + 1.5, "front", "радость" if n in ("Эмма", "Дон") else "спокойствие", pose=dict(stand=True), lift=-.22, shadow=False) for n, X in names)
         o += W.box(Cm, -2.8, 2.8, .72, .8, tz, tz + 1.2, "#a87e56", "#946c48", "#c49a70") + W.poly(Cm, [(-2.7, .801, tz + .05), (2.7, .801, tz + .05), (2.7, .801, tz + 1.15), (-2.7, .801, tz + 1.15)], "#f8f2e6") + W.poly(Cm, [(-2.7, .801, tz), (2.7, .801, tz), (2.7, .45, tz), (-2.7, .45, tz)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
         for n, X in names:
             p = Cm.p(X, .81, tz + .8); kk = Cm.k(tz + .8)
             o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.2 * kk:.1f}" ry="{.06 * kk:.1f}" fill="#ffffff" stroke="#d8ccc0" stroke-width="1"/><ellipse cx="{p[0]:.1f}" cy="{p[1] - 2:.1f}" rx="{.11 * kk:.1f}" ry="{.03 * kk:.1f}" fill="#e8b860"/>'
+            o += F.motes(t, 3, int(X * 10) + 70, "#ffffff", .35, area=(p[0] - 25, p[1] - 90, p[0] + 25, p[1] - 10), size=(3, 6), drift=(0, -40))   # пар над тарелкой
         o += walker(Cm, "Изабелла", t, b[1], -2.6, 2.0, .5, emo="радость")
-        return fin(cam(o, 1.0 + .05 * ss(l / 3), 30 * ss(l / 3), 0), warm=True)
-    l = since(t, b, .5)   # крупно: Мама улыбается, к ней прижимаются малыши
-    Cm = Cam(540, 980, 1500, 1.2)
-    o = bgc("mama1", lambda: bg_estate(Cm, DAY, seed=27, path_on=False, mz=26))
+        o += dining_light(Cm, t) + F.wash("#ffcf8a", .22, 0, 300)
+        return fin(o, warm=True)
+    l = since(t, b, .5); m = ss(l / 3.2)   # Мама с малышами: камера опускается и подъезжает, фон в дымке, лучи
+    Cm = F.CamM(540, 980, 1500, 1.5 - .35 * m, oz=.6 * m)
+    o = F.blur(bg_estate(Cm, DAY, seed=27, path_on=False, mz=26), 3)
     o += kid(Cm, "Изабелла", .2, 3.6, "three", "радость", pose=dict(stand=True, arms=[(30, 50), (35, 60)]))
     o += kid(Cm, "Фил", -.9, 3.1, "three", "радость", pose=dict(stand=True, arms=[None, (70, 40)]))
     o += kid(Cm, "Конни", 1.1, 3.2, "three", "радость", pose=dict(stand=True), flip=True)
-    return fin(cam(o, 1.0 + .06 * ss(l / 3), 0, -40 * ss(l / 3)), warm=True)
+    o += F.sun(*SUNXY, 800, "#fff0c8", .55) + day_air(t, (0, 0), 30, ray_a=.24) + F.fg_grass(1990, *FG_DAY, seed=13, dx=0, hmax=200)
+    return fin(o, warm=True)
 
 
 def s_tests(t, u, b):
     k = shot(t, b, [.3, .74])
-    if k == 0:   # класс со спины: дети за партами пишут тест, свет из окон
-        l = since(t, b, 0); Cm = Cam(540, 700, 1400, 1.6)
-        def bgt():
-            o = bg_class(Cm)
-            for n, X, Zz in sorted([("Джильда", -1.8, 10), ("Дон", 1.8, 10), ("Фил", -1.8, 7.7), ("Рэй", 1.8, 7.7), ("Эмма", -1.8, 5.4), ("Норман", 1.8, 5.4)], key=lambda q: -q[2]):
-                o += W.desk(Cm, X, Zz)
-                o += kid(Cm, n, X, Zz - .55, "back", pose=dict(stand=True, arms=[(25, 70), (25, 70)]), lift=-.38, shadow=False)
-                o += W.box(Cm, X - .25, X + .25, 0, .95, Zz - .9, Zz - .86, "#a87e56", "#8a6644", "#b88e64")
-            return o
-        o = bgc("tests0", bgt)
-        return fin(cam(o, 1.0 + .07 * ss(l / 3.5), 0, -30 * ss(l / 3.5)), warm=True)
-    if k == 1:   # трое по очереди: имя и черта характера
+    if k == 0:   # класс: камера плывёт по проходу между партами вперёд, свет из окон, пыль в лучах
+        l = since(t, b, 0); m = ss(l / 3.6); Cm = F.CamM(540, 700, 1400, 1.6 - .1 * m, oz=1.6 * m)
+        o = bg_class(Cm)
+        for n, X, Zz in sorted([("Джильда", -1.8, 10), ("Дон", 1.8, 10), ("Фил", -1.8, 7.7), ("Рэй", 1.8, 7.7), ("Эмма", -1.8, 5.4), ("Норман", 1.8, 5.4)], key=lambda q: -q[2]):
+            o += W.desk(Cm, X, Zz)
+            o += kid(Cm, n, X, Zz - .55, "back", pose=dict(stand=True, arms=[(25, 70), (25, 70)]), lift=-.38 + .01 * math.sin(t * 7 + X), shadow=False)
+            o += W.box(Cm, X - .25, X + .25, 0, .95, Zz - .9, Zz - .86, "#a87e56", "#8a6644", "#b88e64")
+        o += dining_light(Cm, t, wins=3, D=13) + F.wash("#ffd79a", .2, 0, 500)
+        return fin(o, warm=True)
+    if k == 1:   # трое по очереди: имя и черта характера; фон размыт и едет в другую сторону
         l = since(t, b, .3); cs = b[4]
         tn = {"Эмма": cs[5][0], "Норман": cs[7][0], "Рэй": cs[9][0]}
         cur = "Эмма" if t < tn["Норман"] else "Норман" if t < tn["Рэй"] else "Рэй"
         ll = t - tn[cur]
-        Cm = Cam(540, 760, 1150, 1.6)
-        o = bgc("tests1", lambda: bg_class(Cm))
+        flip = cur == "Норман"; sgn = -1 if flip else 1
+        Cm = F.CamM(540, 760, 1150, 1.6, ox=sgn * (.5 - .5 * ss(ll / 2)))
+        o = F.blur(bg_class(Cm), 6) + dining_light(Cm, t, wins=3, D=13)
         emo = {"Эмма": "радость", "Норман": "спокойствие", "Рэй": "недовольство"}[cur]
-        flip = cur == "Норман"
-        o += f'<rect width="1080" height="1920" fill="#f6ead2" opacity=".55"/>'
-        o += mid(cur, 540 + (40 if not flip else -40) * (1 - ss(ll / .4)), 1700, 3.1, "three", emo, flip=flip, rot=2 * math.sin(ll * 2))
+        o += f'<rect width="1080" height="1920" fill="#f6ead2" opacity=".35"/>'
+        o += mid(cur, 540 + sgn * 40 * (1 - ss(ll / .4)), 1700, 3.1, "three", emo, flip=flip, rot=2 * math.sin(ll * 2))
         a = ss(ll / .35)
         o += (f'<g opacity="{a:.2f}" transform="translate(540 260)"><rect x="-230" y="-56" width="460" height="96" rx="48" fill="#fffaf0" stroke="#d9a46a" stroke-width="5"/>'
               f'<text x="0" y="12" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="54" fill="#6a4a32">{cur.upper()}</text></g>')
-        return fin(cam(o, 1.0 + .05 * ss(ll / 2)), warm=True)
-    l = since(t, b, .74)   # трое у доски, над каждым загорается «300»
-    Cm = Cam(540, 900, 1400, 1.4)
-    o = bgc("tests2", lambda: bg_class(Cm))
+        return fin(cam(o, 1.0 + .04 * ss(ll / 2)), warm=True)
+    l = since(t, b, .74); m = ss(l / 3)   # трое у доски: камера дугой обходит их, над каждым загорается «300»
+    Cm = F.CamM(540, 900, 1400, 1.4, ox=.25 - .35 * m, oz=-.6 + .4 * m)
+    o = bg_class(Cm) + dining_light(Cm, t, wins=3, D=13)
     for j, (n, X) in enumerate((("Эмма", -1.2), ("Норман", 0), ("Рэй", 1.2))):
         o += kid(Cm, n, X, 4.2, "front", "радость" if n == "Эмма" else "спокойствие", pose=dict(stand=True))
         a = ss((l - .4 * j) / .35); p = Cm.p(X, 2.15, 4.2)
         if a > 0:
             o += (f'<g transform="translate({p[0]:.0f} {p[1]:.0f}) scale({.6 + .4 * a:.2f})" opacity="{a:.2f}"><rect x="-100" y="-58" width="200" height="100" rx="18" fill="#fffaf0" stroke="#d9482f" stroke-width="6"/>'
                   f'<text x="0" y="16" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="66" fill="#d9482f">300</text></g>')
-    return fin(cam(o, 1.0 + .04 * ss(l / 3)), warm=True)
-
-
-class CamX(Cam):
-    def __init__(self, *a, ox=0.0):
-        super().__init__(*a); self.ox = ox
-
-    def p(self, X, Y, Z):
-        return super().p(X - self.ox, Y, Z)
+    return fin(o + F.wash("#ffd79a", .18, 0, 500), warm=True)
 
 
 def s_rules(t, u, b):
     k = shot(t, b, [.26, .52, .76])
-    if k == 0:   # догонялки в лесу: камера едет за бегущими, стволы переднего плана проносятся
-        l = since(t, b, 0); v = 2.0; Cm = CamX(540, 1000, 1400, 1.1, ox=v * l)
+    if k == 0:   # догонялки в лесу: камера едет за бегущими, стволы переднего плана проносятся, лучи сквозь кроны, листья
+        l = since(t, b, 0); v = 2.0; Cm = F.CamM(540, 1000, 1400, 1.1, ox=v * l)
         o = W.sky(DAY, 1000, 31) + W.far_forest(Cm, DAY, 60, 14, 32) + W.ground(Cm, DAY, 1000, 33, tufts=160)
-        o += W.forest_band(Cm, DAY, 16, 12, 34, x0=-10, x1=60, step=2.6)
+        o += F.depth_haze(840, 1060, "#f6f0d8", .5)
+        o += W.forest_band(Cm, DAY, 16, 12, 34, x0=-10, x1=60, step=2.6) + F.dapple(Cm, -6 + v * l, 10 + v * l, 3, 8, int(l * 2) % 3 + 30, a=.2, n=26)
         t0 = b[1]
         o += walker(Cm, "Норман", t, t0, -1.6, 4.4, v * .97, run=True, view="side", emo="спокойствие")
         o += walker(Cm, "Эмма", t, t0, -.2, 3.9, v, run=True, view="side", emo="радость")
         o += walker(Cm, "Дон", t, t0, 1.2, 4.8, v * 1.03, run=True, view="side", emo="удивление")
         o += W.forest_band(Cm, dict(DAY, tree=("#7c9c6e", "#5f7e58", "#4a6646"), trunk="#5a4636"), 2.8, 7, 35, x0=-10, x1=60, step=5)
+        for X in (2, 9, 15, 22):   # стволы у самой камеры
+            sx = Cm.p(X, 0, 1.3)[0]
+            if -200 < sx < 1300:
+                o += F.fg_trunk(sx, "#3a2e24", 220, 10)
+        o += F.rays(260, -100, 40, 95, 8, 2400, "#fff4cf", .22, 31, t) + F.leaves(t, 9, 33, par=(-700 * l * .2, 0))
         return fin(o)
-    if k == 1:   # Норман прикидывает ходы: крупно, задумчивость
-        l = since(t, b, .26)
-        Cm = Cam(540, 980, 1400, 1.1)
-        o = bgc("rules1", lambda: W.sky(DAY, 980, 36) + W.far_forest(Cm, DAY, 50, 14, 37) + W.ground(Cm, DAY, 980, 38, tufts=120) + W.forest_band(Cm, DAY, 9, 11, 39, step=2.4))
+    if k == 1:   # Норман прикидывает ходы: крупно, фон размыт, камера медленно обходит, листья падают
+        l = since(t, b, .26); m = ss(l / 3)
+        Cm = F.CamM(540, 980, 1400, 1.1, ox=-.4 + .6 * m, oz=.3 * m)
+        o = F.blur(W.sky(DAY, 980, 36) + W.far_forest(Cm, DAY, 50, 14, 37) + W.ground(Cm, DAY, 980, 38, tufts=120) + W.forest_band(Cm, DAY, 9, 11, 39, step=2.4), 7)
+        o += F.rays(200, -50, 50, 100, 6, 2400, "#fff4cf", .2, 36, t)
         o += kid(Cm, "Норман", .2, 3.4, "three", "задумчивость", pose=dict(stand=True, arms=[None, (35, 115)]), flip=True)
-        return fin(cam(o, 1.0 + .05 * ss(l / 3), -20 * ss(l / 3), 0))
-    if k == 2:   # ограда на краю леса: дети стоят у жердей, за оградой темнее
-        l = since(t, b, .52); Cm = Cam(540, 960, 1400, 1.3)
-        def bgf():
-            o = W.sky(DAY, 960, 40) + W.far_forest(Cm, DAY, 60, 15, 41) + W.ground(Cm, DAY, 960, 42, tufts=180)
-            o += W.forest_band(Cm, dict(DAY, tree=("#6e8e66", "#55744f", "#41603e")), 12, 13, 43, step=2.0)
-            o += W.fence(Cm, DAY, 8, -20, 20) + W.tree(Cm, DAY, -5, 6, 9, 44)
-            return o
-        o = bgc("rules2", bgf)
+        o += F.leaves(t, 6, 37, size=(14, 30)) + F.motes(t, 20, 38, "#fffbe6", .5)
+        return fin(o)
+    if k == 2:   # ограда на краю леса: камера подкрадывается к детям, за оградой тёмный лес и туман
+        l = since(t, b, .52); m = ss(l / 3.2); Cm = F.CamM(540, 960, 1400, 1.3 - .2 * m, oz=1.4 * m)
+        o = W.sky(DAY, 960, 40) + W.far_forest(Cm, DAY, 60, 15, 41) + W.ground(Cm, DAY, 960, 42, tufts=180)
+        o += W.forest_band(Cm, dict(DAY, tree=("#5e7e58", "#45643f", "#33502f"), trunk="#3e3028"), 12, 13, 43, step=2.0)
+        o += F.depth_haze(860, 1080, "#c8d2c4", .55) + W.fence(Cm, DAY, 8, -20, 20) + W.tree(Cm, DAY, -5, 6, 9, 44)
         o += kid(Cm, "Эмма", -.8, 4.6, "back", pose=dict(stand=True)) + kid(Cm, "Фил", .4, 4.9, "back", pose=dict(stand=True))
-        return fin(cam(o, 1.0 + .05 * ss(l / 3), 0, 0))
-    l = since(t, b, .76); Cm = Cam(540, 1000, 1400, 1.3)   # закрытые ворота днём
-    o = bgc("rules3", lambda: bg_gate(Cm, 0.0, night=False, truck_on=False, lamp=0))
+        o += F.fg_bush(80 - 120 * m, 1990, 2.6, *FG_DAY, seed=14) + F.fg_bush(1080 + 120 * m, 2010, 2.2, *FG_DAY, seed=15)
+        return fin(o + F.motes(t, 16, 41, "#fffbe6", .45))
+    l = since(t, b, .76); m = ss(l / 3.2)   # закрытые ворота днём: кран вверх из-за детей, ворота растут над ними
+    Cm = F.CamM(540, 1000 - 120 * m, 1400, .9 + 1.4 * m, oz=.8 * m)
+    o = bg_gate(Cm, 0.0, night=False, truck_on=False, lamp=0)
     o += kid(Cm, "Норман", -1.5, 4.4, "back", pose=dict(stand=True)) + kid(Cm, "Эмма", -.3, 4.1, "back", pose=dict(stand=True))
-    return fin(cam(o, 1.0 + .06 * ss(l / 3), 0, 0))
+    o += F.fg_grass(1990, *FG_DAY, seed=16, dx=0, hmax=330 - 150 * m) + F.motes(t, 18, 42, "#fffbe6", .45)
+    return fin(o)
 
 
 def s_conny(t, u, b):
     k = shot(t, b, [.34, .68])
-    if k == 0:   # столовая: Конни сияет, прижимает кролика
-        l = since(t, b, 0); Cm = Cam(540, 980, 1500, 1.3)
-        o = bgc("conny0", lambda: bg_dining(Cm, .6))
+    if k == 0:   # столовая: Конни сияет, прижимает кролика; камера подъезжает к ней
+        l = since(t, b, 0); m = ss(l / 3); Cm = F.CamM(540, 980, 1500, 1.3, oz=.7 * m, ox=-.2 * m)
+        o = F.blur(bg_dining(Cm, .6), 2)
         o += kid(Cm, "Изабелла", 1.2, 3.9, "three", "радость", pose=dict(stand=True), flip=True)
         o += kid(Cm, "Конни", -.2, 3.0, "three", "радость", pose=dict(stand=True, arms=[(60, 80), (60, 85)]))
         o += bunny(*Cm.p(-.05, .55, 2.95), .45 * Cm.k(3.0) / 100)
         o += kid(Cm, "Эмма", -1.2, 3.6, "three", "радость", pose=dict(stand=True))
-        return fin(cam(o, 1.0 + .05 * ss(l / 3), 0, 0), warm=True)
-    if k == 1:   # вечер у дверей: дети машут
-        l = since(t, b, .34); Cm = Cam(540, 960, 1400, 1.25)
-        o = bgc("conny1", lambda: bg_estate(Cm, EVE, seed=51, lit=.6, mz=14, path_on=False))
+        o += dining_light(Cm, t) + F.wash("#ffcf8a", .22, 0, 300)
+        return fin(o, warm=True)
+    if k == 1:   # вечер у дверей: закат, окна зажглись, камера медленно отъезжает и поднимается
+        l = since(t, b, .34); m = ss(l / 3.4); Cm = F.CamM(540, 960, 1400, 1.25 + .5 * m, oz=.3 - .9 * m)
+        o = bg_estate(Cm, EVE, seed=51, lit=.6, mz=14, path_on=False)
         wv = 70 + 25 * math.sin(l * 9)
         o += kid(Cm, "Джильда", -2.4, 6.6, "three", "грусть", pose=dict(stand=True))
         o += kid(Cm, "Дон", 2.2, 6.8, "three", "радость", pose=dict(stand=True, arms=[None, (wv, 20)]), flip=True)
         o += kid(Cm, "Норман", 1.0, 5.6, "three", "спокойствие", pose=dict(stand=True), flip=True)
         o += kid(Cm, "Эмма", -1.3, 5.2, "three", "радость", pose=dict(stand=True, arms=[None, (wv, 20)]))
         o += kid(Cm, "Конни", .0, 4.2, "back", "радость", pose=dict(stand=True))
-        return fin(cam(o, 1.0 + .04 * ss(l / 3), 0, 0), warm=True)
-    l = since(t, b, .68); Cm = Cam(540, 900, 1300, 1.5)   # Мама и Конни уходят по дорожке к воротам
-    def bgw():
-        o = W.sky(EVE, 900, 52) + W.far_forest(Cm, EVE, 60, 15, 53) + W.ground(Cm, EVE, 900, 54) + W.forest_band(Cm, EVE, 34, 12, 55, step=2.6)
-        o += W.stone_wall(Cm, EVE, 26, -40, -3.8, 4) + W.stone_wall(Cm, EVE, 26, 3.8, 40, 4) + W.gate(Cm, EVE, 0, 26, 0)
-        o += W.path(Cm, EVE, 0, 0, 2, 25.6, 1.2, "#e2cfac", 56) + W.tree(Cm, EVE, -6, 10, 9, 57) + W.tree(Cm, EVE, 7, 12, 10, 58)
-        return o
-    o = bgc("conny2", bgw)
+        o += F.wash("#ff9a5a", .3, 1080, 200, 1700) + F.sun(1000, 260, 700, "#ffd4a0", .5) + F.rays(1000, 260, 100, 160, 6, 2200, "#ffd8a8", .16, 52, t)
+        o += F.motes(t, 24, 53, "#ffe2b8", .5) + F.fg_grass(1995, *FG_EVE, seed=17, dx=80 * m, hmax=200)
+        return fin(o, warm=True)
+    l = since(t, b, .68)   # Мама и Конни уходят к воротам: камера идёт следом за ними, ворота приближаются
     z = 3.4 + .6 * l; ph = 2 * math.pi * .6 * l * PPM / C.stride_units()
+    Cm = F.CamM(540, 900, 1300, 1.5, oz=.45 * l)
+    o = W.sky(EVE, 900, 52) + W.far_forest(Cm, EVE, 60, 15, 53) + W.ground(Cm, EVE, 900, 54) + W.forest_band(Cm, EVE, 34, 12, 55, step=2.6)
+    o += W.stone_wall(Cm, EVE, 26, -40, -3.8, 4) + W.stone_wall(Cm, EVE, 26, 3.8, 40, 4) + W.gate(Cm, EVE, 0, 26, 0)
+    o += W.path(Cm, EVE, 0, 0, 2, 25.6, 1.2, "#e2cfac", 56) + W.tree(Cm, EVE, -6, 10, 9, 57) + W.tree(Cm, EVE, 7, 12, 10, 58)
+    o += F.depth_haze(820, 1000, "#f6c89a", .45)
     o += kid(Cm, "Изабелла", .45, z, "back", pose=dict(ph=ph)) + kid(Cm, "Конни", -.4, z, "back", pose=dict(ph=ph + 1.3))
-    return fin(cam(o, 1.0, 0, 0), warm=True)
+    o += F.wash("#ff9a5a", .25, 540, 700, 1500) + F.motes(t, 20, 57, "#ffe2b8", .45)
+    return fin(o, warm=True)
 
 
 def s_bunny(t, u, b):
     k = shot(t, b, [.45])
-    Cm = Cam(540, 860, 1300, 1.3)
-    if k == 0:   # кролик один на столе, вечерний свет
-        l = since(t, b, 0); Cb = Cam(540, 560, 1400, 1.75)
-        o = bgc("bunny0", lambda: bg_dining(Cb, .4, tz=2.2))
+    if k == 0:   # кролик один на столе: камера плывёт вбок вокруг него, фон размыт, пыль в луче
+        l = since(t, b, 0); m = ss(l / 3.2); Cb = F.CamM(540, 560, 1400, 1.75 - .2 * m, ox=.5 - .8 * m, oz=.3 * m)
+        o = F.blur(bg_dining(Cb, .4, tz=2.2), 2.5)
         p = Cb.p(-.1, .8, 2.6)
         o += bunny(p[0], p[1] - 6, .5 * Cb.k(2.6) / 100, -8)
-        return fin(cam(o, 1.0 + .06 * ss(l / 3), -20 * ss(l / 3), 0), warm=True)
-    l = since(t, b, .45)
-    o = bgc("bunny1", lambda: bg_dining(Cm, .4))
+        o += F.rays(-80, 300, 10, 50, 4, 2000, "#ffd8a0", .2, 61, t) + F.motes(t, 26, 62, "#fff0d0", .6, size=(1.5, 4)) + F.wash("#ffb070", .2, 0, 200)
+        return fin(o, warm=True)
+    l = since(t, b, .45); m = ss(l / 3)
+    Cm = F.CamM(540, 860, 1300, 1.3, oz=.6 * m, ox=-.3 * m)
+    o = F.blur(bg_dining(Cm, .4), 2)
     lift = ss(l / .9)
     o += kid(Cm, "Норман", .9, 4.0, "three", "задумчивость", pose=dict(stand=True), flip=True)
     o += kid(Cm, "Эмма", -.7, 3.7, "three", "удивление", pose=dict(stand=True, arms=[None, (25 + 55 * lift, 60)]))
     p = Cm.p(-.3 + .1 * lift, .8 + .35 * lift, 4.0)
     o += bunny(p[0], p[1], .5 * Cm.k(4.0) / 100, -8)
-    return fin(cam(o, 1.0 + .04 * ss(l / 3)), warm=True)
+    o += dining_light(Cm, t) + F.wash("#ffb070", .22, 0, 200)
+    return fin(o, warm=True)
 
 
 def s_decide(t, u, b):
     k = shot(t, b, [.5])
-    if k == 0:   # ночь у дома: Эмма и Норман выбегают и бегут вдоль фасада, камера едет за ними
-        l = since(t, b, 0); v = 1.9; Cm = CamX(540, 1000, 1500, 1.3, ox=-3 + v * l)
+    if k == 0:   # ночь у дома: бегут вдоль фасада, камера едет за ними, кусты переднего плана мелькают, светлячки
+        l = since(t, b, 0); v = 1.9; Cm = F.CamM(540, 1000, 1500, 1.3, ox=-3 + v * l)
         o = bg_estate(Cm, NIGHT, night=True, lit=.8, seed=61, path_on=False, mz=16)
         o += walker(Cm, "Норман", t, b[1], -4.2, 4.2, v, run=True, view="side", emo="испуг")
         o += walker(Cm, "Эмма", t, b[1], -3.0, 3.8, v, run=True, view="side", emo="испуг")
+        for X in (-1, 4, 8.5):
+            sx = Cm.p(X, 0, 1.5)[0]
+            if -300 < sx < 1400:
+                o += F.fg_bush(sx, 2000, 2.4, *FG_NIGHT, seed=int(X * 7) + 70)
+        o += night_air(t, (-400 * l * .4, 0)) + F.wash("#8ea8e0", .14, 900, 200)
         return fin(o, dark=True)
-    l = since(t, b, .5); Cm = Cam(540, 940, 1300, 1.3)   # по тропе через лес на камеру
-    def bgr():
-        o = W.sky(NIGHT, 940, 62, clouds=False, stars=True, moon=(780, 300, 40)) + W.far_forest(Cm, NIGHT, 50, 13, 63) + W.ground(Cm, NIGHT, 940, 64, tufts=160, flowers=0)
-        o += W.forest_band(Cm, NIGHT, 22, 12, 65, step=2.2) + W.path(Cm, NIGHT, 0, 0, 2, 30, 1.1, "#38425c", 66)
-        o += W.forest_band(Cm, NIGHT, 8, 10, 67, x0=-16, x1=-2.4, step=2.2) + W.forest_band(Cm, NIGHT, 8, 10, 68, x0=2.4, x1=16, step=2.2) + W.fog(980, "#5a6688", .16)
-        return o
-    o = bgc("decide1", bgr)
-    z = 10 - 1.8 * l; ph = 2 * math.pi * 1.8 * l * PPM / C.stride_units(True)
+    l = since(t, b, .5)   # по тропе через лес на камеру: камера пятится перед ними, лес едет мимо, лунные лучи
+    z = 8 - 1.8 * l; ph = 2 * math.pi * 1.8 * l * PPM / C.stride_units(True)
+    Cm = F.CamM(540, 940, 1300, 1.3, oz=-1.0 * l)
+    o = W.sky(NIGHT, 940, 62, clouds=False, stars=True, moon=(780, 300, 40)) + W.far_forest(Cm, NIGHT, 50, 13, 63) + W.ground(Cm, NIGHT, 940, 64, tufts=160, flowers=0)
+    o += W.forest_band(Cm, NIGHT, 22, 12, 65, step=2.2) + W.path(Cm, NIGHT, 0, 0, 2, 30, 1.1, "#38425c", 66)
+    o += F.rays(780, 300, 95, 140, 5, 1700, "#c8d6ff", .1, 67, t)
+    o += W.forest_band(Cm, NIGHT, 8, 10, 67, x0=-16, x1=-2.4, step=2.2) + W.forest_band(Cm, NIGHT, 8, 10, 68, x0=2.4, x1=16, step=2.2) + W.fog(980, "#5a6688", .16)
     o += kid(Cm, "Норман", .7, z + .4, "front", "испуг", pose=dict(ph=ph + 2, run=True)) + kid(Cm, "Эмма", -.6, z, "front", "испуг", pose=dict(ph=ph, run=True))
     p = Cm.p(-.25, .6, z); o += bunny(p[0], p[1], .45 * Cm.k(z) / 100, -10)
+    o += night_air(t, (0, 0), 22, 69)
     return fin(o, dark=True)
 
 
 def s_gate(t, u, b):
     k = shot(t, b, [.28, .55, .8])
-    if k == 0:   # ворота медленно распахиваются, за ними грузовик
-        l = since(t, b, 0); Cm = Cam(540, 1040, 1400, 1.2)
+    if k == 0:   # ворота распахиваются, камера наезжает через плечо детей, у фонаря мотыльки, туман
+        l = since(t, b, 0); m = ss(l / 3); Cm = F.CamM(540, 1040, 1400, 1.2 + .2 * m, oz=1.2 * m, ox=.2 * m)
         o = bg_gate(Cm, .55 + .45 * ss(l / 2))
+        lx, ly = Cm.p(0, 6.0, 14)
+        o += F.rays(lx, ly, 55, 125, 6, 900, "#ffe2a0", .12, 71, t) + F.moths(t, lx, ly, 6, 72, 60 * Cm.k(14) / 100)
         o += kid(Cm, "Эмма", -.6, 4.2, "back", "испуг", pose=dict(stand=True)) + kid(Cm, "Норман", .6, 4.5, "back", "испуг", pose=dict(stand=True))
-        return fin(cam(o, 1.0 + .08 * ss(l / 3), 0, 0), dark=True)
-    if k == 1:   # у борта: дети привстают на цыпочки и заглядывают
-        l = since(t, b, .28); Cm = Cam(540, 1080, 1400, 1.0)
-        o = bgc("gate1", lambda: W.sky(NIGHT, 1080, 71, clouds=False, stars=True) + W.ground(Cm, NIGHT, 1080, 72, tufts=90, flowers=0) + W.forest_band(Cm, NIGHT, 16, 11, 73) + W.truck(Cm, 2.6, 6.0))
+        return fin(o + night_air(t, (0, 0), 10, 73), dark=True)
+    if k == 1:   # у борта: камера проезжает вдоль кузова, дети привстают на цыпочки
+        l = since(t, b, .28); m = ss(l / 3); Cm = F.CamM(540, 1080, 1400, 1.0, ox=-.6 + .8 * m)
+        o = W.sky(NIGHT, 1080, 71, clouds=False, stars=True) + W.ground(Cm, NIGHT, 1080, 72, tufts=90, flowers=0) + W.forest_band(Cm, NIGHT, 16, 11, 73) + W.truck(Cm, 2.6, 6.0)
+        o += F.sun(1000, 500, 700, "#ffd98a", .22)
         up = .06 * ss(l / .8)
         o += kid(Cm, "Норман", -1.2, 4.0, "three", "испуг", pose=dict(stand=True, arms=[(150, 10), None]), lift=up)
         o += kid(Cm, "Эмма", -.5, 3.7, "three", "испуг", pose=dict(stand=True, arms=[(150, 10), (60, 80)]), lift=up)
-        return fin(cam(o, 1.0 + .05 * ss(l / 3), 30 * ss(l / 3), 0), dark=True)
+        o += F.fg_grass(1990, *FG_NIGHT, seed=18, dx=-180 * m, hmax=240)
+        return fin(o, dark=True)
     if k == 2:   # в кузове: Конни лежит неподвижно, на груди цветок (без крови)
         l = since(t, b, .55)
         o = '<rect width="1080" height="1920" fill="#171b25"/><path d="M-50 1120 L1130 1080 L1130 1980 L-50 1980 Z" fill="#262b36"/>'
         for j in range(9):
             o += f'<line x1="{-40 + j * 140}" y1="{1110 - j * 4}" x2="{-160 + j * 170}" y2="1960" stroke="#1d2129" stroke-width="5"/>'
         o += '<path d="M-50 0 L1130 0 L1130 380 Q540 300 -50 380 Z" fill="#4c4a3e"/><path d="M-50 380 Q540 300 1130 380" stroke="#2c2a22" stroke-width="10" fill="none"/>'
-        o += '<circle cx="980" cy="420" r="300" fill="#ffd98a" opacity=".07"/>'
+        o += F.rays(1100, 380, 120, 165, 4, 1800, "#ffd98a", .1, 74, t) + F.sun(980, 420, 500, "#ffd98a", .18)
         o += f'<g transform="translate(150 1500) rotate(90)">{C.char("Конни", "side", "грусть", x=0, y=0, s=2.6, pose=dict(stand=True), flip=True)}</g>'
-        o += flower(560, 1455, 1.1 + .03 * math.sin(l * 2), 10)
+        o += flower(560, 1455, 1.1 + .03 * math.sin(l * 2), 10) + F.motes(t, 14, 75, "#ffe8b0", .4, size=(1.5, 3.5))
         return fin(cam(o, 1.0 + .08 * ss(l / 3), -40 * ss(l / 3), 0), dark=True)
-    l = since(t, b, .8)   # лица крупно
-    o = bgc("gate3", lambda: W.sky(NIGHT, 1900, 74, clouds=False, stars=True) + '<circle cx="980" cy="520" r="420" fill="#ffd98a" opacity=".08"/>')
-    o += mid("Норман", 740, 1800, 3.4, "three", "испуг", flip=True) + mid("Эмма", 340, 1860, 3.6, "three", "испуг", rot=-2)
-    return fin(cam(o, 1.0 + .04 * ss(l / 3)), dark=True)
+    l = since(t, b, .8)   # лица крупно, фон размыт
+    o = bgc("gate3", lambda: F.blur(W.sky(NIGHT, 1900, 74, clouds=False, stars=True) + W.truck(Cam(540, 1300, 1400, 1.0), 2.4, 7.0), 9) + F.sun(980, 520, 600, "#ffd98a", .28))
+    o += mid("Норман", 740 + 15 * ss(l / 3), 1800, 3.4, "three", "испуг", flip=True) + mid("Эмма", 340 - 15 * ss(l / 3), 1860, 3.6, "three", "испуг", rot=-2)
+    return fin(cam(o, 1.0 + .04 * ss(l / 3)) + F.motes(t, 10, 76, "#ffe8b0", .4), dark=True)
 
 
 def s_demons(t, u, b):
@@ -429,22 +493,24 @@ def s_demons(t, u, b):
     if k == 0:   # из-под грузовика: снизу днище, проходят огромные ноги
         l = since(t, b, 0)
         o = '<rect width="1080" height="1920" fill="#151b2b"/><rect y="1150" width="1080" height="800" fill="#1d2334"/>'
+        o += F.sun(540, 1300, 900, "#ffd98a", .12)
         o += '<rect x="-20" y="0" width="1120" height="420" fill="#090b11"/><rect x="-20" y="380" width="1120" height="40" fill="#14161e"/>'
         o += '<circle cx="150" cy="430" r="110" fill="#08090e"/><circle cx="930" cy="430" r="110" fill="#08090e"/><circle cx="150" cy="430" r="46" fill="#1e222c"/><circle cx="930" cy="430" r="46" fill="#1e222c"/>'
         o += monster(1000 - 140 * l, 1250, 1300, l * 3.0, eye=.0) + monster(1350 - 140 * l, 1270, 1250, l * 3.0 + 1, eye=0)
         o += '<rect x="-20" y="0" width="1120" height="420" fill="#090b11"/>'
         o += C.char("Эмма", "three", "испуг", x=250, y=1640, s=1.6, pose=dict(stand=True, arms=[None, (60, 80)]))
         o += C.char("Норман", "three", "испуг", x=440, y=1680, s=1.65, pose=dict(stand=True, arms=[None, (75, 95)]))
-        return fin(cam(o, 1.03, 0, 0), dark=True)
-    if k == 1:   # существа над кузовом, одно тянется к цветку
-        l = since(t, b, .36)
-        o = W.sky(NIGHT, 1900, 81, clouds=False, stars=True)
+        o += F.motes(t, 18, 81, "#b8b0a0", .35, area=(0, 420, 1080, 1900), size=(1, 3), drift=(-20, -4))   # пыль от шагов
+        return fin(cam(o, 1.03 + .03 * ss(l / 3), 0, 0), dark=True)
+    if k == 1:   # существа над кузовом: камера медленно поднимается снизу, одно тянется к цветку
+        l = since(t, b, .36); m = ss(l / 3)
+        o = W.sky(NIGHT, 1900, 81, clouds=False, stars=True) + F.sun(1000, 300, 700, "#ffd98a", .15)
         o += monster(330, 1750, 1500, 0, eye=ss(l / .6)) + monster(800, 1700, 1350, 1, eye=ss((l - .4) / .6) * .8)
         o += '<rect y="1480" width="1080" height="480" fill="#2a303c"/><rect y="1470" width="1080" height="24" fill="#3a4250"/>'
         o += flower(560, 1500 - 50 * ss(l / 2.5), .8, 0)
-        return fin(cam(o, 1.0 + .05 * ss(l / 3)), dark=True)
+        return fin(cam(o, 1.05 + .04 * m, 0, -60 + 90 * m), dark=True)
     l = since(t, b, .7)   # Норман зажимает Эмме рот, оба замерли
-    o = '<rect width="1080" height="1920" fill="#10141f"/><rect x="-20" y="0" width="1120" height="360" fill="#07080d"/>'
+    o = '<rect width="1080" height="1920" fill="#10141f"/><rect x="-20" y="0" width="1120" height="360" fill="#07080d"/>' + F.sun(800, 1100, 700, "#ffd98a", .1)
     o += mid("Эмма", 430, 1880, 3.6, "three", "испуг", rot=1)
     o += mid("Норман", 760, 1860, 3.4, "three", "испуг", flip=True, arms=[(140, 60), None])
     return fin(cam(o, 1.0 + .04 * ss(l / 3)), dark=True)
@@ -452,33 +518,29 @@ def s_demons(t, u, b):
 
 def s_end(t, u, b):
     k = shot(t, b, [.3, .6])
-    if k == 0:   # бегут к дому через лужайку, окна горят
-        l = since(t, b, 0); Cm = Cam(540, 900, 1400, 1.4)
-        o = bgc("end0", lambda: bg_estate(Cm, NIGHT, night=True, lit=.9, seed=91, path_on=False, mz=24) + W.fog(940, "#5a6688", .14))
-        z = 3.2 + 1.6 * l; ph = 2 * math.pi * 1.6 * l * PPM / C.stride_units(True)
+    if k == 0:   # бегут к дому: камера бежит следом, окна горят, туман, светлячки
+        l = since(t, b, 0); z = 3.2 + 1.6 * l; ph = 2 * math.pi * 1.6 * l * PPM / C.stride_units(True)
+        Cm = F.CamM(540, 900, 1400, 1.4 + .05 * math.sin(l * 9), oz=1.25 * l)
+        o = bg_estate(Cm, NIGHT, night=True, lit=.9, seed=91, path_on=False, mz=24) + W.fog(940, "#5a6688", .14)
         o += kid(Cm, "Норман", .7, z + .3, "back", "испуг", pose=dict(ph=ph + 2, run=True)) + kid(Cm, "Эмма", -.6, z, "back", "испуг", pose=dict(ph=ph, run=True))
+        o += night_air(t, (0, 0), 16, 92) + F.fg_grass(1995, *FG_NIGHT, seed=19, dx=0, hmax=180)
         return fin(o, dark=True)
-    if k == 1:   # вид сверху: ограда как загон, дом, вокруг лес
-        l = since(t, b, .3); Cm = Cam(540, 330, 1200, 26)
-        def bgtop():
-            o = W.sky(NIGHT, 330, 92, clouds=False, stars=True) + W.ground(Cm, NIGHT, 330, 93, tufts=0, flowers=0)
-            o += W.forest_band(Cm, NIGHT, 60, 14, 94, x0=-50, x1=50, step=2.6) + W.forest_band(Cm, NIGHT, 54, 13, 95, x0=-50, x1=50, step=2.8)
-            for zz in range(44, 14, -4):
-                o += W.forest_band(Cm, NIGHT, zz, 12, 96 + zz, x0=-50, x1=-18, step=3) + W.forest_band(Cm, NIGHT, zz, 12, 97 + zz, x0=18, x1=50, step=3)
-            o += W.fence(Cm, NIGHT, 46, -16, 16, night=True, step=2.5) + W.manor(Cm, NIGHT, 0, 34, night=True, lit=.9)
-            o += W.stone_wall(Cm, NIGHT, 14, -16, 16, 4, True)
-            return o
-        o = bgc("end1", bgtop)
-        return fin(cam(o, 1.18 - .18 * ss(l / 4), 0, 0), dark=True)
-    l = since(t, b, .6); Cm = Cam(540, 1000, 1500, .6)   # кролик лежит в пыли под грузовиком, в свете фонаря
-    def bgb():
-        o = W.sky(NIGHT, 1000, 98, clouds=False) + W.ground(Cm, NIGHT, 1000, 99, tufts=60, flowers=0) + W.truck(Cm, .4, 4.5)
-        o += '<circle cx="760" cy="1240" r="380" fill="#ffd98a" opacity=".10"/>'
-        return o
-    o = bgc("end2", bgb)
+    if k == 1:   # кран вверх: ограда как загон, дом, вокруг лес
+        l = since(t, b, .3); m = ss(l / 4.2); Cm = F.CamM(540, 330 + 160 * (1 - m), 1200, 14 + 14 * m, oz=10 * (1 - m))
+        o = W.sky(NIGHT, Cm.vy, 92, clouds=False, stars=True) + W.ground(Cm, NIGHT, Cm.vy, 93, tufts=0, flowers=0)
+        o += W.forest_band(Cm, NIGHT, 60, 14, 94, x0=-50, x1=50, step=2.6) + W.forest_band(Cm, NIGHT, 54, 13, 95, x0=-50, x1=50, step=2.8)
+        for zz in range(44, 14, -4):
+            o += W.forest_band(Cm, NIGHT, zz, 12, 96 + zz, x0=-50, x1=-18, step=3) + W.forest_band(Cm, NIGHT, zz, 12, 97 + zz, x0=18, x1=50, step=3)
+        o += W.fence(Cm, NIGHT, 46, -16, 16, night=True, step=2.5) + W.manor(Cm, NIGHT, 0, 34, night=True, lit=.9)
+        o += W.stone_wall(Cm, NIGHT, 14, -16, 16, 4, True) + W.fog(Cm.vy + 200, "#5a6688", .12)
+        return fin(o, dark=True)
+    l = since(t, b, .6); m = ss(l / 4); Cm = F.CamM(540, 1000, 1500, .6 - .15 * m, oz=.6 * m)   # кролик в пыли под грузовиком
+    o = W.sky(NIGHT, 1000, 98, clouds=False) + W.ground(Cm, NIGHT, 1000, 99, tufts=60, flowers=0) + W.truck(Cm, .4, 4.5)
+    o += F.sun(760, 1240, 800, "#ffd98a", .22) + F.rays(1050, 560, 110, 160, 4, 1500, "#ffd98a", .1, 99, t)
     p = Cm.p(-.3, 0, 2.2)
-    o += f'<g transform="translate({p[0]:.0f} {p[1] - 30:.0f}) rotate(78)">{bunny(0, 0, 3.2)}</g>'
-    return fin(cam(o, 1.0 + .08 * ss(l / 4), 0, 0), dark=True)
+    o += f'<g transform="translate({p[0]:.0f} {p[1] - 30:.0f}) rotate(78)">{bunny(0, 0, 3.2 * Cm.k(2.2) / (1500 / 2.2))}</g>'
+    o += F.motes(t, 20, 100, "#e8dcc0", .35, area=(0, 1000, 1080, 1900), size=(1, 3), drift=(6, -3))
+    return fin(o, dark=True)
 
 
 SC = {"hook": s_hook, "intro": s_intro, "mama": s_mama, "tests": s_tests, "rules": s_rules, "conny": s_conny,
