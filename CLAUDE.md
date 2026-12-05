@@ -56,6 +56,7 @@
 | Текст для озвучки частей 3 и 4 с таймингом фраз | `series/bunker/voice-P3-P4.md` |
 | Бункер 5 и Остров 2: сборка (`p5.py`/`p5core.py`/`p5_scenes.py`, `o2.py`/`o2core.py`/`o2_scenes.py`), текст для озвучки | `series/bunker/voice-P5.md`, `series/island/voice-O2.md` |
 | Новая рубрика «Остров»: сценарии, факты с источниками | `series/island/scripts.md` |
+| Остров 3 «Ночь в джунглях»: сборка (`o3.py`/`o3core.py`/`o3_scenes.py`, кадры `o3_frames.py`), текст для озвучки | `series/island/voice-O3.md` |
 | Остров 1: описание и обложка для TikTok | `series/island/publish-O1.md` |
 | Бункер 1–3: описания для TikTok | `series/bunker/publish-tiktok.md` |
 | **Проверка кадров перед отправкой** (прошлые ошибки), читать перед каждой отправкой кадров и видео | `notes/checklist-2026-12-01.md` |
