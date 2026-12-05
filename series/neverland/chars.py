@@ -126,7 +126,7 @@ def _ell(cx, cy, rx, ry, a):
     return (cx + rx * math.cos(math.radians(a)), cy - ry * math.sin(math.radians(a)))
 
 
-def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky):
+def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky, wave=.3):
     """Край причёски по дуге от a0 к a1. Пучки на боках свисают вниз, на макушке смотрят вверх-наружу."""
     o = ""; prev = _ell(cx, cy, rx, ry, a0); step = (a1 - a0) / n; h = math.radians(abs(step) / 2)
     for k in range(n):
@@ -141,7 +141,7 @@ def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky):
             a_ = amp * (.75 + .25 * abs(side))
             tip = _ell(cx, cy, rx + a_, ry + a_, ta)
             lead = 1 if (ta - am) * (1 if step > 0 else -1) > 0 else -1
-            o += _q(prev, tip, -a_ * .3 * lead) + _q(tip, nxt, -a_ * .12 * lead)
+            o += _q(prev, tip, -a_ * wave * lead) + _q(tip, nxt, -a_ * wave * .4 * lead)
         else:
             mid = _ell(cx, cy, rx / math.cos(h) + amp * 1.4, ry / math.cos(h) + amp * 1.4, am)
             o += f"Q{mid[0]:.1f} {mid[1]:.1f} {nxt[0]:.1f} {nxt[1]:.1f}"
@@ -163,9 +163,9 @@ def _bangs(pts, notch, bend):
 
 HAIR = {
     # R, верх, бок до y, пучков, высота пучка, свисание, острые?, зубцы чёлки, высота выемок
-    "Эмма": dict(R=42, top=50, side=16, n=11, amp=5, droop=0, spiky=False, bangs=[(-28, -6), (-14, -4), (0, -8), (14, -3), (27, -7)], notch=-24, bend=-2, ahoge=True),
-    "Норман": dict(R=41, top=48, side=10, n=9, amp=7, droop=40, spiky=True, bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
-    "Рэй": dict(R=42, top=49, side=8, n=9, amp=11, droop=55, spiky=True, bangs=[(-28, -6), (-15, 4), (-2, -4), (12, -8), (26, -12)], notch=-25, bend=-3),
+    "Эмма": dict(R=42, top=50, side=14, n=9, amp=10, droop=45, spiky=True, wave=.55, bangs=[(-29, -8), (-16, -2), (-3, -7), (10, -3), (24, -8)], notch=-25, bend=-4, ahoge=True),
+    "Норман": dict(R=38, top=47, side=10, n=9, amp=5, droop=40, spiky=True, bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
+    "Рэй": dict(R=41, top=49, side=8, n=9, amp=9, droop=55, spiky=True, bangs=[(-28, -7), (-16, -1), (-4, -5), (9, -9), (23, -12)], notch=-26, bend=-3),
     "Дон": dict(R=41, top=48, side=4, n=8, amp=9, droop=45, spiky=True, bangs=[(-24, -14), (-10, -12), (4, -15), (18, -13), (28, -17)], notch=-28, bend=-2),
     "Конни": dict(R=42, top=49, side=22, n=9, amp=3, droop=0, spiky=False, bangs=[(-27, -10), (-13, -7), (0, -10), (13, -7), (27, -10)], notch=-21, bend=-1),
     "Фил": dict(R=41, top=48, side=8, n=9, amp=10, droop=50, spiky=True, bangs=[(-27, -8), (-14, -2), (0, -7), (13, -4), (26, -10)], notch=-25, bend=-3),
@@ -180,7 +180,7 @@ def _front_path(H):
     o = f"M{-R + 1} {sd}"
     if H.get("bob"):
         o += f"L{-R - 1} {sd - 20} "
-    o += _rim(cx, cy, R, top - 8, 195 if not H.get("bob") else 180, -15 if not H.get("bob") else 0, H["n"], H["amp"], H["droop"], H["spiky"])
+    o += _rim(cx, cy, R, top - 8, 195 if not H.get("bob") else 180, -15 if not H.get("bob") else 0, H["n"], H["amp"], H["droop"], H["spiky"], H.get("wave", .3))
     if H.get("bob"):
         o += f"L{R + 1} {sd}"
     else:
@@ -199,9 +199,12 @@ def _side_path(H):
     F = _ell(cx, cy, R, ry, 42); Fs = f"{F[0]:.1f} {F[1]:.1f}"
     if H.get("bob"):
         return f"M{Fs} " + _rim(cx, cy, R, ry, 42, 190, 6, 0, 0, False) + " L-47 32 L0 32 L1 -10 Q16 -12 31 -11 Q32 -22 " + Fs + " Z"
-    nape = _ell(cx, cy, R, ry, 230)
-    o = f"M{Fs} " + _rim(cx, cy, R, ry, 42, 230, max(5, H["n"] - 2), H["amp"], H["droop"], H["spiky"])
-    o += f" Q{nape[0] + 6:.1f} {nape[1] + 4:.1f} -15 14 Q-11 -6 6 -18"
+    nape = _ell(cx, cy, R, ry, 216)
+    o = f"M{Fs} " + _rim(cx, cy, R, ry, 42, 216, max(5, H["n"] - 2), H["amp"], H["droop"], H["spiky"], H.get("wave", .3))
+    if H.get("bun"):
+        o += f" Q{nape[0] + 2:.1f} {nape[1] + 12:.1f} -22 28 Q-14 22 -13 12 Q-11 -6 6 -18"
+    else:   # затылок до шеи: пряди сходят вниз и касаются шеи
+        o += f" Q{nape[0] + 1:.1f} {nape[1] + 10:.1f} -31 33 Q-26 25 -22 26 L-17 35 Q-15 24 -13 12 Q-11 -6 6 -18"
     if H.get("bun"):
         return o + f" Q22 -26 {Fs} Z"
     t1, t2 = H["bangs"][-2][1], H["bangs"][-1][1]
@@ -215,7 +218,7 @@ def _back_path(H):
         st = _ell(cx, cy, R, top - 8, 180)
         return f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, 180, 0, 6, 0, 0, False) + f" L{R + 1} 34 Q0 39 {-R - 1} 34 Z"
     st = _ell(cx, cy, R, top - 8, 205)
-    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, 205, -25, H["n"] + 2, H["amp"], H["droop"], H["spiky"])
+    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R, top - 8, 205, -25, H["n"] + 2, H["amp"], H["droop"], H["spiky"], H.get("wave", .3))
     if H.get("bun"):
         return o + f" Q{R - 6} 30 0 34 Q{-R + 6} 30 {st[0]:.1f} {st[1]:.1f} Z"
     e = _ell(cx, cy, R, top - 8, -25)
@@ -237,7 +240,7 @@ def _three_path(H):
                 f" L{cx + R + 2} 32 L33 32 L31 -9 " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], 0) +
                 f" L-19 -9 L-22 32 L{st[0]:.1f} 32 Z")
     st = _ell(cx, cy, R + 2, ry, 200); en = _ell(cx, cy, R + 2, ry, -14)
-    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R + 2, ry, 200, -14, H["n"], H["amp"], H["droop"], H["spiky"])
+    o = f"M{st[0]:.1f} {st[1]:.1f} " + _rim(cx, cy, R + 2, ry, 200, -14, H["n"], H["amp"], H["droop"], H["spiky"], H.get("wave", .3))
     o += f" Q{en[0] - 1:.1f} {sd - 6:.1f} {37} {sd - 4} Q34 {sd - 14} 31 -14"
     if H.get("bun"):
         o += " Q26 -34 8 -41 Q-8 -34 -17 -14"
@@ -245,7 +248,7 @@ def _three_path(H):
         o += " " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], H["bend"])
         o += " L-17 -14"
     # височная прядь перед ухом, потом волосы за ухом и затылок
-    o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-31 -9 -35 -3 Q-38 12 -37 {sd + 6} Q{st[0] - 2:.1f} {sd:.1f} {st[0]:.1f} {st[1]:.1f} Z"
+    o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-31 -9 -35 -3 Q-33 12 -29 28 Q-34 29 -38 35 Q-42 27 -47 22 Q{st[0] - 3:.1f} {st[1] + 8:.1f} {st[0]:.1f} {st[1]:.1f} Z"
     return o
 
 

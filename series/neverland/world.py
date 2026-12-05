@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Детальные фоны для пересказов Neverland: настоящая перспектива (одна камера Cam на план, мир в метрах),
+объёмные дома и мебель (видимые грани по положению камеры), воздушная перспектива (дальнее светлее и голубее),
+свет с одной стороны и падающие тени, трава, облака, туман, свет фонарей. Пастель, тонкие контуры."""
+import math, random
+from persp import Cam
+
+SUN = (-1.0, .45)            # тени падают вправо и чуть назад
+
+
+def mix(c1, c2, t):
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
+def poly(Cm, pts, fill, extra=""):
+    return '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (Cm.p(*q) for q in pts)) + f'" fill="{fill}" {extra}/>'
+
+
+def line(Cm, a, b, col, w, extra=""):
+    p, q = Cm.p(*a), Cm.p(*b)
+    return f'<line x1="{p[0]:.1f}" y1="{p[1]:.1f}" x2="{q[0]:.1f}" y2="{q[1]:.1f}" stroke="{col}" stroke-width="{w:.2f}" {extra}/>'
+
+
+def haze(col, Z, P, k=1.0):
+    """Воздушная перспектива: чем дальше, тем ближе к цвету неба у горизонта."""
+    return mix(col, P["sky"][1], max(0.0, min(.75, (Z - 8) / 70 * k)))
+
+
+# ---------------------------------------------------------------- небо, земля
+def sky(P, hy, seed=1, clouds=True, stars=False, moon=None):
+    o = (f'<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{P["sky"][0]}"/>'
+         f'<stop offset="1" stop-color="{P["sky"][1]}"/></linearGradient></defs>'
+         f'<rect x="-500" y="-600" width="2080" height="{hy + 600}" fill="url(#sk)"/>')
+    r = random.Random(seed)
+    if stars:
+        for _ in range(120):
+            x = r.uniform(-200, 1280); y = r.uniform(-300, hy - 60); a = r.uniform(.25, .9)
+            o += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r.uniform(.8, 2.2):.1f}" fill="#f4f0dc" opacity="{a:.2f}"/>'
+    if moon:
+        mx, my, mr = moon
+        o += (f'<defs><radialGradient id="mg"><stop offset="0" stop-color="#f6f1da" stop-opacity=".45"/><stop offset="1" stop-color="#f6f1da" stop-opacity="0"/></radialGradient></defs>'
+              f'<circle cx="{mx}" cy="{my}" r="{mr * 5}" fill="url(#mg)"/><circle cx="{mx}" cy="{my}" r="{mr}" fill="#f3eed6"/>'
+              f'<circle cx="{mx - mr * .3:.0f}" cy="{my - mr * .2:.0f}" r="{mr * .18:.0f}" fill="#e2dcc2"/><circle cx="{mx + mr * .35:.0f}" cy="{my + mr * .3:.0f}" r="{mr * .12:.0f}" fill="#e2dcc2"/>')
+    if clouds:
+        cc = P.get("cloud", "#ffffff")
+        for j in range(5):
+            cx = r.uniform(-150, 1230); cy = r.uniform(80, hy - 260); w = r.uniform(160, 340)
+            o += f'<g opacity="{r.uniform(.35, .7):.2f}">'
+            for q in range(6):
+                o += f'<ellipse cx="{cx + (q - 2.5) * w * .22 + r.uniform(-20, 20):.0f}" cy="{cy - abs(q - 2.5) * -6 - r.uniform(0, 30):.0f}" rx="{w * r.uniform(.18, .3):.0f}" ry="{w * r.uniform(.1, .17):.0f}" fill="{cc}"/>'
+            o += f'<ellipse cx="{cx:.0f}" cy="{cy + w * .08:.0f}" rx="{w * .7:.0f}" ry="{w * .06:.0f}" fill="{mix(cc, P["sky"][1], .4)}"/></g>'
+    return o
+
+
+def ground(Cm, P, hy, seed=2, tufts=260, flowers=40, zmin=2.0, zmax=60.0, xr=30):
+    o = (f'<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{haze(P["g"][0], 60, P)}"/>'
+         f'<stop offset=".25" stop-color="{P["g"][0]}"/><stop offset="1" stop-color="{P["g"][1]}"/></linearGradient></defs>'
+         f'<rect x="-500" y="{hy - 1}" width="2080" height="{2600 - hy}" fill="url(#gr)"/>')
+    r = random.Random(seed)
+    # пятна света и тени на траве (большие, плоские, в перспективе)
+    for _ in range(14):
+        X = r.uniform(-xr, xr); Z = r.uniform(zmin + 2, zmax * .6); w = r.uniform(2, 6); d = r.uniform(1, 3)
+        col = P["g"][0] if r.random() < .5 else P["g"][2]
+        o += poly(Cm, [(X - w, 0, Z - d), (X + w, 0, Z - d), (X + w * 1.1, 0, Z + d), (X - w * 1.1, 0, Z + d)], col, 'opacity=".35"')
+    pts = []
+    for _ in range(tufts):
+        Z = zmin + (zmax - zmin) * r.random() ** 2.2; X = r.uniform(-xr, xr) * (Z / zmax * .8 + .2)
+        pts.append((Z, X))
+    for Z, X in sorted(pts, reverse=True):
+        x, y = Cm.p(X, 0, Z); k = Cm.k(Z); h = .14 * k
+        if y < hy or h < 1.2:
+            continue
+        c = haze(P["g"][2] if r.random() < .6 else P["g"][3], Z, P)
+        o += (f'<path d="M{x - h * .5:.1f} {y:.1f} Q{x - h * .45:.1f} {y - h * .6:.1f} {x - h * .8:.1f} {y - h:.1f} M{x:.1f} {y:.1f} Q{x + h * .1:.1f} {y - h * .8:.1f} {x + h * .05:.1f} {y - h * 1.3:.1f} '
+              f'M{x + h * .45:.1f} {y:.1f} Q{x + h * .5:.1f} {y - h * .6:.1f} {x + h * .85:.1f} {y - h * .95:.1f}" stroke="{c}" stroke-width="{max(1, h * .14):.1f}" fill="none" stroke-linecap="round"/>')
+    for _ in range(flowers):
+        Z = zmin + (zmax * .5 - zmin) * r.random() ** 1.6; X = r.uniform(-xr, xr) * (Z / zmax + .3)
+        x, y = Cm.p(X, 0, Z); k = Cm.k(Z)
+        if y < hy:
+            continue
+        col = r.choice(P.get("flowers", ["#fff8ec", "#f6dc7a", "#f2b8b0"]))
+        o += f'<circle cx="{x:.1f}" cy="{y - .05 * k:.1f}" r="{max(.8, .045 * k):.1f}" fill="{col}"/>'
+    return o
+
+
+def path(Cm, P, X0, X1, Z0, Z1, w, col, seed=3):
+    """Дорожка из гравия: края с камешками, сужается к горизонту."""
+    r = random.Random(seed)
+    o = poly(Cm, [(X0 - w, 0, Z0), (X0 + w, 0, Z0), (X1 + w, 0, Z1), (X1 - w, 0, Z1)], col)
+    o += poly(Cm, [(X0 - w, 0, Z0), (X0 - w * .55, 0, Z0), (X1 - w * .55, 0, Z1), (X1 - w, 0, Z1)], mix(col, "#000000", .05), 'opacity=".6"')
+    for j in range(140):
+        tt = r.random() ** 1.5; Z = Z0 + (Z1 - Z0) * tt; X = X0 + (X1 - X0) * tt + r.uniform(-w, w)
+        x, y = Cm.p(X, 0, Z); k = Cm.k(Z)
+        o += f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{max(.6, .05 * k):.1f}" ry="{max(.4, .025 * k):.1f}" fill="{mix(col, "#6a5a48", r.uniform(.15, .35))}" opacity=".7"/>'
+    for sg in (-1, 1):
+        tt = 0.0
+        while tt < 1:
+            Z = Z0 + (Z1 - Z0) * tt; X = X0 + (X1 - X0) * tt + sg * w
+            x, y = Cm.p(X, 0, Z); k = Cm.k(Z)
+            o += f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{max(.8, .12 * k):.1f}" ry="{max(.5, .06 * k):.1f}" fill="{mix(col, "#8a7a64", .45)}"/>'
+            tt += .25 / max(1, (Z1 - Z0)) * (1 + Z / 6)
+    return o
+
+
+# ---------------------------------------------------------------- деревья и лес
+def tree(Cm, P, X, Z, h=8.0, seed=0, shadow=True):
+    """Дерево: ствол с ветвями, крона из кластеров (тёмная основа, средний тон, светлая сторона к солнцу), тень."""
+    r = random.Random(seed); k = Cm.k(Z); x, y = Cm.p(X, 0, Z)
+    if x < -600 or x > 1700:
+        return ""
+    tc = haze(P["trunk"], Z, P); d0, d1, d2 = (haze(c, Z, P) for c in P["tree"])
+    o = ""
+    if shadow:
+        o += f'<ellipse cx="{x + .9 * k:.1f}" cy="{y + .15 * k:.1f}" rx="{1.8 * k * h / 8:.1f}" ry="{.35 * k:.1f}" fill="#1c2a1c" opacity=".16"/>'
+    tw = .22 * k * h / 8
+    o += f'<path d="M{x - tw:.1f} {y:.1f} L{x - tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw:.1f} {y:.1f} Z" fill="{tc}"/>'
+    o += f'<path d="M{x:.1f} {y - h * .38 * k:.1f} L{x - 1.1 * k:.1f} {y - h * .6 * k:.1f} M{x:.1f} {y - h * .45 * k:.1f} L{x + 1.0 * k:.1f} {y - h * .66 * k:.1f}" stroke="{tc}" stroke-width="{tw * .55:.1f}" stroke-linecap="round"/>'
+    o += f'<path d="M{x + tw * .1:.1f} {y:.1f} L{x + tw * .2:.1f} {y - h * .55 * k:.1f} L{x + tw * .5:.1f} {y - h * .55 * k:.1f} L{x + tw:.1f} {y:.1f} Z" fill="#000" opacity=".15"/>'
+    cl = [(r.uniform(-1.6, 1.6), r.uniform(.55, .95), r.uniform(.9, 1.5)) for _ in range(7)]
+    cl.sort(key=lambda q: -q[1])
+    for (dx, hy_, rr) in cl:
+        cx = x + dx * k * h / 8; cy = y - hy_ * h * k; R = rr * k * h / 8
+        o += f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R:.1f}" fill="{d2}"/>'
+        o += f'<circle cx="{cx - R * .18:.1f}" cy="{cy - R * .14:.1f}" r="{R * .8:.1f}" fill="{d1}"/>'
+        o += f'<circle cx="{cx - R * .36:.1f}" cy="{cy - R * .32:.1f}" r="{R * .45:.1f}" fill="{d0}"/>'
+        for q in range(3):   # листья по краю
+            a = r.uniform(3.4, 5.6)
+            o += f'<circle cx="{cx + math.cos(a) * R * .85:.1f}" cy="{cy + math.sin(a) * R * .85:.1f}" r="{R * .16:.1f}" fill="{d0}" opacity=".8"/>'
+    return o
+
+
+def forest_band(Cm, P, Z, h, seed, x0=-60, x1=60, step=2.6, jitter=1.5):
+    r = random.Random(seed); o = []
+    X = x0
+    while X < x1:
+        o.append((Z + r.uniform(0, jitter), X + r.uniform(-.8, .8), h * r.uniform(.8, 1.25), r.randint(0, 9999)))
+        X += step * r.uniform(.7, 1.2)
+    return "".join(tree(Cm, P, X_, Z_, h_, s_, shadow=Z_ < 25) for Z_, X_, h_, s_ in sorted(o, reverse=True))
+
+
+def far_forest(Cm, P, Z, h, seed, col=None):
+    """Силуэт дальнего леса бугристой лентой (воздушная перспектива)."""
+    r = random.Random(seed); c = haze(col or P["tree"][1], Z, P, 1.3)
+    pts = []
+    X = -90
+    while X < 90:
+        hh = h * r.uniform(.7, 1.2); pts.append(Cm.p(X, hh, Z)); X += r.uniform(1.5, 3.5)
+    y0 = Cm.p(0, 0, Z)[1]
+    d = f"M-500 {y0:.0f} L{pts[0][0]:.0f} {pts[0][1]:.0f} "
+    for a, b in zip(pts, pts[1:]):
+        d += f"Q{(a[0] + b[0]) / 2:.0f} {min(a[1], b[1]) - abs(b[0] - a[0]) * .35:.0f} {b[0]:.0f} {b[1]:.0f} "
+    d += f"L1580 {y0:.0f} Z"
+    return f'<path d="{d}" fill="{c}"/>'
+
+
+# ---------------------------------------------------------------- объёмы
+def box(Cm, x0, x1, y0, y1, z0, z1, front, side, top, ol=None):
+    o = ""; st = f'stroke="{ol}" stroke-width="1" stroke-linejoin="round"' if ol else ""
+    if x0 > 0:
+        o += poly(Cm, [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], side, st)
+    if x1 < 0:
+        o += poly(Cm, [(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], side, st)
+    if y1 < Cm.h:
+        o += poly(Cm, [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], top, st)
+    elif y0 > Cm.h:
+        o += poly(Cm, [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], top, st)
+    o += poly(Cm, [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], front, st)
+    return o
+
+
+def window_front(Cm, x0, x1, y0, y1, z, P, lit=0.0, shutters=True, night=False):
+    """Окно на фасаде: глубина откоса, рама с переплётом, подоконник, ставни, отражение неба или свет внутри."""
+    k = Cm.k(z); o = ""
+    glass = mix("#9db4c8", "#f3d28a", lit) if not night else mix("#2a3550", "#f6cf7c", lit)
+    frame = "#fbf7ef" if not night else "#8f93a8"
+    o += poly(Cm, [(x0 - .06, y0 - .06, z), (x1 + .06, y0 - .06, z), (x1 + .06, y1 + .06, z), (x0 - .06, y1 + .06, z)], mix(frame, "#000000", .08))
+    o += poly(Cm, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], glass)
+    if lit > .05:
+        a, b = Cm.p(x0, y1, z), Cm.p(x1, y0, z)
+        o += f'<rect x="{a[0]:.1f}" y="{a[1]:.1f}" width="{b[0] - a[0]:.1f}" height="{b[1] - a[1]:.1f}" fill="#ffe2a0" opacity="{.35 * lit:.2f}" filter="url(#soft)"/>'
+    else:   # блик неба
+        o += poly(Cm, [(x0 + .05, y1 - .05, z), (x0 + (x1 - x0) * .55, y1 - .05, z), (x0 + .05, y1 - (y1 - y0) * .55, z)], "#ffffff", 'opacity=".28"')
+    xm = (x0 + x1) / 2; ym = y0 + (y1 - y0) * .55
+    o += line(Cm, (xm, y0, z), (xm, y1, z), frame, max(1, .05 * k)) + line(Cm, (x0, ym, z), (x1, ym, z), frame, max(1, .05 * k))
+    o += poly(Cm, [(x0, y0, z), (x1, y0, z), (x1, y0 + .05, z), (x0, y0 + .05, z)], frame)
+    o += poly(Cm, [(x0, y1 - .05, z), (x1, y1 - .05, z), (x1, y1, z), (x0, y1, z)], frame)
+    o += poly(Cm, [(x0, y0, z), (x0, y1, z), (x0 + .05, y1, z), (x0 + .05, y0, z)], frame) + poly(Cm, [(x1 - .05, y0, z), (x1 - .05, y1, z), (x1, y1, z), (x1, y0, z)], frame)
+    o += poly(Cm, [(x0 - .12, y0 - .1, z - .08), (x1 + .12, y0 - .1, z - .08), (x1 + .12, y0, z - .08), (x0 - .12, y0, z - .08)], frame)
+    if shutters:
+        sc = P.get("shutter", "#8aa09a") if not night else "#3c465c"
+        w = (x1 - x0) * .42
+        for sx0, sx1 in ((x0 - w - .08, x0 - .08), (x1 + .08, x1 + w + .08)):
+            o += poly(Cm, [(sx0, y0, z - .02), (sx1, y0, z - .02), (sx1, y1, z - .02), (sx0, y1, z - .02)], sc)
+            for j in range(1, 6):
+                yy = y0 + (y1 - y0) * j / 6
+                o += line(Cm, (sx0 + .03, yy, z - .03), (sx1 - .03, yy, z - .03), mix(sc, "#000000", .2), max(.6, .02 * k))
+    return o
+
+
+def manor(Cm, P, X, Z, W=24.0, D=10.0, H=8.0, night=False, lit=0.0, seed=4):
+    """Дом приюта: белый двухэтажный особняк, высокая шиферная крыша с мансардными окнами, крыльцо с колоннами,
+    трубы, обшивка, плющ. Объём: фасад, торец (видимый с этой стороны), скаты крыши."""
+    x0, x1, z0, z1 = X - W / 2, X + W / 2, Z, Z + D
+    wall = P.get("wall", "#f4ede1") if not night else "#7e839c"; wall_s = mix(wall, "#5a5a70", .22)
+    roof = "#5d6a80" if not night else "#262d42"; roof_d = mix(roof, "#000000", .25); roof_l = mix(roof, "#ffffff", .12)
+    o = f'<defs><filter id="soft"><feGaussianBlur stdDeviation="3"/></filter></defs>'
+    # тень дома на траве
+    o += poly(Cm, [(x1, 0, z0), (x1 + 6, 0, z0 + 2.5), (x1 + 6, 0, z1 + 2.5), (x1, 0, z1)], "#1c2a1c", 'opacity=".15"')
+    rh = 5.2; ov = .6
+    # торец (видимая сторона) с фронтоном
+    if x0 > 0:
+        o += poly(Cm, [(x0, 0, z0), (x0, 0, z1), (x0, H, z1), (x0, H, z0)], wall_s)
+        o += poly(Cm, [(x0, H, z0), (x0, H, z1), (x0, H + rh, (z0 + z1) / 2)], mix(wall_s, "#000000", .05))
+    if x1 < 0:
+        o += poly(Cm, [(x1, 0, z0), (x1, 0, z1), (x1, H, z1), (x1, H, z0)], wall_s)
+        o += poly(Cm, [(x1, H, z0), (x1, H, z1), (x1, H + rh, (z0 + z1) / 2)], mix(wall_s, "#000000", .05))
+        for row in range(2):
+            for c in range(3):
+                zz = z0 + 1.5 + c * 3.2; yy = 1.2 + row * 3.4
+                o += poly(Cm, [(x1, yy, zz), (x1, yy, zz + 1.2), (x1, yy + 2, zz + 1.2), (x1, yy + 2, zz)], "#93a8bb" if not night else mix("#2a3550", "#f6cf7c", lit * .7))
+    # фасад
+    o += poly(Cm, [(x0, 0, z0), (x1, 0, z0), (x1, H, z0), (x0, H, z0)], wall)
+    for j in range(1, int(H / .32)):   # обшивка
+        yy = j * .32
+        o += line(Cm, (x0, yy, z0 - .001), (x1, yy, z0 - .001), mix(wall, "#000000", .05), max(.5, .012 * Cm.k(Z)))
+    o += poly(Cm, [(x0, 0, z0), (x1, 0, z0), (x1, .6, z0), (x0, .6, z0)], mix(wall, "#8a8070", .3))   # цоколь
+    o += poly(Cm, [(x0 - .05, H - .35, z0 - .05), (x1 + .05, H - .35, z0 - .05), (x1 + .05, H, z0 - .05), (x0 - .05, H, z0 - .05)], mix(wall, "#ffffff", .5))  # карниз
+    for sx in (x0, x1 - .45):   # угловые пилястры
+        o += poly(Cm, [(sx, 0, z0 - .03), (sx + .45, 0, z0 - .03), (sx + .45, H, z0 - .03), (sx, H, z0 - .03)], mix(wall, "#ffffff", .4))
+    # окна
+    n = 9; r = random.Random(seed)
+    for row in range(2):
+        for c in range(n):
+            cx = x0 + 1.6 + c * (W - 3.2) / (n - 1)
+            if row == 0 and abs(cx - X) < 1.8:
+                continue
+            yy = 1.3 + row * 3.4
+            lv = lit * (1 if r.random() < .7 else .15)
+            o += window_front(Cm, cx - .55, cx + .55, yy, yy + 2.0, z0, P, lit=lv, night=night)
+    # крыльцо: ступени, колонны, навес, дверь
+    o += box(Cm, X - 2.4, X + 2.4, 0, .18, z0 - 1.9, z0, mix(wall, "#8a8070", .25), mix(wall, "#5a5060", .35), mix(wall, "#ffffff", .2))
+    o += box(Cm, X - 2.0, X + 2.0, .18, .36, z0 - 1.4, z0, mix(wall, "#8a8070", .2), mix(wall, "#5a5060", .3), mix(wall, "#ffffff", .25))
+    door = "#7c5238" if not night else "#3a2a26"
+    o += poly(Cm, [(X - .8, .36, z0), (X + .8, .36, z0), (X + .8, 2.7, z0), (X - .8, 2.7, z0)], door)
+    a, b = Cm.p(X - .8, 2.7, z0), Cm.p(X + .8, 2.7, z0)
+    o += f'<path d="M{a[0]:.1f} {a[1]:.1f} A{(b[0] - a[0]) / 2:.1f} {(b[0] - a[0]) / 2.6:.1f} 0 0 1 {b[0]:.1f} {b[1]:.1f} Z" fill="{door}"/>'
+    o += line(Cm, (X, .4, z0 - .01), (X, 2.7, z0 - .01), mix(door, "#000000", .3), max(1, .04 * Cm.k(Z)))
+    for dx in (-.4, .4):
+        o += poly(Cm, [(X + dx - .25, .7, z0 - .01), (X + dx + .25, .7, z0 - .01), (X + dx + .25, 1.6, z0 - .01), (X + dx - .25, 1.6, z0 - .01)], mix(door, "#000000", .15))
+        o += poly(Cm, [(X + dx - .25, 1.85, z0 - .01), (X + dx + .25, 1.85, z0 - .01), (X + dx + .25, 2.5, z0 - .01), (X + dx - .25, 2.5, z0 - .01)], mix(door, "#000000", .15))
+    o += f'<circle cx="{Cm.p(X + .55, 1.5, z0)[0]:.1f}" cy="{Cm.p(X + .55, 1.5, z0)[1]:.1f}" r="{max(1, .06 * Cm.k(Z)):.1f}" fill="#d8b860"/>'
+    for cx in (X - 1.8, X + 1.8):
+        o += box(Cm, cx - .16, cx + .16, .36, 3.2, z0 - 1.3, z0 - 1.0, mix(wall, "#ffffff", .5), wall_s, wall)
+    o += box(Cm, X - 2.3, X + 2.3, 3.2, 3.45, z0 - 1.6, z0, mix(wall, "#ffffff", .4), wall_s, roof_l)
+    if night and lit > 0:   # фонарь над дверью
+        lx, ly = Cm.p(X, 3.0, z0 - .2)
+        o += f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="{1.6 * Cm.k(Z):.1f}" fill="#ffd98a" opacity=".22" filter="url(#soft)"/><circle cx="{lx:.1f}" cy="{ly:.1f}" r="{.12 * Cm.k(Z):.1f}" fill="#fff0c0"/>'
+    # крыша: передний скат, черепица полосами, мансарды
+    zm = (z0 + z1) / 2
+    o += poly(Cm, [(x0 - ov, H, z0 - ov), (x1 + ov, H, z0 - ov), (x1 + ov * .2, H + rh, zm), (x0 - ov * .2, H + rh, zm)], roof)
+    for j in range(1, 9):
+        tt = j / 9
+        o += line(Cm, (x0 - ov + ov * .8 * tt, H + rh * tt, z0 - ov + (zm - z0 + ov) * tt), (x1 + ov - ov * .8 * tt, H + rh * tt, z0 - ov + (zm - z0 + ov) * tt), roof_d, max(.6, .03 * Cm.k(Z)), 'opacity=".5"')
+    o += poly(Cm, [(x0 - ov, H, z0 - ov), (x1 + ov, H, z0 - ov), (x1 + ov, H - .15, z0 - ov), (x0 - ov, H - .15, z0 - ov)], roof_d)
+    for c in (-7.5, -2.5, 2.5, 7.5):   # мансардные окна
+        cx = X + c; zb = z0 + 1.6; yb = H + rh * (zb - z0 + ov) / (zm - z0 + ov)
+        o += box(Cm, cx - .7, cx + .7, yb - .2, yb + 1.4, zb - .01, zb + 1.2, wall, wall_s, roof)
+        o += poly(Cm, [(cx - .9, yb + 1.4, zb - .1), (cx + .9, yb + 1.4, zb - .1), (cx, yb + 2.2, zb - .1)], roof_l)
+        o += window_front(Cm, cx - .4, cx + .4, yb, yb + 1.1, zb - .02, P, lit=lit * .6, shutters=False, night=night)
+    # центральный фронтон над входом
+    o += poly(Cm, [(X - 3.4, H, z0 - .3), (X + 3.4, H, z0 - .3), (X, H + 2.6, z0 - .3)], wall)
+    o += poly(Cm, [(X - 3.7, H - .1, z0 - .35), (X, H + 2.9, z0 - .35), (X, H + 2.6, z0 - .35), (X - 3.4, H, z0 - .35)], roof_d)
+    o += poly(Cm, [(X + 3.7, H - .1, z0 - .35), (X, H + 2.9, z0 - .35), (X, H + 2.6, z0 - .35), (X + 3.4, H, z0 - .35)], roof_d)
+    cx_, cy_ = Cm.p(X, H + 1.1, z0 - .31)
+    o += f'<circle cx="{cx_:.1f}" cy="{cy_:.1f}" r="{.55 * Cm.k(Z):.1f}" fill="{mix("#9db4c8", "#f3d28a", lit)}" stroke="#fbf7ef" stroke-width="{max(1, .08 * Cm.k(Z)):.1f}"/>'
+    # трубы
+    for cx in (x0 + 3, x1 - 3):
+        o += box(Cm, cx - .45, cx + .45, H + 2.5, H + rh + 1.2, zm - .4, zm + .4, mix("#b88a6a", P["sky"][1], .1) if not night else "#4a3a3a", mix("#946a52", "#000000", .1), "#6a4a3a")
+    # плющ у угла
+    for j in range(40):
+        yy = r.uniform(0, H * .8); xx = x0 + r.uniform(0, 2.2) * (1 - yy / H * .6)
+        p = Cm.p(xx, yy, z0 - .05)
+        o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{.22 * Cm.k(Z) * r.uniform(.6, 1.2):.1f}" fill="{r.choice(P["tree"]) if not night else "#1e2a38"}" opacity=".9"/>'
+    # кусты вдоль фасада
+    for j in range(14):
+        xx = x0 + .8 + j * (W - 1.6) / 13
+        if abs(xx - X) < 2.8:
+            continue
+        p = Cm.p(xx, .45, z0 - .6); rr = .7 * Cm.k(Z)
+        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{rr:.1f}" ry="{rr * .7:.1f}" fill="{P["tree"][2] if not night else "#1a2434"}"/><ellipse cx="{p[0] - rr * .2:.1f}" cy="{p[1] - rr * .2:.1f}" rx="{rr * .6:.1f}" ry="{rr * .4:.1f}" fill="{P["tree"][1] if not night else "#212c3e"}"/>'
+    return o
+
+
+def fence(Cm, P, Z, x0, x1, night=False, step=1.4):
+    """Деревянная ограда: столбы с тенью, две жерди, в перспективе."""
+    col = P.get("fence", "#cbb592") if not night else "#363e54"; dark = mix(col, "#000000", .25)
+    o = ""
+    for y in (.6, 1.25):
+        o += poly(Cm, [(x0, y, Z), (x1, y, Z), (x1, y + .1, Z), (x0, y + .1, Z)], col)
+        o += poly(Cm, [(x0, y, Z), (x1, y, Z), (x1, y - .03, Z), (x0, y - .03, Z)], dark)
+    X = x0
+    while X <= x1 + .01:
+        o += box(Cm, X - .07, X + .07, 0, 1.55, Z - .07, Z + .07, haze(col, Z, P), dark, mix(col, "#ffffff", .2))
+        o += poly(Cm, [(X + .07, 0, Z), (X + .9, 0, Z + .4), (X + .95, 0, Z + .5), (X + .07, 0, Z + .1)], "#1c2a1c", 'opacity=".12"')
+        X += step
+    return o
+
+
+def stone_wall(Cm, P, Z, x0, x1, H=4.0, night=False, seed=5):
+    col = "#b8ad9c" if not night else "#3a3f52"; o = poly(Cm, [(x0, 0, Z), (x1, 0, Z), (x1, H, Z), (x0, H, Z)], col)
+    r = random.Random(seed)
+    for row in range(int(H / .45)):
+        y = row * .45; X = x0 + (r.uniform(0, .6) if row % 2 else 0)
+        while X < x1:
+            w = r.uniform(.8, 1.4)
+            o += poly(Cm, [(X + .03, y + .03, Z - .01), (min(x1, X + w) - .03, y + .03, Z - .01), (min(x1, X + w) - .03, y + .42, Z - .01), (X + .03, y + .42, Z - .01)], mix(col, "#ffffff" if r.random() < .5 else "#000000", r.uniform(.03, .12)))
+            X += w
+    o += poly(Cm, [(x0, H, Z - .15), (x1, H, Z - .15), (x1, H + .25, Z - .15), (x0, H + .25, Z - .15)], mix(col, "#000000", .15))
+    return o
+
+
+def gate(Cm, P, X, Z, opn=0.0, night=False, lamp=0.0):
+    """Главные ворота: каменные столбы с шарами, кованые створки с пиками и завитками, арка с фонарём."""
+    k = Cm.k(Z); o = ""
+    st = "#b9ae9c" if not night else "#40465a"; st_s = mix(st, "#000000", .25)
+    iron = "#3a3530" if not night else "#10131d"
+    for sg in (-1, 1):
+        px = X + sg * 3.3
+        o += box(Cm, px - .45, px + .45, 0, 4.4, Z - .45, Z + .45, st, st_s, mix(st, "#ffffff", .2))
+        o += box(Cm, px - .6, px + .6, 4.4, 4.7, Z - .6, Z + .6, mix(st, "#ffffff", .15), st_s, mix(st, "#ffffff", .3))
+        c = Cm.p(px, 5.05, Z)
+        o += f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{.35 * k:.1f}" fill="{st}"/><circle cx="{c[0] - .1 * k:.1f}" cy="{c[1] - .1 * k:.1f}" r="{.15 * k:.1f}" fill="{mix(st, "#ffffff", .35)}"/>'
+        # створка поворачивается на петлях внутрь (к камере)
+        ang = opn * 1.25; hx = px - sg * .45
+        for j in range(11):
+            tt = (j + .5) / 11; L = 2.85 * tt
+            bx = hx - sg * L * math.cos(ang); bz = Z - L * math.sin(ang)
+            top = 3.6 + .25 * math.sin(tt * math.pi)
+            o += line(Cm, (bx, .15, bz), (bx, top, bz), iron, max(1, .06 * k))
+            p = Cm.p(bx, top + .2, bz); q = Cm.p(bx, top, bz)
+            o += f'<path d="M{q[0] - .07 * k:.1f} {q[1]:.1f} L{p[0]:.1f} {p[1]:.1f} L{q[0] + .07 * k:.1f} {q[1]:.1f} Z" fill="{iron}"/>'
+        for yy in (.4, 1.9, 3.3):
+            ex = hx - sg * 2.85 * math.cos(ang); ez = Z - 2.85 * math.sin(ang)
+            o += line(Cm, (hx, yy, Z), (ex, yy, ez), iron, max(1, .09 * k))
+        for j in range(4):   # завитки
+            tt = (j + .5) / 4; L = 2.85 * tt; bx = hx - sg * L * math.cos(ang); bz = Z - L * math.sin(ang)
+            c = Cm.p(bx, 2.6, bz); R = .22 * k * max(.3, math.cos(ang))
+            o += f'<path d="M{c[0] - R:.1f} {c[1]:.1f} a{R:.1f} {R:.1f} 0 1 1 {R:.1f} {R:.1f}" stroke="{iron}" stroke-width="{max(1, .04 * k):.1f}" fill="none"/>'
+    a, b = Cm.p(X - 3.3, 4.7, Z), Cm.p(X + 3.3, 4.7, Z); top = Cm.p(X, 6.4, Z)
+    o += f'<path d="M{a[0]:.1f} {a[1]:.1f} Q{top[0]:.1f} {top[1] - (a[1] - top[1]) * .6:.1f} {b[0]:.1f} {b[1]:.1f}" stroke="{iron}" stroke-width="{.14 * k:.1f}" fill="none"/>'
+    o += f'<path d="M{a[0]:.1f} {a[1] + .3 * k:.1f} Q{top[0]:.1f} {top[1] - (a[1] - top[1]) * .3:.1f} {b[0]:.1f} {b[1] + .3 * k:.1f}" stroke="{iron}" stroke-width="{.06 * k:.1f}" fill="none"/>'
+    lx, ly = top[0], top[1] + .2 * k
+    o += f'<rect x="{lx - .18 * k:.1f}" y="{ly:.1f}" width="{.36 * k:.1f}" height="{.5 * k:.1f}" rx="{.05 * k:.1f}" fill="{iron}"/>'
+    if lamp > 0:
+        o += (f'<defs><radialGradient id="lg"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".7"/><stop offset=".4" stop-color="#ffd27a" stop-opacity=".25"/>'
+              f'<stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>'
+              f'<rect x="{lx - .12 * k:.1f}" y="{ly + .08 * k:.1f}" width="{.24 * k:.1f}" height="{.34 * k:.1f}" fill="#fff0c0"/>'
+              f'<circle cx="{lx:.1f}" cy="{ly + .25 * k:.1f}" r="{5 * k * lamp:.1f}" fill="url(#lg)"/>')
+        g = Cm.p(X, 0, Z - 1)
+        o += f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{4 * k * lamp:.1f}" ry="{.9 * k * lamp:.1f}" fill="#ffd98a" opacity=".16"/>'
+    return o
+
+
+def truck(Cm, X, Z, night=True, lights=1.0):
+    """Грузовик боком (кабина справа): кузов с тентом, откинутый задний борт, фары, колёсные арки, отражения."""
+    k = Cm.k(Z); x, y = Cm.p(X, 0, Z)
+    body = "#566270" if night else "#7f8b84"; dark = "#262b33"; lt = mix(body, "#ffffff", .2)
+    o = f'<ellipse cx="{x:.1f}" cy="{y + .05 * k:.1f}" rx="{3.9 * k:.1f}" ry="{.32 * k:.1f}" fill="#000" opacity=".4"/>'
+    # кузов с тентом
+    o += f'<rect x="{x - 3.5 * k:.1f}" y="{y - 1.0 * k:.1f}" width="{4.8 * k:.1f}" height="{.35 * k:.1f}" fill="{body}"/>'
+    o += f'<path d="M{x - 3.5 * k:.1f} {y - 1.0 * k:.1f} L{x - 3.5 * k:.1f} {y - 2.7 * k:.1f} Q{x - 1.1 * k:.1f} {y - 3.0 * k:.1f} {x + 1.3 * k:.1f} {y - 2.7 * k:.1f} L{x + 1.3 * k:.1f} {y - 1.0 * k:.1f} Z" fill="#6e6a5a" />'
+    for j in range(5):
+        xx = x - 3.2 * k + j * 1.1 * k
+        o += f'<line x1="{xx:.1f}" y1="{y - 1.0 * k:.1f}" x2="{xx:.1f}" y2="{y - 2.78 * k:.1f}" stroke="#55523f" stroke-width="{max(1, .05 * k):.1f}"/>'
+    o += f'<path d="M{x - 3.5 * k:.1f} {y - 2.7 * k:.1f} Q{x - 1.1 * k:.1f} {y - 3.0 * k:.1f} {x + 1.3 * k:.1f} {y - 2.7 * k:.1f} L{x + 1.3 * k:.1f} {y - 2.5 * k:.1f} Q{x - 1.1 * k:.1f} {y - 2.8 * k:.1f} {x - 3.5 * k:.1f} {y - 2.5 * k:.1f} Z" fill="#7d7966"/>'
+    # кабина
+    o += (f'<path d="M{x + 1.4 * k:.1f} {y - .65 * k:.1f} L{x + 1.4 * k:.1f} {y - 2.45 * k:.1f} Q{x + 1.4 * k:.1f} {y - 2.55 * k:.1f} {x + 1.55 * k:.1f} {y - 2.55 * k:.1f} '
+          f'L{x + 2.55 * k:.1f} {y - 2.55 * k:.1f} L{x + 3.35 * k:.1f} {y - 1.45 * k:.1f} L{x + 3.45 * k:.1f} {y - .65 * k:.1f} Z" fill="{body}"/>')
+    o += f'<path d="M{x + 1.6 * k:.1f} {y - 1.5 * k:.1f} L{x + 1.6 * k:.1f} {y - 2.35 * k:.1f} L{x + 2.45 * k:.1f} {y - 2.35 * k:.1f} L{x + 3.0 * k:.1f} {y - 1.5 * k:.1f} Z" fill="#8ea2b6" opacity=".55"/>'
+    o += f'<path d="M{x + 1.7 * k:.1f} {y - 2.25 * k:.1f} L{x + 2.1 * k:.1f} {y - 2.25 * k:.1f} L{x + 1.7 * k:.1f} {y - 1.7 * k:.1f} Z" fill="#ffffff" opacity=".25"/>'
+    o += f'<line x1="{x + 2.4 * k:.1f}" y1="{y - 1.45 * k:.1f}" x2="{x + 2.4 * k:.1f}" y2="{y - .75 * k:.1f}" stroke="{dark}" stroke-width="{max(1, .04 * k):.1f}"/>'
+    o += f'<rect x="{x + 2.5 * k:.1f}" y="{y - 1.3 * k:.1f}" width="{.25 * k:.1f}" height="{.06 * k:.1f}" fill="{dark}"/>'
+    o += f'<rect x="{x - 3.6 * k:.1f}" y="{y - .72 * k:.1f}" width="{7.15 * k:.1f}" height="{.2 * k:.1f}" fill="{dark}"/>'
+    o += f'<rect x="{x - 3.6 * k:.1f}" y="{y - 1.0 * k:.1f}" width="{.12 * k:.1f}" height="{.25 * k:.1f}" fill="#c83a32"/>'
+    if lights > 0:
+        hx_, hy_ = x + 3.42 * k, y - .95 * k
+        o += (f'<defs><linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff2c4" stop-opacity=".5"/><stop offset="1" stop-color="#fff2c4" stop-opacity="0"/></linearGradient></defs>'
+              f'<path d="M{hx_:.1f} {hy_ - .08 * k:.1f} L{hx_ + 7 * k:.1f} {hy_ - .9 * k:.1f} L{hx_ + 7 * k:.1f} {hy_ + 1.2 * k:.1f} L{hx_:.1f} {hy_ + .08 * k:.1f} Z" fill="url(#hl)" opacity="{lights:.2f}"/>'
+              f'<circle cx="{hx_:.1f}" cy="{hy_:.1f}" r="{.12 * k:.1f}" fill="#fff6d8"/>')
+    for wx in (-2.6, -1.6, 2.4):
+        o += f'<path d="M{x + (wx - .55) * k:.1f} {y - .55 * k:.1f} A{.55 * k:.1f} {.55 * k:.1f} 0 0 1 {x + (wx + .55) * k:.1f} {y - .55 * k:.1f} Z" fill="{dark}"/>'
+        o += f'<circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.44 * k:.1f}" fill="#16191e"/><circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.22 * k:.1f}" fill="#4e5560"/><circle cx="{x + wx * k:.1f}" cy="{y - .44 * k:.1f}" r="{.07 * k:.1f}" fill="#8a929c"/>'
+    o += f'<line x1="{x - 3.5 * k:.1f}" y1="{y - 1.02 * k:.1f}" x2="{x + 1.3 * k:.1f}" y2="{y - 1.02 * k:.1f}" stroke="{lt}" stroke-width="{max(1, .03 * k):.1f}"/>'
+    return o
+
+
+def fog(hy, col, a=.25, n=4, seed=6):
+    r = random.Random(seed); o = ""
+    for j in range(n):
+        y = hy + j * 70 + r.uniform(-20, 20)
+        o += f'<ellipse cx="{r.uniform(200, 900):.0f}" cy="{y:.0f}" rx="{r.uniform(500, 900):.0f}" ry="{r.uniform(30, 60):.0f}" fill="{col}" opacity="{a:.2f}" filter="url(#soft)"/>'
+    return f'<defs><filter id="soft"><feGaussianBlur stdDeviation="14"/></filter></defs>' + o
+
+
+# ---------------------------------------------------------------- интерьеры
+def room(Cm, W, D, H, wall, floor, ceil, win_left=0, light=0.0, seed=7, back_win=0):
+    """Комната: задняя стена, боковые стены, пол из досок (сходятся в точку), потолок с балками, окна на левой стене
+    и солнечные пятна от них на полу."""
+    x0, x1, z0, z1 = -W / 2, W / 2, 1.0, D
+    wl = mix(wall, "#000000", .06); wr = mix(wall, "#000000", .12)
+    o = poly(Cm, [(x0, 0, z1), (x1, 0, z1), (x1, H, z1), (x0, H, z1)], wall)
+    o += poly(Cm, [(x0, 0, z0), (x0, 0, z1), (x0, H, z1), (x0, H, z0)], wl)
+    o += poly(Cm, [(x1, 0, z0), (x1, 0, z1), (x1, H, z1), (x1, H, z0)], wr)
+    o += poly(Cm, [(x0, H, z0), (x1, H, z0), (x1, H, z1), (x0, H, z1)], ceil)
+    for j in range(1, 6):
+        zz = z0 + (z1 - z0) * j / 6
+        o += poly(Cm, [(x0, H, zz), (x1, H, zz), (x1, H - .18, zz), (x0, H - .18, zz)], mix(ceil, "#6a5040", .35))
+    o += poly(Cm, [(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1)], floor)
+    r = random.Random(seed)
+    nb = int(W / .25)
+    for j in range(nb + 1):
+        xx = x0 + j * W / nb
+        o += line(Cm, (xx, 0, z0), (xx, 0, z1), mix(floor, "#000000", .14), 1.2)
+    for j in range(int(D)):
+        for q in range(nb):
+            if r.random() < .25:
+                xx = x0 + q * W / nb; zz = z0 + j + r.random()
+                o += line(Cm, (xx, 0, zz), (xx + W / nb, 0, zz), mix(floor, "#000000", .12), 1)
+    # плинтусы
+    for a, b in (((x0, 0, z1), (x1, 0, z1)), ((x0, 0, z0), (x0, 0, z1)), ((x1, 0, z0), (x1, 0, z1))):
+        o += line(Cm, a, b, mix(wall, "#6a5040", .45), 4)
+    o += poly(Cm, [(x0, 0, z1), (x1, 0, z1), (x1, 1.0, z1), (x0, 1.0, z1)], mix(wall, "#c8b090", .35))   # панель
+    o += poly(Cm, [(x0, 0, z0), (x0, 0, z1), (x0, 1.0, z1), (x0, 1.0, z0)], mix(wl, "#c8b090", .35))
+    o += poly(Cm, [(x1, 0, z0), (x1, 0, z1), (x1, 1.0, z1), (x1, 1.0, z0)], mix(wr, "#c8b090", .35))
+    for j in range(win_left):
+        za = z0 + 1.5 + j * (D - 3) / max(1, win_left - .5); zb = za + 1.3
+        o += poly(Cm, [(x0, 1.2, za), (x0, 1.2, zb), (x0, 3.0, zb), (x0, 3.0, za)], "#fbf3dc")
+        o += poly(Cm, [(x0, 1.25, za + .08), (x0, 1.25, zb - .08), (x0, 2.95, zb - .08), (x0, 2.95, za + .08)], mix("#cfe2ee", "#fff4d0", .5))
+        o += line(Cm, (x0, 2.1, za), (x0, 2.1, zb), "#fbf3dc", 3) + line(Cm, (x0, 1.2, (za + zb) / 2), (x0, 3.0, (za + zb) / 2), "#fbf3dc", 3)
+        if light > 0:   # луч и пятно света на полу
+            o += poly(Cm, [(x0, 3.0, za), (x0, 3.0, zb), (x0 + 3.2, 0, zb + 1.2), (x0 + 3.2, 0, za + 1.2), (x0, 1.2, za)], "#fff2c8", f'opacity="{.16 * light:.2f}"')
+            o += poly(Cm, [(x0 + 1.0, 0, za + .4), (x0 + 1.0, 0, zb + .4), (x0 + 3.2, 0, zb + 1.2), (x0 + 3.2, 0, za + 1.2)], "#fff2c8", f'opacity="{.3 * light:.2f}"')
+    for j in range(back_win):
+        xx = x0 + (j + 1) * W / (back_win + 1)
+        o += window_front(Cm, xx - .6, xx + .6, 1.3, 3.0, z1 - .01, {"shutter": "#8aa09a"}, lit=.0, shutters=False)
+    return o
+
+
+def desk(Cm, X, Z, wood="#b48c62", paper=True):
+    o = box(Cm, X - .6, X + .6, .7, .76, Z - .35, Z + .35, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
+    for dx in (-.55, .5):
+        for dz in (-.3, .25):
+            o += box(Cm, X + dx, X + dx + .05, 0, .7, Z + dz, Z + dz + .05, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
+    if paper:
+        o += poly(Cm, [(X - .2, .761, Z - .2), (X + .15, .761, Z - .22), (X + .18, .761, Z + .12), (X - .17, .761, Z + .14)], "#fbf8f0")
+        for j in range(4):
+            zz = Z - .15 + j * .07
+            o += line(Cm, (X - .14, .762, zz), (X + .1, .762, zz), "#9a9aa8", .8)
+    return o
+
+
+def chair(Cm, X, Z, wood="#a87e56", back_far=True):
+    o = box(Cm, X - .22, X + .22, .42, .46, Z - .22, Z + .22, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
+    for dx in (-.2, .16):
+        for dz in (-.2, .16):
+            o += box(Cm, X + dx, X + dx + .04, 0, .42, Z + dz, Z + dz + .04, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
+    zb = Z + .2 if back_far else Z - .22
+    o += box(Cm, X - .22, X + .22, .46, 1.0, zb, zb + .04, wood, mix(wood, "#000000", .2), wood)
+    return o
+
+
+def blackboard(Cm, X, Z, W=3.0, Y=1.2, H=1.3, text=""):
+    o = poly(Cm, [(X - W / 2 - .08, Y - .08, Z), (X + W / 2 + .08, Y - .08, Z), (X + W / 2 + .08, Y + H + .08, Z), (X - W / 2 - .08, Y + H + .08, Z)], "#a07850")
+    o += poly(Cm, [(X - W / 2, Y, Z), (X + W / 2, Y, Z), (X + W / 2, Y + H, Z), (X - W / 2, Y + H, Z)], "#4e6656")
+    for j in range(3):
+        y = Y + H * (.75 - j * .22)
+        o += line(Cm, (X - W / 2 + .3, y, Z - .01), (X - W / 2 + .3 + W * (.6 - j * .12), y, Z - .01), "#dfe8dc", 1.6, 'opacity=".55"')
+    return o
+
+
+def shelf(Cm, X, Z, W=1.6, H=2.0, seed=8):
+    r = random.Random(seed); wood = "#a07a52"
+    o = box(Cm, X - W / 2, X + W / 2, 0, H, Z, Z + .35, mix(wood, "#000000", .3), mix(wood, "#000000", .2), wood)
+    for j in range(4):
+        y = .2 + j * H / 4.2
+        o += poly(Cm, [(X - W / 2 + .05, y, Z - .01), (X + W / 2 - .05, y, Z - .01), (X + W / 2 - .05, y + .04, Z - .01), (X - W / 2 + .05, y + .04, Z - .01)], wood)
+        xx = X - W / 2 + .1
+        while xx < X + W / 2 - .15:
+            w = r.uniform(.05, .1); h = r.uniform(.25, .38)
+            o += poly(Cm, [(xx, y + .04, Z - .02), (xx + w, y + .04, Z - .02), (xx + w, y + .04 + h, Z - .02), (xx, y + .04 + h, Z - .02)], r.choice(["#b5534a", "#5a7a9a", "#d8b060", "#6a8a5a", "#8a6a9a", "#e6dcc8"]))
+            xx += w + .01
+    return o
