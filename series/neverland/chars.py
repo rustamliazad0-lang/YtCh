@@ -138,8 +138,11 @@ def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky, wave=.3):
         elif spiky:
             side = max(-1.0, min(1.0, (am - 90) / 70))      # -1 правый бок, +1 левый бок, 0 макушка
             ta = am + side * abs(step) * droop / 60          # кончик смещён вниз по контуру
+            ta = max(-6.0, min(186.0, ta)) if a0 > a1 else ta   # ниже висков кончики не торчат в стороны
             a_ = amp * (.75 + .25 * abs(side))
-            tip = _ell(cx, cy, rx + a_, ry + a_, ta)
+            low = max(0.0, -math.sin(math.radians(ta))) if a0 > a1 else 0.0
+            a_ *= 1 - min(1.0, low * 3)
+            tip = _ell(cx, cy, rx + a_ - low * 14, ry + a_, ta)
             lead = 1 if (ta - am) * (1 if step > 0 else -1) > 0 else -1
             o += _q(prev, tip, -a_ * wave * lead) + _q(tip, nxt, -a_ * wave * .4 * lead)
         else:
@@ -177,20 +180,20 @@ HAIR = {
 
 def _front_path(H):
     R, top, sd = H["R"], H["top"], H["side"]; cx, cy = 0, -8
-    o = f"M{-R + 1} {sd}"
+    o = f"M{-R + 6} {sd}" if not H.get("bob") and not H.get("bun") else f"M{-R + 1} {sd}"
     if H.get("bob"):
         o += f"L{-R - 1} {sd - 20} "
     o += _rim(cx, cy, R, top - 8, 195 if not H.get("bob") else 180, -15 if not H.get("bob") else 0, H["n"], H["amp"], H["droop"], H["spiky"], H.get("wave", .3))
     if H.get("bob"):
         o += f"L{R + 1} {sd}"
     else:
-        o += f"L{R - 1} {sd}"
+        o += f"Q{R - 1} {sd - 8} {R - 6} {sd}" if not H.get("bun") else f"L{R - 1} {sd}"
     if H.get("bob"):        # прямые боковые занавески, прямая чёлка
         o += f"L{R - 11} {sd} L{R - 12} -8 " + _bangs(H["bangs"], H["notch"], 0) + f" L{-R + 12} -8 L{-R + 11} {sd} Z"
     elif H.get("bun"):      # пробор по центру, две гладкие пряди к вискам
         o += f"Q{R - 4} -6 {R - 9} -14 Q22 -36 0 -40 Q-22 -36 {-R + 9} -14 Q{-R + 4} -6 {-R + 1} {sd} Z"
     else:
-        o += f"Q{R - 7} {sd - 12} {R - 10} -14 " + _bangs(H["bangs"], H["notch"], H["bend"]) + f" Q{-R + 7} {sd - 12} {-R + 1} {sd} Z"
+        o += f"Q{R - 9} {sd - 12} {R - 11} -14 " + _bangs(H["bangs"], H["notch"], H["bend"]) + f" Q{-R + 9} {sd - 12} {-R + 6} {sd} Z"
     return o
 
 
@@ -248,7 +251,7 @@ def _three_path(H):
         o += " " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], H["bend"])
         o += " L-17 -14"
     # височная прядь перед ухом, потом волосы за ухом и затылок
-    o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-33 -8 -34 3 Q-30 20 -17 30 L-8 38 Q-14 35 -19 39 Q-22 33 -27 37 Q-30 31 -35 33 Q-37 27 -42 24 Q-48 12 {st[0]:.1f} {st[1]:.1f} Z"
+    o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-33 -8 -33 4 Q-29 19 -18 28 L-10 36 Q-16 33 -21 36 Q-24 30 -30 32 Q-33 26 -38 26 Q-43 16 {st[0]:.1f} {st[1]:.1f} Z"
     return o
 
 
