@@ -200,7 +200,7 @@ def f7_message():
     words = (("НЕ ИДИ", 560), ("ЗА МНОЙ", 780))
     rr = random.Random(9)
     for wtxt, y in words:
-        n = len(wtxt); x0 = 540 - n * 62
+        n = len(wtxt); x0 = 540 - (n - 1) * 62
         for i, ch in enumerate(wtxt):
             if ch == " ":
                 continue
@@ -209,7 +209,7 @@ def f7_message():
                 s += (f'<text x="{x + dx:.0f}" y="{yy + dy:.0f}" text-anchor="middle" font-family="Comic Sans MS, {R.FONT}" font-weight="400" font-size="{sz:.0f}" fill="none" stroke="{col}" '
                       f'stroke-width="{sw}" stroke-linecap="round" stroke-dasharray="{rr.uniform(40, 90):.0f} {rr.uniform(4, 10):.0f}" opacity="{op}" transform="rotate({a_:.1f} {x:.0f} {yy:.0f})">{ch}</text>')
     s += '<path d="M820 860 L940 960" stroke="#5a3a26" stroke-width="18" stroke-linecap="round"/>'   # брошенная палка
-    s += F2.footprint(380, 1080, 1.3, 20, boot=True, seed=11) + F2.footprint(560, 1300, 1.3, 26, boot=True, seed=12) + F2.footprint(700, 1560, 1.3, 30, boot=True, seed=13)
+    s += F2.footprint(380, 1080, 1.3, 20, boot=True, seed=11) + '<g transform="translate(560 1300) scale(-1 1) translate(-560 -1300)">' + F2.footprint(560, 1300, 1.3, -26, boot=True, seed=12) + '</g>' + F2.footprint(700, 1560, 1.3, 30, boot=True, seed=13)
     s += '<path d="M1080 1500 C900 1560 820 1700 860 1920 L1080 1920 Z" fill="#cfd8f0" opacity=".45"/>'   # следы уходят к воде, пена накрывает последний
     s += '<circle cx="200" cy="1900" r="700" fill="url(#fg7)"/>'
     s += hud("НОЧЬ 213") + caption("На песке написано палкой.", 1330, 68)

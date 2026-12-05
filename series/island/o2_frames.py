@@ -125,8 +125,8 @@ def footprint(x, y, s=1.0, rot=0.0, boot=False, seed=1):
     base, dark, light = "#c89474", "#7a4e46", "#f4d0a8"
     o = f'<g transform="translate({x} {y}) rotate({rot}) scale({s})">'
     if boot:
-        sole = ("M-52 -128 C-66 -96 -64 -40 -50 -6 C-40 18 -34 40 -36 64 L-38 104 C-38 136 -16 150 4 150 C26 150 44 136 44 104 L42 60 "
-                "C42 36 48 14 56 -10 C68 -46 66 -100 50 -132 C34 -164 -32 -166 -52 -128 Z")
+        sole = ("M-52 -128 C-66 -96 -60 -40 -42 -4 C-30 18 -30 40 -34 64 L-38 104 C-38 136 -16 150 4 150 C26 150 44 136 44 104 L42 60 "   # правая нога: подъём внутри (слева), носок скошен к большому пальцу
+                "C42 36 50 14 58 -10 C70 -46 62 -96 46 -122 C30 -150 -20 -180 -52 -128 Z")
         o += _dent(sole, f"fp{n}", base, dark, light)
         lug = lambda X, Y, w, h, a: f'<rect x="{X - w / 2:.0f}" y="{Y - h / 2:.0f}" width="{w}" height="{h}" rx="5" transform="rotate({a} {X} {Y})" fill="{dark}" opacity=".85"/><rect x="{X - w / 2 + 2:.0f}" y="{Y - h / 2 + 3:.0f}" width="{w - 4}" height="{h - 4}" rx="4" transform="rotate({a} {X} {Y})" fill="{base}" opacity=".55"/>'
         o += f'<g clip-path="url(#fp{n})">'
