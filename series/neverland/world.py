@@ -409,7 +409,7 @@ def gate(Cm, P, X, Z, opn=0.0, night=False, lamp=0.0):
     return o
 
 
-LAMP_Y = 9.6     # высота фонаря над воротами (для лучей и мотыльков)
+LAMP_Y = 9.6     # высота фонаря над старыми воротами
 
 
 def truck(Cm, X, Z, night=True, lights=1.0, flap=0.0):
@@ -553,4 +553,160 @@ def shelf(Cm, X, Z, W=1.6, H=2.0, seed=8):
             w = r.uniform(.05, .1); h = r.uniform(.25, .38)
             o += poly(Cm, [(xx, y + .04, Z - .02), (xx + w, y + .04, Z - .02), (xx + w, y + .04 + h, Z - .02), (xx, y + .04 + h, Z - .02)], r.choice(["#b5534a", "#5a7a9a", "#d8b060", "#6a8a5a", "#8a6a9a", "#e6dcc8"]))
             xx += w + .01
+    return o
+
+
+# ---------------------------------------------------------------- стена без верха и ворота-тоннель
+GATE = dict(R=2.5, Hs=4.0, D=7.0)          # полуширина арки, высота пят арки, глубина проёма (толщина стены)
+GATE_LAMP = (0.0, 5.9, 0.0)                 # фонарь под сводом у дальнего конца (Z добавляется: Z + D)
+
+
+def _arch_pts(R, Hs, n=14):
+    pts = [(-R, 0.0), (-R, Hs)]
+    for q in range(1, n):
+        a = math.pi - math.pi * q / n
+        pts.append((R * math.cos(a), Hs + R * math.sin(a)))
+    return pts + [(R, Hs), (R, 0.0)]
+
+
+def wall_gate(Cm, P, Z, night=False, opn=1.0, lamp=0.0, x0=-60, x1=60, H=80.0, seed=5, tunnel_dark=.85):
+    """Кирпичная стена такой высоты, что верха не видно, и в ней ворота: глубокий арочный проём (тоннель сквозь
+    толщу стены), внутри темно. Кованые створки распахиваются внутрь проёма (opn 0..1). Всё, что за стеной
+    (двор, грузовик), рисуется ДО этой функции и видно в дальнем конце тоннеля."""
+    R, Hs, D = GATE["R"], GATE["Hs"], GATE["D"]; k = Cm.k(Z)
+    col = "#9e5640" if not night else "#3a3140"; mort = "#c9b39a" if not night else "#4a4452"
+    inner = "#5a3428" if not night else "#191520"; dark = "#0b0a0e"
+    ap = _arch_pts(R, Hs)
+    near = [Cm.p(x, y, Z) for x, y in ap]; far = [Cm.p(x, y, Z + D) for x, y in ap]
+    o = ""
+    # внутренние стены и свод тоннеля: полосы между ближней и дальней аркой, вглубь темнее
+    nseg = 6
+    for j in range(nseg - 1, -1, -1):
+        za, zb = Z + D * j / nseg, Z + D * (j + 1) / nseg
+        A = [Cm.p(x, y, za) for x, y in ap]; B = [Cm.p(x, y, zb) for x, y in ap]
+        dk = tunnel_dark * (.35 + .65 * (j + 1) / nseg)
+        for q in range(len(ap) - 1):
+            mx = (ap[q][0] + ap[q + 1][0]) / 2; side = abs(mx) / R
+            c = mix(mix(inner, "#000000", .15 * side), dark, dk)
+            o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (A[q], A[q + 1], B[q + 1], B[q])) + f'" fill="{c}"/>'
+        o += '<polyline points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in A) + f'" fill="none" stroke="{mix(inner, dark, dk + .1)}" stroke-width="{max(1, .03 * Cm.k(za)):.1f}" opacity=".7"/>'
+    fl = [Cm.p(-R, 0, Z), Cm.p(R, 0, Z), Cm.p(R, 0, Z + D), Cm.p(-R, 0, Z + D)]   # пол проёма: брусчатка в тени
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in fl) + f'" fill="{mix("#3a3a40" if night else "#8a8070", dark, tunnel_dark * .7)}"/>'
+    for j in range(1, 9):
+        o += line(Cm, (-R, 0, Z + D * j / 9), (R, 0, Z + D * j / 9), mix("#000000", dark, .3), max(.6, .02 * Cm.k(Z + D * j / 9)), 'opacity=".4"')
+    # темнота в глубине: всё, что видно в дальнем конце, тонет в тени
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in far) + f'" fill="{dark}" opacity="{.5 * tunnel_dark:.2f}"/>'
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in near) + f'" fill="{dark}" opacity="{.18 * tunnel_dark:.2f}"/>'
+    if lamp > 0:   # фонарь под сводом у дальнего конца: тёплое пятно на своде и на полу
+        lx, ly = Cm.p(GATE_LAMP[0], GATE_LAMP[1], Z + D - .3); kk = Cm.k(Z + D - .3)
+        g = Cm.p(0, 0, Z + D - .6)
+        o += (f'<line x1="{lx:.1f}" y1="{ly - .35 * kk:.1f}" x2="{lx:.1f}" y2="{ly:.1f}" stroke="#0a0a0a" stroke-width="{max(1, .03 * kk):.1f}"/>'
+              f'<rect x="{lx - .13 * kk:.1f}" y="{ly:.1f}" width="{.26 * kk:.1f}" height="{.36 * kk:.1f}" rx="{.04 * kk:.1f}" fill="#141210"/>'
+              f'<rect x="{lx - .08 * kk:.1f}" y="{ly + .06 * kk:.1f}" width="{.16 * kk:.1f}" height="{.24 * kk:.1f}" fill="#fff0c0" opacity="{lamp:.2f}"/>'
+              f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{1.8 * kk:.1f}" ry="{.35 * kk:.1f}" fill="#ffd98a" opacity="{.18 * lamp:.2f}"/>'
+              f'<defs><radialGradient id="glamp"><stop offset="0" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>'
+              f'<circle cx="{lx:.1f}" cy="{ly + .2 * kk:.1f}" r="{2.0 * kk:.1f}" fill="url(#glamp)" opacity="{lamp:.2f}"/>')
+    # створки: кованые прутья под арку, распахнуты внутрь тоннеля
+    iron = "#2a2622" if not night else "#07080c"; ang = opn * 1.35
+    for sg in (-1, 1):
+        hx = sg * R
+        bars = []
+        for j in range(12):
+            tt = (j + .5) / 12; L = R * tt
+            xc = hx - sg * L                      # где прут стоит в закрытом положении
+            top = Hs + math.sqrt(max(0, R * R - xc * xc)) - .15
+            bx = hx - sg * L * math.cos(ang); bz = Z + .15 + L * math.sin(ang)
+            bars.append((bx, bz, top))
+        for bx, bz, top in bars:
+            o += line(Cm, (bx, .1, bz), (bx, top, bz), iron, max(1, .055 * Cm.k(bz)))
+            p = Cm.p(bx, top + .18, bz); q_ = Cm.p(bx, top, bz); kk = Cm.k(bz)
+            o += f'<path d="M{q_[0] - .06 * kk:.1f} {q_[1]:.1f} L{p[0]:.1f} {p[1]:.1f} L{q_[0] + .06 * kk:.1f} {q_[1]:.1f} Z" fill="{iron}"/>'
+        for yy in (.4, 1.8, 3.2):
+            ex = hx - sg * R * math.cos(ang); ez = Z + .15 + R * math.sin(ang)
+            o += line(Cm, (hx, yy, Z + .15), (ex, yy, ez), iron, max(1, .08 * Cm.k(Z)))
+    # лицевая стена с арочным вырезом (evenodd), кирпич узором в масштабе глубины Z
+    top_y = Cm.p(0, H, Z)[1]; bot = Cm.p(0, 0, Z)[1]
+    xa, xb = Cm.p(x0, 0, Z)[0], Cm.p(x1, 0, Z)[0]
+    hole = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in near) + " Z"
+    d = f"M{xa:.1f} {top_y:.1f} L{xb:.1f} {top_y:.1f} L{xb:.1f} {bot:.1f} L{xa:.1f} {bot:.1f} Z {hole}"
+    bw, bh = .55 * k, .25 * k; ox, oy = Cm.p(0, 0, Z); i = f"brk{seed}{int(Z * 10)}{int(k)}"
+    pat = (f'<defs><pattern id="{i}" patternUnits="userSpaceOnUse" x="{ox:.2f}" y="{oy:.2f}" width="{bw:.2f}" height="{2 * bh:.2f}">'
+           f'<rect width="{bw:.2f}" height="{2 * bh:.2f}" fill="{mort}"/>'
+           f'<rect x="{.03 * k:.2f}" y="{.025 * k:.2f}" width="{bw - .06 * k:.2f}" height="{bh - .05 * k:.2f}" fill="{col}"/>'
+           f'<rect x="{-bw / 2 + .03 * k:.2f}" y="{bh + .025 * k:.2f}" width="{bw - .06 * k:.2f}" height="{bh - .05 * k:.2f}" fill="{mix(col, "#000000", .08)}"/>'
+           f'<rect x="{bw / 2 + .03 * k:.2f}" y="{bh + .025 * k:.2f}" width="{bw - .06 * k:.2f}" height="{bh - .05 * k:.2f}" fill="{mix(col, "#ffffff", .05)}"/>'
+           f'</pattern><linearGradient id="{i}g" x1="0" y1="{bot - 12 * k:.0f}" x2="0" y2="{bot:.0f}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0"/>'
+           f'<stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>')
+    if bh > 2.2:
+        o += pat + f'<path d="{d}" fill="url(#{i})" fill-rule="evenodd"/>'
+    else:
+        o += f'<path d="{d}" fill="{mix(col, mort, .25)}" fill-rule="evenodd"/>'
+    r = random.Random(seed)   # пятна, потёки, кирпичи другого тона
+    for _ in range(40):
+        X = r.uniform(-14, 14); Y = r.uniform(0, 14)
+        if abs(X) < R + .6 and Y < Hs + R + .6:
+            continue
+        p = Cm.p(X, Y, Z - .01)
+        o += f'<rect x="{p[0]:.1f}" y="{p[1]:.1f}" width="{.52 * k:.1f}" height="{.22 * k:.1f}" fill="{mix(col, "#000000" if r.random() < .5 else "#ffffff", .18)}"/>'
+    o += f'<path d="{d}" fill="url(#{i}g)" fill-rule="evenodd"/>'
+    # обрамление арки: клинчатые камни и замок
+    for q in range(1, len(ap) - 2):
+        (xa_, ya_), (xb_, yb_) = ap[q], ap[q + 1]
+        if ya_ < Hs - .01 and yb_ < Hs - .01:
+            continue
+        f1, f2 = 1 + .55 / R, 1 + .55 / R
+        pa = Cm.p(xa_, ya_, Z - .02); pb = Cm.p(xb_, yb_, Z - .02)
+        qa = Cm.p(xa_ * f1, Hs + (ya_ - Hs) * f1, Z - .02); qb = Cm.p(xb_ * f2, Hs + (yb_ - Hs) * f2, Z - .02)
+        c = mix(mort, "#000000", .12 if q % 2 else .22)
+        o += f'<polygon points="{pa[0]:.1f},{pa[1]:.1f} {pb[0]:.1f},{pb[1]:.1f} {qb[0]:.1f},{qb[1]:.1f} {qa[0]:.1f},{qa[1]:.1f}" fill="{c}" stroke="{mix(mort, "#000000", .4)}" stroke-width="{max(.6, .02 * k):.1f}"/>'
+    o += '<polyline points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in near) + f'" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="{max(1, .06 * k):.1f}"/>'
+    return o
+
+
+def truck_rear(Cm, X, Z, night=True, flap=0.0, L=5.2):
+    """Армейский грузовик задом к камере: кузов под зелёным тентом полукругом (видно, как тент уходит вглубь),
+    задний борт, полог (flap: насколько приподнят, за ним темнота), фонари, сдвоенные колёса."""
+    body = "#3a4430" if night else "#56643f"; cv = "#45543a" if night else "#6e7f4e"; cv_d = mix(cv, "#000000", .35)
+    dark = "#16180f"; bed, Wd, Hs2, R2 = 1.15, 1.25, 2.15, 1.25
+    pr = [(-Wd, bed), (-Wd, Hs2)] + [(Wd * math.cos(math.pi - math.pi * q / 12), Hs2 + R2 * math.sin(math.pi - math.pi * q / 12)) for q in range(1, 12)] + [(Wd, Hs2), (Wd, bed)]
+    o = ""
+    g = Cm.p(X, 0, Z + L / 2); kk = Cm.k(Z + L / 2)
+    o += f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{1.9 * kk:.1f}" ry="{.5 * kk:.1f}" fill="#000" opacity=".4"/>'
+    for wx in (-.9, .9):   # дальние колёса
+        a = Cm.p(X + wx - .3, .95, Z + L - 1.2); b = Cm.p(X + wx + .3, 0, Z + L - 1.2)
+        o += f'<rect x="{a[0]:.1f}" y="{a[1]:.1f}" width="{b[0] - a[0]:.1f}" height="{b[1] - a[1]:.1f}" rx="{.1 * Cm.k(Z + L):.1f}" fill="#0e0f10"/>'
+    cab = [Cm.p(X - 1.15, .7, Z + L), Cm.p(X + 1.15, .7, Z + L), Cm.p(X + 1.15, 2.5, Z + L), Cm.p(X - 1.15, 2.5, Z + L)]
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in cab) + f'" fill="{mix(body, "#000000", .3)}"/>'
+    A = [Cm.p(X + x, y, Z) for x, y in pr]; B = [Cm.p(X + x, y, Z + L) for x, y in pr]
+    for q in range(len(pr) - 1):    # боковины и верх тента, уходящие вглубь
+        mx = (pr[q][0] + pr[q + 1][0]) / 2; my = (pr[q][1] + pr[q + 1][1]) / 2
+        lit = .5 + .5 * ((my - Hs2) / R2 if my > Hs2 else 0) - .25 * (mx / Wd)
+        c = mix(cv_d, mix(cv, "#e8f0d0", .15), max(0, min(1, lit)))
+        o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (A[q], A[q + 1], B[q + 1], B[q])) + f'" fill="{c}"/>'
+    for j in range(1, 5):           # дуги каркаса проступают сквозь тент
+        Cz = [Cm.p(X + x, y, Z + L * j / 5) for x, y in pr]
+        o += '<polyline points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in Cz) + f'" fill="none" stroke="{cv_d}" stroke-width="{max(1, .05 * Cm.k(Z + L * j / 5)):.1f}" opacity=".55"/>'
+    k = Cm.k(Z)
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in A) + f'" fill="{cv}"/>'   # задний торец тента
+    o += '<polyline points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in A) + f'" fill="none" stroke="{cv_d}" stroke-width="{max(1, .06 * k):.1f}"/>'
+    if flap > 0:   # полог приподнят снизу: за ним чёрная пустота кузова
+        hgt = (Hs2 - bed + R2 * .2) * flap
+        o_ = [Cm.p(X - Wd + .08, bed + .02, Z - .01), Cm.p(X + Wd - .08, bed + .02, Z - .01), Cm.p(X + Wd - .08, bed + hgt, Z - .01), Cm.p(X, bed + hgt * 1.12, Z - .01), Cm.p(X - Wd + .08, bed + hgt, Z - .01)]
+        o += f'<path d="M{o_[0][0]:.1f} {o_[0][1]:.1f} L{o_[1][0]:.1f} {o_[1][1]:.1f} L{o_[2][0]:.1f} {o_[2][1]:.1f} Q{o_[3][0]:.1f} {o_[3][1]:.1f} {o_[4][0]:.1f} {o_[4][1]:.1f} Z" fill="#050605"/>'
+        rl = Cm.p(X - Wd + .05, bed + hgt, Z - .02); rr_ = Cm.p(X + Wd - .05, bed + hgt, Z - .02)
+        o += f'<line x1="{rl[0]:.1f}" y1="{rl[1]:.1f}" x2="{rr_[0]:.1f}" y2="{rr_[1]:.1f}" stroke="{cv_d}" stroke-width="{.14 * k:.1f}" stroke-linecap="round"/>'   # скатка полога
+    for j in range(5):              # шнуровка полога
+        p = Cm.p(X - Wd + .15, bed + .35 + j * .35, Z - .02); q_ = Cm.p(X + Wd - .15, bed + .35 + j * .35, Z - .02)
+        o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{max(1, .03 * k):.1f}" fill="{dark}"/><circle cx="{q_[0]:.1f}" cy="{q_[1]:.1f}" r="{max(1, .03 * k):.1f}" fill="{dark}"/>'
+    tg = [Cm.p(X - Wd - .05, bed + .05, Z - .02), Cm.p(X + Wd + .05, bed + .05, Z - .02), Cm.p(X + Wd + .05, .62, Z - .02), Cm.p(X - Wd - .05, .62, Z - .02)]
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in tg) + f'" fill="{body}" stroke="{dark}" stroke-width="{max(1, .02 * k):.1f}"/>'   # задний борт
+    for j in range(1, 4):
+        o += line(Cm, (X - Wd, .62 + j * .13, Z - .03), (X + Wd, .62 + j * .13, Z - .03), mix(body, "#000000", .35), max(1, .015 * k))
+    bp = [Cm.p(X - Wd - .1, .62, Z - .05), Cm.p(X + Wd + .1, .62, Z - .05), Cm.p(X + Wd + .1, .48, Z - .05), Cm.p(X - Wd - .1, .48, Z - .05)]
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in bp) + f'" fill="{dark}"/>'
+    for sg in (-1, 1):
+        lp = Cm.p(X + sg * (Wd - .12), .55, Z - .06)
+        o += f'<rect x="{lp[0] - .09 * k:.1f}" y="{lp[1] - .05 * k:.1f}" width="{.18 * k:.1f}" height="{.1 * k:.1f}" fill="#b02a26"/>'
+        a = Cm.p(X + sg * .9 - .32, .5, Z + .4); b = Cm.p(X + sg * .9 + .32, 0, Z + .4)
+        o += f'<rect x="{a[0]:.1f}" y="{a[1]:.1f}" width="{b[0] - a[0]:.1f}" height="{b[1] - a[1]:.1f}" rx="{.08 * k:.1f}" fill="#0c0d0e"/>'
     return o
