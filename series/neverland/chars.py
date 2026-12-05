@@ -86,8 +86,9 @@ def head(c, view, emo="спокойствие"):
         o += f'<rect x="-11" y="18" width="22" height="26" rx="8" fill="{sk}" stroke="{skol}" stroke-width="1.2"/>'   # шея сзади, голова целиком под волосами
     # черты лица
     ey = 6; ec = mixc(c["eye"], "#1a1416", .45); r1 = 3.0 * es; r2 = 2.5 * es
-    def eye(x, r):
-        return f'<circle cx="{x}" cy="{ey}" r="{r:.1f}" fill="{ec}"/>'
+    def eye(x, r):   # вытянутый овал с бликом, как в образце
+        return (f'<ellipse cx="{x}" cy="{ey}" rx="{r * .85:.1f}" ry="{r * 1.3:.1f}" fill="{ec}"/>'
+                f'<circle cx="{x + r * .3:.1f}" cy="{ey - r * .5:.1f}" r="{r * .32:.1f}" fill="#ffffff" opacity=".9"/>')
     def brow(x, a, w=11):
         return f'<path d="M{x - w / 2:.1f} {ey - 10 - lift} L{x + w / 2:.1f} {ey - 10 - lift}" stroke="{mixc(hc, sk, .35) if hc != "#f3efe7" else "#ddd2c2"}" stroke-width="1.7" stroke-linecap="round" transform="rotate({a:.1f} {x} {ey - 10 - lift})"/>'
     if view == "front":
@@ -139,7 +140,7 @@ def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky, wave=.3):
             side = max(-1.0, min(1.0, (am - 90) / 70))      # -1 правый бок, +1 левый бок, 0 макушка
             ta = am + side * abs(step) * droop / 60          # кончик смещён вниз по контуру
             ta = max(-6.0, min(186.0, ta)) if a0 > a1 else ta   # ниже висков кончики не торчат в стороны
-            a_ = amp * (.75 + .25 * abs(side))
+            a_ = amp * (.75 + .25 * abs(side)) if droop >= 0 else amp * (.15 + .85 * abs(side) ** 1.5)   # новый стиль: макушка гладкая, завитки на боках
             low = max(0.0, -math.sin(math.radians(ta))) if a0 > a1 else 0.0
             a_ *= 1 - min(1.0, low * 3)
             tip = _ell(cx, cy, rx + a_ - low * 14, ry + a_, ta)
@@ -149,6 +150,14 @@ def _rim(cx, cy, rx, ry, a0, a1, n, amp, droop, spiky, wave=.3):
             mid = _ell(cx, cy, rx / math.cos(h) + amp * 1.4, ry / math.cos(h) + amp * 1.4, am)
             o += f"Q{mid[0]:.1f} {mid[1]:.1f} {nxt[0]:.1f} {nxt[1]:.1f}"
         prev = nxt
+    return o
+
+
+def _fringe(pts, bend=2.5):
+    """Чёлка как в образце: крупные пряди от пробора, между ними треугольники лба. pts слева направо, обход справа налево."""
+    o = ""; rp = list(reversed(pts))
+    for k in range(1, len(rp)):
+        o += " " + _q(rp[k - 1], rp[k], bend if rp[k][1] > rp[k - 1][1] else -bend)
     return o
 
 
@@ -166,9 +175,9 @@ def _bangs(pts, notch, bend):
 
 HAIR = {
     # R, верх, бок до y, пучков, высота пучка, свисание, острые?, зубцы чёлки, высота выемок
-    "Эмма": dict(R=42, top=50, side=14, n=9, amp=10, droop=45, spiky=True, wave=.55, bangs=[(-29, -8), (-16, -2), (-3, -7), (10, -3), (24, -8)], notch=-25, bend=-4, ahoge=True),
-    "Норман": dict(R=38, top=47, side=10, n=9, amp=5, droop=40, spiky=True, bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
-    "Рэй": dict(R=41, top=49, side=8, n=9, amp=9, droop=55, spiky=True, bangs=[(-28, -7), (-16, -1), (-4, -5), (9, -9), (23, -12)], notch=-26, bend=-3),
+    "Эмма": dict(R=43, top=50, side=4, n=11, amp=8, droop=-30, spiky=True, wave=.8, fringe=[(-31, 0), (-19, 3), (-7, -24), (3, 7), (14, -8), (24, 5), (31, 0)], bangs=[(-29, -8), (-16, -2), (-3, -7), (10, -3), (24, -8)], notch=-25, bend=-4, ahoge=True),
+    "Норман": dict(R=39, top=47, side=2, n=8, amp=6, droop=-25, spiky=True, wave=.6, fringe=[(-31, -2), (-24, 4), (10, -25), (21, 2), (31, -2)], bangs=[(-27, -10), (-15, -2), (-2, -6), (12, -10), (25, -14)], notch=-26, bend=-3),
+    "Рэй": dict(R=42, top=50, side=4, n=8, amp=8, droop=-20, spiky=True, wave=.6, fringe=[(-31, -2), (-13, 2), (-3, -28), (5, 12), (13, -10), (24, 5), (31, -2)], bangs=[(-28, -7), (-16, -1), (-4, -5), (9, -9), (23, -12)], notch=-26, bend=-3),
     "Дон": dict(R=41, top=48, side=4, n=8, amp=9, droop=45, spiky=True, bangs=[(-24, -14), (-10, -12), (4, -15), (18, -13), (28, -17)], notch=-28, bend=-2),
     "Конни": dict(R=42, top=49, side=22, n=9, amp=3, droop=0, spiky=False, bangs=[(-27, -10), (-13, -7), (0, -10), (13, -7), (27, -10)], notch=-21, bend=-1),
     "Фил": dict(R=41, top=48, side=8, n=9, amp=10, droop=50, spiky=True, bangs=[(-27, -8), (-14, -2), (0, -7), (13, -4), (26, -10)], notch=-25, bend=-3),
@@ -192,6 +201,9 @@ def _front_path(H):
         o += f"L{R - 11} {sd} L{R - 12} -8 " + _bangs(H["bangs"], H["notch"], 0) + f" L{-R + 12} -8 L{-R + 11} {sd} Z"
     elif H.get("bun"):      # пробор по центру, две гладкие пряди к вискам
         o += f"Q{R - 4} -6 {R - 9} -14 Q22 -36 0 -40 Q-22 -36 {-R + 9} -14 Q{-R + 4} -6 {-R + 1} {sd} Z"
+    elif H.get("fringe"):
+        fr = H["fringe"]
+        o += f" Q{R - 9} {sd - 4} {fr[-1][0]} {fr[-1][1]}" + _fringe(fr) + f" Q{-R + 9} {sd - 4} {-R + 6} {sd} Z"
     else:
         o += f"Q{R - 9} {sd - 12} {R - 11} -14 " + _bangs(H["bangs"], H["notch"], H["bend"]) + f" Q{-R + 9} {sd - 12} {-R + 6} {sd} Z"
     return o
@@ -248,8 +260,12 @@ def _three_path(H):
     if H.get("bun"):
         o += " Q26 -34 8 -41 Q-8 -34 -17 -14"
     else:
-        o += " " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], H["bend"])
-        o += " L-17 -14"
+        if H.get("fringe"):
+            fr = [(bx(x), y) for x, y in H["fringe"]]
+            o += f" L{fr[-1][0]:.1f} {fr[-1][1]:.1f}" + _fringe(fr) + " L-17 -6"
+        else:
+            o += " " + _bangs([(bx(x), y) for x, y in H["bangs"]], H["notch"], H["bend"])
+            o += " L-17 -14"
     # височная прядь перед ухом, потом волосы за ухом и затылок
     o += f" Q-19 -2 -20 {sd * .5 + 6:.1f} Q-23 -2 -25 -6 Q-33 -8 -33 4 Q-29 19 -18 28 L-10 36 Q-16 33 -21 36 Q-24 30 -30 32 Q-33 26 -38 26 Q-43 16 {st[0]:.1f} {st[1]:.1f} Z"
     return o
@@ -287,7 +303,9 @@ def hair_layer(c, view, back):
             o += "".join(f'<path d="M{x - r * .5:.1f} {y - r * .2:.1f} q{r * .5:.1f} {-r * .5:.1f} {r:.1f} 0" stroke="{hl}" stroke-width="2" fill="none" opacity=".5"/>' for x, y, r in pts[::2])
         return o
     tf = ""
-    st = f'fill="{hc}" stroke="{hol}" stroke-width="1.8" stroke-linejoin="round"'
+    if H.get("fringe"):
+        hol = mixc(hc, "#000000", .13)
+    st = f'fill="{hc}" stroke="{hol}" stroke-width="{1.3 if H.get("fringe") else 1.8}" stroke-linejoin="round"'
     o = ""
     if back:   # тень волос позади лица: даёт объём, видна между прядями и под бобом
         if view == "front":
@@ -307,7 +325,7 @@ def hair_layer(c, view, back):
         d = _front_path(H)
     o += f'<path d="{d}" {st} transform="{tf}"/>'
     # тонкие линии прядей от макушки к выемкам чёлки
-    if view in ("front", "three") and H.get("bangs") and not H.get("bob"):
+    if view in ("front", "three") and H.get("bangs") and not H.get("bob") and not H.get("fringe"):
         bs = H["bangs"]
         for k in range(len(bs) - 1):
             nx_ = (bs[k][0] + bs[k + 1][0]) / 2
@@ -317,7 +335,7 @@ def hair_layer(c, view, back):
     # мягкий блик
     if view != "back":
         hd = {"front": "M-26 -36 Q0 -48 26 -36", "three": "M-22 -36 Q2 -48 28 -36", "side": "M-30 -30 Q-8 -48 18 -40"}[view]
-        o += f'<path d="{hd}" stroke="{hl}" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".5" transform="{tf}"/>'
+        o += f'<path d="{hd}" stroke="{hl}" stroke-width="4.5" fill="none" stroke-linecap="round" opacity="{.22 if H.get("fringe") else .5}" transform="{tf}"/>'
     if H.get("ahoge"):
         ax = {"front": 2, "three": 6, "side": 0, "back": 0}[view]
         cd = f"M{ax} -48 C{ax - 2} -62 {ax + 12} -70 {ax + 18} -60 C{ax + 22} -52 {ax + 10} -50 {ax + 11} -57"
