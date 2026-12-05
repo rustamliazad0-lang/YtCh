@@ -209,7 +209,17 @@ def f7_message():
                 s += (f'<text x="{x + dx:.0f}" y="{yy + dy:.0f}" text-anchor="middle" font-family="Comic Sans MS, {R.FONT}" font-weight="400" font-size="{sz:.0f}" fill="none" stroke="{col}" '
                       f'stroke-width="{sw}" stroke-linecap="round" stroke-dasharray="{rr.uniform(40, 90):.0f} {rr.uniform(4, 10):.0f}" opacity="{op}" transform="rotate({a_:.1f} {x:.0f} {yy:.0f})">{ch}</text>')
     s += '<path d="M820 860 L940 960" stroke="#5a3a26" stroke-width="18" stroke-linecap="round"/>'   # брошенная палка
-    s += F2.footprint(380, 1080, 1.3, 20, boot=True, seed=11) + '<g transform="translate(560 1300) scale(-1 1) translate(-560 -1300)">' + F2.footprint(560, 1300, 1.3, -26, boot=True, seed=12) + '</g>' + F2.footprint(700, 1560, 1.3, 30, boot=True, seed=13)
+    # цепочка следов к воде: шаг за шагом, левый и правый попеременно по обе стороны линии ходьбы, носки вперёд
+    (ax, ay), (bx, by) = (430, 960), (640, 1900)
+    L_ = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L_, (by - ay) / L_; lx, ly = uy, -ux   # левая сторона идущего
+    ang = math.degrees(math.atan2(ux, -uy))
+    for i in range(4):
+        left = i % 2 == 0; off = 75 if left else -75; d_ = 110 + i * 270
+        x, y = ax + ux * d_ + lx * off, ay + uy * d_ + ly * off
+        if left:   # левая нога: зеркало правой подошвы
+            s += f'<g transform="translate({x:.0f} {y:.0f}) scale(-1 1) translate({-x:.0f} {-y:.0f})">' + F2.footprint(round(x), round(y), .8, -(ang - 8), boot=True, seed=11 + i) + '</g>'
+        else:
+            s += F2.footprint(round(x), round(y), .8, ang + 8, boot=True, seed=11 + i)
     s += '<path d="M1080 1500 C900 1560 820 1700 860 1920 L1080 1920 Z" fill="#cfd8f0" opacity=".45"/>'   # следы уходят к воде, пена накрывает последний
     s += '<circle cx="200" cy="1900" r="700" fill="url(#fg7)"/>'
     s += hud("НОЧЬ 213") + caption("На песке написано палкой.", 1330, 68)
