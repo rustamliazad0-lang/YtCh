@@ -238,6 +238,8 @@ def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11, flap=0.0):
     o = W.sky(P, Cm.vy, seed, clouds=not night, stars=night)
     o += W.far_forest(Cm, P, 60, 14, seed + 1) + W.ground(Cm, P, Cm.vy, seed + 2, tufts=180, flowers=0 if night else 30)
     o += W.forest_band(Cm, P, 30, 12, seed + 3, step=2.4)
+    if night:   # за стеной ночью лес почти чёрный, видно только силуэт грузовика
+        o += '<rect x="-200" y="-400" width="1480" height="2800" fill="#030409" opacity=".9"/>'
     if truck_on:
         o += W.path(Cm, P, 0, 0, Zw, 30, 1.6, "#3a4460" if night else "#d8caa6", seed + 4)
         if lamp > 0:
@@ -546,8 +548,10 @@ def s_gate(t, u, b):
     if k == 1:   # во дворе за воротами: дети подходят к заднему борту, полог приподнимается, внутри темнота
         l = since(t, b, .28); m = ss(l / 3); Cm = F.CamM(540, 1040, 1400, 1.25, ox=-.4 + .5 * m, oz=.4 * m)
         o = W.sky(NIGHT, 1040, 71, clouds=False, stars=True) + W.far_forest(Cm, NIGHT, 50, 13, 70) + W.ground(Cm, NIGHT, 1040, 72, tufts=90, flowers=0)
-        o += W.forest_band(Cm, NIGHT, 18, 11, 73, step=2.2) + F.wash("#8ea8e0", .12, 540, 0, 1500)
+        o += W.forest_band(Cm, NIGHT, 18, 11, 73, step=2.2) + '<rect x="-200" y="-400" width="1480" height="2800" fill="#030409" opacity=".88"/>'
+        o += F.wash("#8ea8e0", .06, 540, 0, 1500)
         o += W.truck_rear(Cm, .25, 5.8, flap=.6 * ss((l - 2.0) / 1.0))
+        o += '<rect x="-200" y="-400" width="1480" height="2800" fill="#030409" opacity=".38"/>'   # грузовик в тени
         t0 = b[1] + (b[2] - b[1]) * .28; up = .06 * ss((l - 1.9) / .5)   # подходят к борту и привстают на цыпочки
         o += walk_to(Cm, "Норман", t, t0, .75, 2.9, 4.6, .9, lift=up) + walk_to(Cm, "Эмма", t, t0 + .1, -.35, 2.6, 4.3, .9, lift=up)
         o += F.sun(980, 300, 700, "#ffd98a", .16) + F.fg_grass(1990, *FG_NIGHT, seed=18, dx=-120 * m, hmax=220)
@@ -556,7 +560,7 @@ def s_gate(t, u, b):
         l = since(t, b, .55)
         return fin(cam(truck_inside(t, l), 1.0 + .08 * ss(l / 3), -30 * ss(l / 3), 0), dark=True)
     l = since(t, b, .8)   # лица крупно, фон размыт
-    o = bgc("gate3", lambda: F.blur(W.sky(NIGHT, 1900, 74, clouds=False, stars=True) + W.truck_rear(Cam(540, 1300, 1400, 1.0), 1.4, 6.0), 9) + F.sun(980, 520, 600, "#ffd98a", .28))
+    o = bgc("gate3", lambda: F.blur(W.sky(NIGHT, 1900, 74, clouds=False, stars=True) + '<rect x="-200" y="-400" width="1480" height="2800" fill="#030409" opacity=".85"/>' + W.truck_rear(Cam(540, 1300, 1400, 1.0), 1.4, 6.0), 9) + F.sun(980, 520, 600, "#ffd98a", .28))
     o += mid("Норман", 740 + 15 * ss(l / 3), 1800, 3.4, "three", "испуг", flip=True) + mid("Эмма", 340 - 15 * ss(l / 3), 1860, 3.6, "three", "испуг", rot=-2)
     return fin(cam(o, 1.0 + .04 * ss(l / 3)) + F.motes(t, 10, 76, "#ffe8b0", .4), dark=True)
 
@@ -636,12 +640,12 @@ def SFX():
     ev.append((0.0, "crickets", .06, B["hook"][2]))
     ev.append((at("conny", .34), "crickets", .03, B["conny"][2] - at("conny", .34)))
     ev.append((B["decide"][1], "crickets", .065, TOTAL - B["decide"][1]))
-    steps(at("intro", .3), at("intro", .62), "step_run", .19, 0.150, seed=1)
+    steps(at("intro", .3), at("intro", .62), "step_run", .3, 0.150, seed=1)
     steps(at("intro", .62), B["intro"][2], "step_soft", .55, 0.135, seed=2)
     steps(B["mama"][1], at("mama", .5), "step_soft", .62, 0.105, seed=3)
-    steps(B["rules"][1], at("rules", .26), "step_run", .17, 0.165, seed=4)
+    steps(B["rules"][1], at("rules", .26), "step_run", .29, 0.165, seed=4)
     steps(at("conny", .68), B["conny"][2], "step_soft", .5, 0.135, seed=5)
-    steps(B["decide"][1], B["decide"][2], "step_run", .16, 0.165, seed=6)
+    steps(B["decide"][1], B["decide"][2], "step_run", .28, 0.165, seed=6)
     ev.append((B["gate"][1] + .2, "creak", .25, 1.0))                     # калитка
     steps(B["gate"][1] + .6, B["gate"][1] + .6 + 3.5, "step_soft", .48, 0.105, seed=7)
     g1 = at("gate", .28); steps(g1, g1 + 1.9, "step_soft", .45, 0.105, seed=8)
@@ -650,7 +654,7 @@ def SFX():
     while t_ < B["demons"][2] - .5:
         ev.append((t_, "step_giant", min(.55, .25 + .04 * (t_ - B["demons"][1])))); t_ += .85
     cs = B["demons"][4]; ev.append((cs[8][0], "murmur", .3, B["demons"][2] - cs[8][0]))
-    steps(B["end"][1], at("end", .3), "step_run", .16, 0.165, seed=9)
+    steps(B["end"][1], at("end", .3), "step_run", .28, 0.165, seed=9)
     return ev
 
 

@@ -308,13 +308,27 @@ def build_sfx(path, total, events, sr=SR):
                 q += int(sr * per * rng.uniform(.85, 1.15)) if rng.random() > .12 else int(sr * per * 3)
         return fade(out_ + bp(rng.normal(size=n_), 2500, 7000) * .03, 1.0, 1.0)
 
-    def step_soft():  # шаг ребёнка по земле и траве: мягкий глухой хлопок и шорох
-        t, e = env(0.16, 0.002, 26)
-        return (0.5 * np.sin(2 * np.pi * 95 * t) * np.exp(-30 * t) + 0.8 * bp(rng.normal(size=len(t)), 300, 3500)) * e
+    def _foot(dur, heel, toe_dt, grit, bright):
+        # настоящий шаг: удар пятки, через 50-90 мс перекат на носок, хруст песка и мелких камешков под подошвой,
+        # всё глухое (подошва мягкая), каждый шаг немного другой
+        n_ = int(dur * sr); t = np.arange(n_) / sr; x = np.zeros(n_)
+        def hit(q0, g, f):
+            L = min(n_ - q0, int(sr * .05)); tt = np.arange(L) / sr
+            x[q0:q0 + L] += g * (np.sin(2 * np.pi * f * tt) * np.exp(-70 * tt) + .6 * lp(rng.normal(size=L), 6) * np.exp(-110 * tt))
+        hit(0, heel, rng.uniform(70, 110))
+        hit(int(sr * toe_dt), heel * rng.uniform(.35, .6), rng.uniform(120, 170))
+        for _ in range(int(grit)):   # зёрна хруста, гуще сразу после удара
+            q0 = int(sr * min(dur - .01, rng.exponential(dur / 3.5)))
+            L = min(n_ - q0, int(sr * rng.uniform(.0015, .005))); tt = np.arange(L) / sr
+            x[q0:q0 + L] += rng.uniform(.05, .3) * rng.normal(size=L) * np.exp(-900 * tt)
+        x = lp(x, int(sr / bright))   # глухость
+        return x * np.exp(-6 * t) * fade(np.ones(n_), .001, .03)
 
-    def step_run():  # бег: шаг короче и резче
-        t, e = env(0.12, 0.001, 36)
-        return (0.6 * np.sin(2 * np.pi * 110 * t) * np.exp(-40 * t) + 1.0 * bp(rng.normal(size=len(t)), 400, 4500)) * e
+    def step_soft():  # шаг ребёнка по утоптанной земле и песку
+        return _foot(rng.uniform(.18, .24), 1.0, rng.uniform(.055, .09), rng.integers(25, 45), rng.uniform(3500, 5000))
+
+    def step_run():  # бег: пятка и носок почти вместе, удар резче, хруста больше
+        return _foot(rng.uniform(.13, .17), 1.2, rng.uniform(.025, .04), rng.integers(35, 60), rng.uniform(4500, 6000))
 
     def step_giant():  # шаг огромного существа: низкий удар, дрожь земли, хруст
         t, e = env(1.1, 0.004, 4.5)
