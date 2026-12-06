@@ -795,14 +795,17 @@ def SFX():
 
 
 if __name__ == "__main__":
-    out = os.path.join(HERE, "video", "neverland-1.mp4")
+    VO = os.path.join(HERE, "video", "voice-1-ai.wav")   # пробная озвучка нейросетью: отдельный файл, тайминг по голосу
+    out = os.path.join(HERE, "video", "neverland-1-voice.mp4" if os.path.exists(_VT) and os.path.exists(VO) else "neverland-1.mp4")
     main(__file__, TL, TOTAL, frame, out, os.path.join(HERE, "vframes"))
     if not any(a in sys.argv for a in ("--seg", "--tl", "--frames")):   # заменить тишину звуками
         import subprocess
         sys.path.insert(0, os.path.join(HERE, "..", "bunker")); from p_audio import build_sfx
         fx = os.path.join(HERE, "video", "_sfx.wav"); build_sfx(fx, TOTAL, SFX()); tmp = out.replace(".mp4", "_s.mp4")
         dem = os.path.join(HERE, "video", "voice-1-demons.mp3")
-        if os.path.exists(dem):   # записанные голоса существ: ниже по тону, на фразу «Они говорят о вкусе»
+        if out.endswith("-voice.mp4"):   # голос рассказчика и существ уже в одной дорожке, звуки под ним тише
+            aud = ["-i", VO, "-filter_complex", "[1:a]volume=.8[s];[2:a]volume=1.0[v];[s][v]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
+        elif os.path.exists(dem):   # записанные голоса существ: ниже по тону, на фразу «Они говорят о вкусе»
             t_d = {b[0]: b for b in TL}["demons"][4][8][0]
             aud = ["-i", dem, "-filter_complex", f"[2:a]asetrate=48000*0.85,aresample=48000,adelay={int(t_d * 1000)}|{int(t_d * 1000)},volume=1.4[d];[1:a][d]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
         else:
