@@ -215,20 +215,111 @@ def bg_class(Cm):
     return o
 
 
-def bg_dining(Cm, P_light=1.0, tz=5.2):
-    o = '<rect x="-300" y="-400" width="1680" height="2800" fill="#e9dcc4"/>' + W.room(Cm, 10, 12, 3.4, "#f1e4cc", "#b88c62", "#f6ecda", win_left=2, light=P_light, back_win=3)
-    o += W.box(Cm, -3.5, 3.5, .72, .8, tz, tz + 1.2, "#a87e56", "#946c48", "#c49a70")
-    for X in (-3.2, 3.1):
+WOOD = dict(wall="#c29262", floor="#9a6c44", ceil="#ad8056", beam="#6e4a2e", post="#7a5234", furn="#a2744a", top="#b88a5c")
+
+
+def dining_table(Cm, tz, X0=-3.4, X1=3.4, plates=True, seed=0):
+    """Длинный деревянный стол со скатертью и стульями с обеих сторон (дальние спинкой от нас, ближние спинкой к нам)."""
+    wd = WOOD["furn"]; o = ""
+    xs = [X0 + .5 + j * (X1 - X0 - 1.0) / 5 for j in range(6)]
+    for X in xs:
+        o += W.chair(Cm, X, tz + 1.5, wood=wd, back_far=True)
+    o += W.box(Cm, X0, X1, .72, .8, tz, tz + 1.2, "#946a44", "#865c38", WOOD["top"])
+    for X in (X0 + .2, X1 - .3):
         for Zz in (tz + .1, tz + 1.0):
-            o += W.box(Cm, X, X + .1, 0, .72, Zz, Zz + .1, "#86603e", "#7a5636", "#a87e56")
-    o += W.poly(Cm, [(-3.4, .801, tz + .05), (3.4, .801, tz + .05), (3.4, .801, tz + 1.15), (-3.4, .801, tz + 1.15)], "#f8f2e6")
-    o += W.poly(Cm, [(-3.4, .801, tz + .05), (3.4, .801, tz + .05), (3.4, .5, tz + .05), (-3.4, .5, tz + .05)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
-    for X in (-2.6, -1.3, 0, 1.3, 2.6):
-        p = Cm.p(X, .81, tz + .4); k = Cm.k(tz + .4)
-        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.2 * k:.1f}" ry="{.06 * k:.1f}" fill="#ffffff" stroke="#d8ccc0" stroke-width="1"/>'
-        q = Cm.p(X + .35, .81, tz + .35)
-        o += f'<rect x="{q[0]:.1f}" y="{q[1] - .14 * k:.1f}" width="{.07 * k:.1f}" height="{.14 * k:.1f}" fill="#dfeaf0" opacity=".8"/>'
+            o += W.box(Cm, X, X + .1, 0, .72, Zz, Zz + .1, "#7a5232", "#6e4a2c", "#946a44")
+    o += W.poly(Cm, [(X0 + .1, .801, tz + .05), (X1 - .1, .801, tz + .05), (X1 - .1, .801, tz + 1.15), (X0 + .1, .801, tz + 1.15)], "#f8f2e6")
+    o += W.poly(Cm, [(X0 + .1, .801, tz + .05), (X1 - .1, .801, tz + .05), (X1 - .1, .5, tz + .05), (X0 + .1, .5, tz + .05)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
+    if plates:
+        for X in xs:
+            for zz in (tz + .35, tz + .85):
+                p = Cm.p(X, .81, zz); k = Cm.k(zz)
+                o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.18 * k:.1f}" ry="{.05 * k:.1f}" fill="#ffffff" stroke="#d8ccc0" stroke-width="1"/>'
+                q = Cm.p(X + .28, .81, zz - .03)
+                o += f'<rect x="{q[0]:.1f}" y="{q[1] - .13 * k:.1f}" width="{.06 * k:.1f}" height="{.13 * k:.1f}" fill="#dfeaf0" opacity=".8"/>'
+        for X in (X0 + (X1 - X0) * .33, X0 + (X1 - X0) * .66):   # хлеб и кувшин на середине
+            p = Cm.p(X, .81, tz + .6); k = Cm.k(tz + .6)
+            o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1] - .05 * k:.1f}" rx="{.22 * k:.1f}" ry="{.08 * k:.1f}" fill="#c98a48"/>'
+            o += f'<rect x="{p[0] + .3 * k:.1f}" y="{p[1] - .28 * k:.1f}" width="{.12 * k:.1f}" height="{.28 * k:.1f}" rx="{.03 * k:.1f}" fill="#e8eef0" stroke="#b8c4c8" stroke-width="1"/>'
+    for X in xs:
+        o += W.chair(Cm, X, tz - .3, wood=wd, back_far=False)
     return o
+
+
+def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=31):
+    """Всё внутри дома из дерева: стены из вертикальных досок, пол из досок, потолок с тёмными балками, столбы,
+    буфет с посудой, высокие часы, картины в рамах, подвесные лампы."""
+    import random as _r
+    r = _r.Random(seed); x0, x1, z0, z1 = -Wd / 2, Wd / 2, 1.0, D
+    o = '<rect x="-300" y="-400" width="1680" height="2800" fill="#a87c52"/>' + W.room(Cm, Wd, D, H, WOOD["wall"], WOOD["floor"], WOOD["ceil"], win_left=win_left, light=P_light, back_win=0)
+    dk = W.mix(WOOD["wall"], "#000000", .2)
+    xx = x0
+    while xx < x1:   # доски задней стены
+        o += W.line(Cm, (xx, 0, z1 - .005), (xx, H, z1 - .005), dk, 1.3); xx += .32
+    for side, xw in ((0, x0), (1, x1)):   # доски боковых стен (между окнами тоже)
+        zz = z0
+        while zz < z1:
+            o += W.line(Cm, (xw, 0, zz), (xw, H, zz), dk, 1.1); zz += .38
+    for _ in range(18):   # сучки
+        X = r.uniform(x0 + .2, x1 - .2); Y = r.uniform(.4, H - .3); p = Cm.p(X, Y, z1 - .01); k = Cm.k(z1)
+        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.04 * k:.1f}" ry="{.07 * k:.1f}" fill="{W.mix(WOOD["wall"], "#000000", .3)}" opacity=".5"/>'
+    for y0_, y1_ in ((.95, 1.05), (2.55, 2.62)):   # перила-рейки по стенам
+        o += W.poly(Cm, [(x0, y0_, z1 - .01), (x1, y0_, z1 - .01), (x1, y1_, z1 - .01), (x0, y1_, z1 - .01)], WOOD["post"])
+        o += W.poly(Cm, [(x0, y0_, z0), (x0, y0_, z1), (x0, y1_, z1), (x0, y1_, z0)], WOOD["post"])
+        o += W.poly(Cm, [(x1, y0_, z0), (x1, y0_, z1), (x1, y1_, z1), (x1, y1_, z0)], WOOD["post"])
+    for j in range(back_win):   # окна в задней стене с деревянными рамами
+        xc = x0 + (j + 1) * Wd / (back_win + 1)
+        o += W.window_front(Cm, xc - .55, xc + .55, 1.3, 2.4, z1 - .02, {"shutter": "#8aa09a"}, lit=.0, shutters=False)
+        o += W.poly(Cm, [(xc - .65, 1.22, z1 - .03), (xc + .65, 1.22, z1 - .03), (xc + .65, 1.3, z1 - .03), (xc - .65, 1.3, z1 - .03)], WOOD["post"])
+    for xc in (x0 + Wd / (back_win + 1) * 1.5, x0 + Wd / (back_win + 1) * 2.5):   # картины между окнами
+        o += W.poly(Cm, [(xc - .3, 1.6, z1 - .03), (xc + .3, 1.6, z1 - .03), (xc + .3, 2.2, z1 - .03), (xc - .3, 2.2, z1 - .03)], "#5a3a22")
+        o += W.poly(Cm, [(xc - .24, 1.66, z1 - .04), (xc + .24, 1.66, z1 - .04), (xc + .24, 2.14, z1 - .04), (xc - .24, 2.14, z1 - .04)], r.choice(["#8fae8a", "#c9b07a", "#9ab4c8"]))
+        o += W.poly(Cm, [(xc - .24, 1.66, z1 - .05), (xc + .24, 1.66, z1 - .05), (xc + .1, 1.9, z1 - .05)], "#6a8a5a", 'opacity=".7"')
+    for zz in (z0 + 3, z0 + 6.5, z1 - .2):   # столбы вдоль стен
+        for xw, s_ in ((x0, 1), (x1, -1)):
+            o += W.box(Cm, min(xw, xw + .25 * s_), max(xw, xw + .25 * s_), 0, H, zz - .12, zz + .12, WOOD["post"], W.mix(WOOD["post"], "#000000", .2), WOOD["post"])
+    o += W.box(Cm, -.15, .15, H - .25, H, z0, z1, WOOD["beam"], W.mix(WOOD["beam"], "#000000", .2), WOOD["beam"])   # продольная балка
+    # буфет с тарелками справа у задней стены
+    bx, bz = x1 - 1.3, z1 - .5
+    o += W.box(Cm, bx - .8, bx + .8, 0, .9, bz - .1, bz + .4, WOOD["furn"], W.mix(WOOD["furn"], "#000000", .2), WOOD["top"])
+    o += W.box(Cm, bx - .75, bx + .75, .9, 2.2, bz + .15, bz + .4, W.mix(WOOD["furn"], "#000000", .15), W.mix(WOOD["furn"], "#000000", .25), WOOD["top"])
+    for y_ in (1.25, 1.65, 2.05):
+        o += W.poly(Cm, [(bx - .72, y_, bz + .14), (bx + .72, y_, bz + .14), (bx + .72, y_ + .04, bz + .14), (bx - .72, y_ + .04, bz + .14)], WOOD["top"])
+        for q in range(6):
+            p = Cm.p(bx - .6 + q * .24, y_ + .17, bz + .13); k = Cm.k(bz)
+            o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{.1 * k:.1f}" fill="#f6f2ea" stroke="#9ab0c4" stroke-width="{max(1, .015 * k):.1f}"/>'
+    for dx in (-.4, .4):
+        o += W.poly(Cm, [(bx + dx - .3, .15, bz - .11), (bx + dx + .3, .15, bz - .11), (bx + dx + .3, .75, bz - .11), (bx + dx - .3, .75, bz - .11)], "none", f'stroke="{W.mix(WOOD["furn"], "#000000", .3)}" stroke-width="2"')
+    # высокие часы слева
+    cx_, cz_ = x0 + .9, z1 - .4
+    o += W.box(Cm, cx_ - .25, cx_ + .25, 0, 2.3, cz_ - .1, cz_ + .2, "#7a4e2e", "#643e22", "#8a5a36")
+    p = Cm.p(cx_, 1.9, cz_ - .11); k = Cm.k(cz_)
+    o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{.17 * k:.1f}" fill="#f4ecd8" stroke="#3a2614" stroke-width="{max(1, .02 * k):.1f}"/>'
+    o += f'<line x1="{p[0]:.1f}" y1="{p[1]:.1f}" x2="{p[0]:.1f}" y2="{p[1] - .12 * k:.1f}" stroke="#2a1a0c" stroke-width="{max(1, .015 * k):.1f}"/><line x1="{p[0]:.1f}" y1="{p[1]:.1f}" x2="{p[0] + .08 * k:.1f}" y2="{p[1]:.1f}" stroke="#2a1a0c" stroke-width="{max(1, .015 * k):.1f}"/>'
+    q = Cm.p(cx_, 1.0, cz_ - .11)
+    o += f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{.09 * k:.1f}" fill="#d8b050"/>'
+    return o
+
+
+def hanging_lamps(Cm, zs=(4.0, 7.5, 10.5), H=3.4):
+    o = ""
+    for zz in zs:
+        if zz <= getattr(Cm, "oz", 0) + .6:
+            continue
+        top = Cm.p(0, H, zz); p = Cm.p(0, 2.55, zz); k = Cm.k(zz)
+        o += f'<line x1="{top[0]:.1f}" y1="{top[1]:.1f}" x2="{p[0]:.1f}" y2="{p[1]:.1f}" stroke="#3a2a1c" stroke-width="{max(1, .015 * k):.1f}"/>'
+        o += f'<circle cx="{p[0]:.1f}" cy="{p[1] + .2 * k:.1f}" r="{.6 * k:.1f}" fill="#ffd890" opacity=".14"/>'
+        o += f'<path d="M{p[0] - .08 * k:.1f} {p[1]:.1f} L{p[0] + .08 * k:.1f} {p[1]:.1f} L{p[0] + .26 * k:.1f} {p[1] + .2 * k:.1f} L{p[0] - .26 * k:.1f} {p[1] + .2 * k:.1f} Z" fill="#5e7a5a"/>'
+        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1] + .2 * k:.1f}" rx="{.26 * k:.1f}" ry="{.05 * k:.1f}" fill="#fff0c0"/>'
+    return o
+
+
+def bg_dining(Cm, P_light=1.0, tz=5.2, tables=True):
+    o = wood_room(Cm, P_light)
+    if tables:
+        o += dining_table(Cm, tz + 3.2, plates=True)
+        o += dining_table(Cm, tz, plates=True)
+    return o + hanging_lamps(Cm)
 
 
 def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11, flap=0.0):
@@ -352,7 +443,7 @@ def s_mama(t, u, b):
     k = shot(t, b, [.5])
     if k == 0:   # столовая: камера медленно едет вдоль стола, свет из окон столбами
         l = since(t, b, 0); m = ss(l / 3.4); Cm = F.CamM(540, 760, 1500, 1.5, ox=-.6 + 1.0 * m, oz=-.2 + .3 * m); tz = 2.4
-        o = bg_dining(Cm, 1.0, tz=20)
+        o = bg_dining(Cm, 1.0, tz=6.0)
         names = (("Дон", -2.0), ("Джильда", -1.0), ("Эмма", 0), ("Норман", 1.0), ("Рэй", 2.0))
         o += "".join(kid(Cm, n, X, tz + 1.5, "front", "радость" if n in ("Эмма", "Дон") else "спокойствие", pose=dict(stand=True), lift=-.22, shadow=False) for n, X in names)
         o += W.box(Cm, -2.8, 2.8, .72, .8, tz, tz + 1.2, "#a87e56", "#946c48", "#c49a70") + W.poly(Cm, [(-2.7, .801, tz + .05), (2.7, .801, tz + .05), (2.7, .801, tz + 1.15), (-2.7, .801, tz + 1.15)], "#f8f2e6") + W.poly(Cm, [(-2.7, .801, tz), (2.7, .801, tz), (2.7, .45, tz), (-2.7, .45, tz)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
@@ -499,12 +590,12 @@ def s_bunny(t, u, b):
         return fin(o, warm=True)
     l = since(t, b, .45); m = ss(l / 3)
     Cm = F.CamM(540, 860, 1300, 1.3, oz=.6 * m, ox=-.3 * m)
-    o = F.blur(bg_dining(Cm, .4), 2)
+    o = F.blur(bg_dining(Cm, .4, tz=3.9), 2)
     lift = ss(l / .9)
-    o += kid(Cm, "Норман", .9, 4.0, "three", "задумчивость", pose=dict(stand=True), flip=True)
-    o += kid(Cm, "Эмма", -.7, 3.7, "three", "удивление", pose=dict(stand=True, arms=[None, (25 + 55 * lift, 60)]))
-    p = Cm.p(-.3 + .1 * lift, .8 + .35 * lift, 4.0)
-    o += bunny(p[0], p[1], .5 * Cm.k(4.0) / 100, -8)
+    p = Cm.p(-.3, .8, 4.3)   # кролик забыт на столе
+    o += bunny(p[0], p[1], .5 * Cm.k(4.3) / 100, -8)
+    o += kid(Cm, "Норман", .9, 3.3, "three", "задумчивость", pose=dict(stand=True), flip=True)
+    o += kid(Cm, "Эмма", -.7, 3.1, "three", "удивление", pose=dict(stand=True, arms=[None, (25 + 55 * lift, 60)]))
     o += dining_light(Cm, t) + F.wash("#ffb070", .22, 0, 200)
     return fin(o, warm=True)
 
