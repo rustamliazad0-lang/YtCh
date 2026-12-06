@@ -295,9 +295,53 @@ def build_sfx(path, total, events, sr=SR):
             k += int(sr * rng.uniform(.5, 1.4))
         return fade(y, .3, .2)
 
+    def crickets(d):  # сверчки ночью: короткие трели «цирп-цирп» нескольких сверчков на разном расстоянии
+        n_ = int(d * sr); out_ = np.zeros(n_)
+        for ci in range(5):
+            f0 = rng.uniform(3900, 4800); g = rng.uniform(.25, 1.0) * (.5 if ci > 2 else 1); per = rng.uniform(.55, 1.1)
+            q = int(sr * rng.uniform(0, per))
+            while q < n_ - sr // 4:
+                L = int(sr * .14); t = np.arange(L) / sr
+                pulses = (np.sin(2 * np.pi * 28 * t) > .1).astype(float)
+                x = np.sin(2 * np.pi * f0 * t) * pulses * np.sin(np.pi * t / (L / sr)) ** .5
+                out_[q:q + L] += x * g * .22
+                q += int(sr * per * rng.uniform(.85, 1.15)) if rng.random() > .12 else int(sr * per * 3)
+        return fade(out_ + bp(rng.normal(size=n_), 2500, 7000) * .03, 1.0, 1.0)
+
+    def step_soft():  # шаг ребёнка по земле и траве: мягкий глухой хлопок и шорох
+        t, e = env(0.16, 0.002, 26)
+        return (0.5 * np.sin(2 * np.pi * 95 * t) * np.exp(-30 * t) + 0.8 * bp(rng.normal(size=len(t)), 300, 3500)) * e
+
+    def step_run():  # бег: шаг короче и резче
+        t, e = env(0.12, 0.001, 36)
+        return (0.6 * np.sin(2 * np.pi * 110 * t) * np.exp(-40 * t) + 1.0 * bp(rng.normal(size=len(t)), 400, 4500)) * e
+
+    def step_giant():  # шаг огромного существа: низкий удар, дрожь земли, хруст
+        t, e = env(1.1, 0.004, 4.5)
+        x = 1.1 * np.sin(2 * np.pi * (38 - 6 * t) * t) + .35 * np.sin(2 * np.pi * 76 * t) * np.exp(-8 * t)
+        x += .4 * bp(rng.normal(size=len(t)), 150, 1500) * np.exp(-14 * t)
+        return x * e
+
+    def murmur(d):  # приглушённые голоса существ: очень низкая речь без слов, слоги, паузы, из-за борта
+        from scipy.signal import butter, lfilter
+        n_ = int(d * sr); out_ = np.zeros(n_); q = 0; spk = 0
+        while q < n_ - sr // 3:
+            L = int(sr * rng.uniform(.9, 2.2)); t = np.arange(L) / sr
+            f0 = (58 if spk == 0 else 72) * (1 + .12 * np.sin(2 * np.pi * rng.uniform(.4, .9) * t) - .1 * t / (L / sr))
+            ph = np.cumsum(f0) / sr; src = (ph % 1.0) ** 5 * 4 - .4 + .2 * rng.normal(size=L)
+            syl = np.clip(np.sin(2 * np.pi * rng.uniform(3.0, 4.5) * t + rng.uniform(0, 6)), 0, 1) ** .6
+            y = np.zeros(L)
+            for fc, g in ((300, 1.0), (750, .55), (1700, .2)):
+                b_, a_ = butter(2, [fc * .7 / (sr / 2), fc * 1.3 / (sr / 2)], btype="band"); y += g * lfilter(b_, a_, src)
+            b_, a_ = butter(3, 900 / (sr / 2)); y = lfilter(b_, a_, y)
+            seg = y * syl * np.sin(np.pi * t / (L / sr)) ** .3
+            out_[q:q + L] += seg[: n_ - q] * 1.6
+            q += L + int(sr * rng.uniform(.25, .7)); spk = 1 - spk
+        return out_
+
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
-             drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, growl=growl, snake=snake, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
-    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, alarm=alarm, engine_bad=engine_bad)
+             drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, growl=growl, snake=snake, step_soft=step_soft, step_run=step_run, step_giant=step_giant, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
+    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, crickets=crickets, murmur=murmur, alarm=alarm, engine_bad=engine_bad)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]
         if kind in D:

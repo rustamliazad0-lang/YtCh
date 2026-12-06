@@ -38,6 +38,7 @@ EMOS = {   # inner_up (град), lift (px), eye scale, mouth
     "спокойствие": (0, 0, 1.0, "calm"), "радость": (0, 2, 1.0, "joy"), "грусть": (14, 0, 1.0, "sad"),
     "удивление": (0, 6, 1.35, "surprise"), "испуг": (10, 5, 1.2, "fear"),
     "недовольство": (-14, -1, 1.0, "mad"), "задумчивость": (-4, 1, 1.0, "think"),
+    "закрыты": (4, -1, 0.0, "calm"),   # глаза закрыты (сон, без сознания)
 }
 
 
@@ -87,6 +88,8 @@ def head(c, view, emo="спокойствие"):
     # черты лица
     ey = 6; ec = mixc(c["eye"], "#1a1416", .45); r1 = 3.0 * es; r2 = 2.5 * es
     def eye(x, r):   # вытянутый овал с бликом, как в образце
+        if r <= 0:     # закрытый глаз: короткая дуга вниз
+            return f'<path d="M{x - 4} {ey + 1} Q{x} {ey + 4} {x + 4} {ey + 1}" stroke="{ec}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
         return (f'<ellipse cx="{x}" cy="{ey}" rx="{r * .85:.1f}" ry="{r * 1.3:.1f}" fill="{ec}"/>'
                 f'<circle cx="{x + r * .3:.1f}" cy="{ey - r * .5:.1f}" r="{r * .32:.1f}" fill="#ffffff" opacity=".9"/>')
     def brow(x, a, w=11):
@@ -424,6 +427,10 @@ def body(c, view, pose=None):
         hem = -116 if out == "pants" else -108
         pts = [(off - shw, sh_y), (off + shw, sh_y), (off + waw + 3, hem), (off - waw - 3, hem)]
         o += poly(pts, gar, garol) + shade(pts, off + 6 * sx, gars)
+    elif out == "dress" and pose and pose.get("legs") and view == "side":   # свернувшись: подол накрывает поджатые бёдра
+        a, b = pose["legs"][1]; kn, _ = _leg_joints(math.radians(a), math.radians(b), (0, -112))
+        pts = [(off - shw, sh_y), (off + shw, sh_y), (kn[0] + 4, kn[1] - 16), (kn[0] + 12, kn[1] + 2), (kn[0] - 2, kn[1] + 16), (off - 22, -96)]
+        o += poly(pts, gar, garol) + shade(pts, off + 6 * sx, gars)
     elif out == "dress":
         hw = {"front": 40, "back": 40, "three": 32, "side": 24}[view]
         pts = [(off - shw, sh_y), (off + shw, sh_y), (off + hw, -86), (off - hw, -86)]
@@ -510,6 +517,8 @@ def _leg_joints(a, b, hip):
 
 def _gait(view, pose):
     """Углы бёдер/коленей двух ног (дальняя, ближняя) и смещение корпуса вниз, чтобы опорная ступня стояла на земле."""
+    if pose.get("legs"):                     # заданная поза ног (сидя, свернувшись): [(бедро, колено), (бедро, колено)] в градусах
+        return [(math.radians(a), math.radians(b)) for a, b in pose["legs"]], 1.0, 0.0
     if pose.get("stand") or pose.get("ph") is None:
         return [(0, .05), (0, .05)], 1.0, 0.0
     run = pose.get("run", False); A = math.radians(38 if run else 24); ph = pose["ph"]

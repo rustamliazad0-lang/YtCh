@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """«Обещанный Неверленд», серия 1 (глава 1), версия 2: подробные фоны (world.py), настоящая перспектива,
 связный пересказ от третьего лица, 2–4 ракурса на сцену. Голоса пока нет: тайминг по слогам. Музыки нет."""
-import math, os, random, sys
+import math, os, random, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "hero"))
 import chars as C
@@ -20,7 +20,7 @@ BEATS = [
     ("conny", "Иногда Мама объявляет, / что кому-то / нашли семью. / Сегодня это *Конни*. / Она сияет / и прижимает к себе / плюшевого *кролика*. / Вечером дети / прощаются с ней / у дверей, / и Мама уводит её / к воротам.", {"hud": "ВЕЧЕР"}),
     ("bunny", "А потом / Эмма замечает / на столе / *кролика* Конни. / Она не расставалась с ним / ни на минуту. / И забыла.", {}),
     ("decide", "Эмма и Норман / решают догнать её. / Для этого / придётся нарушить правило / и пойти / *к воротам*.", {"hud": "НОЧЬ"}),
-    ("gate", "Ворота *открыты*. / За ними / стоит *грузовик*. / Вокруг / ни души. / Дети заглядывают / в кузов. / Там лежит *Конни*. / Неподвижная. / На груди / *красный цветок*.", {}),
+    ("gate", "Калитка в воротах / *открыта*. / За ними / стоит *грузовик*. / Вокруг / ни души. / Дети заглядывают / в кузов. / Там лежит *Конни*. / Неподвижная. / На груди / *красный цветок*.", {}),
     ("demons", "Сзади / *шаги*. / Эмма и Норман / прячутся / под грузовик. / К кузову подходят / *существа* / выше любого взрослого. / Они говорят / о вкусе. / И о том, / что лучшие / ещё *подрастают*.", {}),
     ("end", "Дети бегут назад, / не чувствуя ног. / Теперь они знают: / Грейс-Филд / не приют. / Это *ферма*. / И растят здесь / *их*. / А кролик Конни / так и остался лежать / *у грузовика*.", {}),
 ]
@@ -65,6 +65,14 @@ def walker(Cm, name, t, t0, X0, Z, v, run=False, view="three", emo="спокой
     return kid(Cm, name, X, Zz, view, emo, pose=dict(ph=ph, run=run), flip=v < 0)
 
 
+def walk_to(Cm, name, t, t0, X, Z0, Z1, vz=.8, view="back", emo="испуг", lift=0.0):
+    """Идёт от Z0 к Z1 (вглубь, спиной к камере) и останавливается: ноги шагают, пока идёт."""
+    dt = max(0.0, t - t0); d = min(abs(Z1 - Z0), dt * abs(vz)); Zz = Z0 + d * (1 if Z1 > Z0 else -1)
+    if d < abs(Z1 - Z0):
+        return kid(Cm, name, X, Zz, view, emo, pose=dict(ph=2 * math.pi * d * PPM / C.stride_units()), lift=lift)
+    return kid(Cm, name, X, Zz, view, emo, pose=dict(stand=True), lift=lift)
+
+
 def mid(name, x, y, s, view="three", emo="спокойствие", flip=False, arms=None, rot=0.0):
     """Средний/крупный план: фигура стоит, низ уходит за кадр; y — точка ступней на экране."""
     return C.char(name, view, emo, x=x, y=y, s=s, flip=flip, pose=dict(stand=True, arms=arms or [None, None]), head_rot=rot)
@@ -99,7 +107,25 @@ def flower(x, y, s, rot=0, open_=1.0):
     return o + '<circle r="9" fill="#5a0e14"/></g></g>'
 
 
-FLOWER_XY = (545, 1250)
+# Конни мёртвая: лежит на боку, свернувшись, как эмбрион (колени к груди, голова опущена), глаза закрыты, кожа бледная
+def _conny_dead():
+    c = C.CH["Конни"]; old = c.get("skin")
+    c["skin"] = ("#f1ebe6", "#ddd4ce", "#b4a7a0")          # бледная, без румянца
+    try:
+        fig = C.char("Конни", "side", "закрыты", x=0, y=0, s=3.3, pose=dict(legs=[(125, 150), (117, 144)], arms=[(40, 60), (50, 62)]), flip=False, head_rot=22)
+    finally:
+        if old is None:
+            c.pop("skin")
+        else:
+            c["skin"] = old
+    fig = re.sub(r'<ellipse cx="0" cy="2"[^>]*/>', "", fig, count=1)   # тень «стоя» не нужна
+    dull = ('<defs><filter id="dull" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".55"/></filter></defs>')
+    return dull + f'<g filter="url(#dull)" transform="translate(170 1010) rotate(90)">{fig}</g>'
+
+
+CONNY_DEAD = _conny_dead()
+FLOWER_XY = (668, 1040)
+FLOWER_ROT = 150
 
 
 def truck_inside(t, l, zoom=1.0):
@@ -128,8 +154,8 @@ def truck_inside(t, l, zoom=1.0):
     # лунный свет из-за спины: светлое пятно-арка на полу и на брезенте
     o += F.beam([Ci.p(-.9, 0, 1.0), Ci.p(.9, 0, 1.0), Ci.p(.6, 0, 3.4), Ci.p(-.6, 0, 3.4)], "#9fb2e0", .16, t)
     o += F.sun(540, 1400, 900, "#b8c8f0", .14)
-    o += f'<g transform="translate(110 1270) rotate(90)">{C.char("Конни", "side", "грусть", x=0, y=0, s=3.3, pose=dict(stand=True), flip=True)}</g>'
-    o += flower(*FLOWER_XY, 1.3 + .02 * math.sin(l * 2), -6)
+    o += CONNY_DEAD
+    o += flower(*FLOWER_XY, 1.3 + .02 * math.sin(l * 2), FLOWER_ROT)
     o += F.motes(t, 18, 75, "#d8e0f8", .4, size=(1.2, 3), drift=(3, -4))
     o += '<path d="M-60 2000 L-60 1720 Q540 1660 1140 1720 L1140 2000 Z" fill="#141a12"/><path d="M-60 1720 Q540 1660 1140 1720" stroke="#2a3324" stroke-width="10" fill="none"/>'   # задний борт у камеры
     return o
@@ -218,7 +244,7 @@ def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11, flap=0.0):
             g = Cm.p(0, 0, Zt); kk = Cm.k(Zt)
             o += f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{3 * kk:.1f}" ry="{.6 * kk:.1f}" fill="#ffd98a" opacity=".14"/>'
         o += W.truck_rear(Cm, 0.0, Zt, night=night, flap=flap)
-    o += W.wall_gate(Cm, P, Zw, night=night, opn=opn, lamp=lamp)
+    o += W.wall_gate(Cm, P, Zw, night=night, lamp=lamp, wicket=opn)
     o += W.path(Cm, P, 0, 0, 2.5, Zw - .2, 1.4, "#3a4460" if night else "#e2d4b2", seed + 5)
     if night:
         o += F.wash("#8ea8e0", .12, 540, -200, 1600) + W.fog(Cm.vy + 40, "#5a6688", .16)
@@ -511,19 +537,19 @@ def s_gate(t, u, b):
     k = shot(t, b, [.28, .55, .8])
     if k == 0:   # ворота распахиваются, камера наезжает через плечо детей, у фонаря мотыльки, туман
         l = since(t, b, 0); m = ss(l / 3); Cm = F.CamM(540, 1040, 1400, 1.2 + .2 * m, oz=1.2 * m, ox=.2 * m)
-        o = bg_gate(Cm, .55 + .45 * ss(l / 2))
+        o = bg_gate(Cm, .25 + .75 * ss(l / 1.6))
         lx, ly = Cm.p(0, W.GATE_LAMP[1] + .2, 14 + W.GATE["D"] - .3)
         o += F.rays(lx, ly, 60, 120, 5, 3.2 * Cm.k(19), "#ffe2a0", .14, 71, t) + F.moths(t, lx, ly, 6, 72, 40 * Cm.k(19) / 100)
-        o += kid(Cm, "Эмма", -.6, 4.2, "back", "испуг", pose=dict(stand=True)) + kid(Cm, "Норман", .6, 4.5, "back", "испуг", pose=dict(stand=True))
+        t0 = b[1] + .6   # калитка открылась: дети крадутся к ней по проёму
+        o += walk_to(Cm, "Норман", t, t0 + .15, .6, 4.5, 7.2, .75) + walk_to(Cm, "Эмма", t, t0, -.5, 4.2, 6.9, .75)
         return fin(o + night_air(t, (0, 0), 10, 73), dark=True)
     if k == 1:   # во дворе за воротами: дети подходят к заднему борту, полог приподнимается, внутри темнота
         l = since(t, b, .28); m = ss(l / 3); Cm = F.CamM(540, 1040, 1400, 1.25, ox=-.4 + .5 * m, oz=.4 * m)
         o = W.sky(NIGHT, 1040, 71, clouds=False, stars=True) + W.far_forest(Cm, NIGHT, 50, 13, 70) + W.ground(Cm, NIGHT, 1040, 72, tufts=90, flowers=0)
         o += W.forest_band(Cm, NIGHT, 18, 11, 73, step=2.2) + F.wash("#8ea8e0", .12, 540, 0, 1500)
-        o += W.truck_rear(Cm, .25, 5.8, flap=.55 * ss((l - .3) / 1.2))
-        up = .06 * ss(l / .8)
-        o += kid(Cm, "Норман", .75, 4.6, "back", "испуг", pose=dict(stand=True), lift=up)
-        o += kid(Cm, "Эмма", -.35, 4.3, "back", "испуг", pose=dict(stand=True), lift=up)
+        o += W.truck_rear(Cm, .25, 5.8, flap=.6 * ss((l - 2.0) / 1.0))
+        t0 = b[1] + (b[2] - b[1]) * .28; up = .06 * ss((l - 1.9) / .5)   # подходят к борту и привстают на цыпочки
+        o += walk_to(Cm, "Норман", t, t0, .75, 2.9, 4.6, .9, lift=up) + walk_to(Cm, "Эмма", t, t0 + .1, -.35, 2.6, 4.3, .9, lift=up)
         o += F.sun(980, 300, 700, "#ffd98a", .16) + F.fg_grass(1990, *FG_NIGHT, seed=18, dx=-120 * m, hmax=220)
         return fin(o, dark=True)
     if k == 2:   # в кузове: Конни лежит неподвижно, в груди красный цветок (без крови)
@@ -598,5 +624,49 @@ def frame(t):
     return assemble(t, TL, SC, title="ОБЕЩАННЫЙ НЕВЕРЛЕНД")
 
 
+def SFX():
+    """Звуки без музыки: сверчки ночью (и тише вечером), шаги детей, когда идут или бегут, скрип калитки,
+    шорох тента, тяжёлые шаги существ и их приглушённые голоса из-под грузовика."""
+    B = {b[0]: b for b in TL}; ev = []
+    at = lambda nm, f: B[nm][1] + (B[nm][2] - B[nm][1]) * f
+    def steps(t0, t1, kind, every, g, jit=.06, seed=0):
+        r = random.Random(seed); t_ = t0
+        while t_ < t1:
+            ev.append((t_ + r.uniform(-jit, jit), kind, g * r.uniform(.75, 1.0))); t_ += every * r.uniform(.9, 1.1)
+    ev.append((0.0, "crickets", .2, B["hook"][2]))
+    ev.append((at("conny", .34), "crickets", .1, B["conny"][2] - at("conny", .34)))
+    ev.append((B["decide"][1], "crickets", .22, TOTAL - B["decide"][1]))
+    steps(at("intro", .3), at("intro", .62), "step_run", .19, 0.150, seed=1)
+    steps(at("intro", .62), B["intro"][2], "step_soft", .55, 0.135, seed=2)
+    steps(B["mama"][1], at("mama", .5), "step_soft", .62, 0.105, seed=3)
+    steps(B["rules"][1], at("rules", .26), "step_run", .17, 0.165, seed=4)
+    steps(at("conny", .68), B["conny"][2], "step_soft", .5, 0.135, seed=5)
+    steps(B["decide"][1], B["decide"][2], "step_run", .16, 0.165, seed=6)
+    ev.append((B["gate"][1] + .2, "creak", .25, 1.0))                     # калитка
+    steps(B["gate"][1] + .6, B["gate"][1] + .6 + 3.5, "step_soft", .48, 0.105, seed=7)
+    g1 = at("gate", .28); steps(g1, g1 + 1.9, "step_soft", .45, 0.105, seed=8)
+    ev.append((g1 + 2.0, "rustle", .3))                                 # полог расходится
+    t_ = B["demons"][1] + .3                                             # шаги существ: сзади, всё ближе
+    while t_ < B["demons"][2] - .5:
+        ev.append((t_, "step_giant", min(.55, .25 + .04 * (t_ - B["demons"][1])))); t_ += .85
+    cs = B["demons"][4]; ev.append((cs[8][0], "murmur", .3, B["demons"][2] - cs[8][0]))
+    steps(B["end"][1], at("end", .3), "step_run", .16, 0.165, seed=9)
+    return ev
+
+
 if __name__ == "__main__":
-    main(__file__, TL, TOTAL, frame, os.path.join(HERE, "video", "neverland-1.mp4"), os.path.join(HERE, "vframes"))
+    out = os.path.join(HERE, "video", "neverland-1.mp4")
+    main(__file__, TL, TOTAL, frame, out, os.path.join(HERE, "vframes"))
+    if not any(a in sys.argv for a in ("--seg", "--tl", "--frames")):   # заменить тишину звуками
+        import subprocess
+        sys.path.insert(0, os.path.join(HERE, "..", "bunker")); from p_audio import build_sfx
+        fx = os.path.join(HERE, "video", "_sfx.wav"); build_sfx(fx, TOTAL, SFX()); tmp = out.replace(".mp4", "_s.mp4")
+        dem = os.path.join(HERE, "video", "voice-1-demons.mp3")
+        if os.path.exists(dem):   # записанные голоса существ: ниже по тону, на фразу «Они говорят о вкусе»
+            t_d = {b[0]: b for b in TL}["demons"][4][8][0]
+            aud = ["-i", dem, "-filter_complex", f"[2:a]asetrate=48000*0.85,aresample=48000,adelay={int(t_d * 1000)}|{int(t_d * 1000)},volume=1.4[d];[1:a][d]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
+        else:
+            aud = ["-map", "0:v", "-map", "1:a"]
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-i", fx, *aud, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-t", f"{TOTAL:.2f}", "-movflags", "+faststart", tmp], check=True)
+        os.replace(tmp, out); os.remove(fx); print("звук добавлен")
