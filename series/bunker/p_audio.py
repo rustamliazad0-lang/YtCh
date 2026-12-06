@@ -336,6 +336,23 @@ def build_sfx(path, total, events, sr=SR):
         x += .4 * bp(rng.normal(size=len(t)), 150, 1500) * np.exp(-14 * t)
         return x * e
 
+    def birds(d):  # птицы днём в лесу: редкие короткие трели и посвисты нескольких птиц на разном расстоянии
+        n_ = int(d * sr); out_ = np.zeros(n_)
+        for bi in range(4):
+            g = rng.uniform(.4, 1.0) * (.5 if bi > 1 else 1); fbase = rng.uniform(2600, 4800); q = int(sr * rng.uniform(0, 2.5))
+            while q < n_ - sr:
+                notes = rng.integers(2, 7); kind = rng.integers(0, 3); q2 = q
+                for _ in range(notes):
+                    L = int(sr * rng.uniform(.04, .11)); t = np.arange(L) / sr; T = L / sr
+                    if kind == 0:   f = fbase * (1 + .35 * t / T)              # восходящий посвист
+                    elif kind == 1: f = fbase * (1.3 - .4 * t / T)             # нисходящий
+                    else:           f = fbase * (1 + .08 * np.sin(2 * np.pi * 45 * t))   # трель
+                    x = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.sin(np.pi * t / T) ** 1.5
+                    if q2 + L < n_: out_[q2:q2 + L] += x * g * .2
+                    q2 += L + int(sr * rng.uniform(.02, .07))
+                q = q2 + int(sr * rng.uniform(1.2, 4.0))
+        return fade(lp(out_, 2), 1.0, 1.0)
+
     def murmur(d):  # приглушённые голоса существ: очень низкая речь без слов, слоги, паузы, из-за борта
         from scipy.signal import butter, lfilter
         n_ = int(d * sr); out_ = np.zeros(n_); q = 0; spk = 0
@@ -355,7 +372,7 @@ def build_sfx(path, total, events, sr=SR):
 
     K = dict(thud=thud, clank=clank, whoosh=whoosh, boom=boom, drip=drip, tick=tick, step_metal=step_metal, step_gravel=step_gravel,
              drop=drop_soft, heart=heart, chime=chime, crash=crash, gull=gull, parrot=parrot, tropic_bird=tropic_bird, jaguar=jaguar, growl=growl, snake=snake, step_soft=step_soft, step_run=step_run, step_giant=step_giant, rustle=rustle, knock_gen=knock_gen, slosh=slosh, ping=ping)
-    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, crickets=crickets, murmur=murmur, alarm=alarm, engine_bad=engine_bad)
+    D = dict(wind=wind, hum=hum, hiss=hiss, creak=creak, splash=splash, crank=crank, waves=waves, rumble=rumble, rush=rush, turb=turb, insects=insects, frogs=frogs, crickets=crickets, birds=birds, murmur=murmur, alarm=alarm, engine_bad=engine_bad)
     for ev in events:
         t0, kind, g = ev[0], ev[1], ev[2]
         if kind in D:

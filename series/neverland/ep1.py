@@ -636,8 +636,12 @@ def SFX():
     def steps(t0, t1, kind, every, g, jit=.06, seed=0):
         r = random.Random(seed); t_ = t0
         while t_ < t1:
-            ev.append((t_ + r.uniform(-jit, jit), kind, g * r.uniform(.75, 1.0))); t_ += every * r.uniform(.9, 1.1)
+            ev.append((t_ + r.uniform(-jit, jit), kind, .45 * g * r.uniform(.75, 1.0))); t_ += every * r.uniform(.9, 1.1)
     ev.append((0.0, "crickets", .06, B["hook"][2]))
+    # днём на улице тихо поют птицы: двор приюта, свободное время, начало сцены с Конни до вечера
+    ev.append((B["intro"][1], "birds", .05, B["intro"][2] - B["intro"][1]))
+    ev.append((B["rules"][1], "birds", .05, B["rules"][2] - B["rules"][1]))
+    ev.append((B["conny"][1], "birds", .03, at("conny", .34) - B["conny"][1]))
     ev.append((at("conny", .34), "crickets", .03, B["conny"][2] - at("conny", .34)))
     ev.append((B["decide"][1], "crickets", .065, TOTAL - B["decide"][1]))
     steps(at("intro", .3), at("intro", .62), "step_run", .3, 0.150, seed=1)
