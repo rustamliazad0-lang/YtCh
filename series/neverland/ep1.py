@@ -243,7 +243,7 @@ def bg_gate(Cm, opn, night=True, truck_on=True, lamp=1.0, seed=11, flap=0.0):
         if lamp > 0:
             g = Cm.p(0, 0, Zt); kk = Cm.k(Zt)
             o += f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{3 * kk:.1f}" ry="{.6 * kk:.1f}" fill="#ffd98a" opacity=".14"/>'
-        o += W.truck_rear(Cm, 0.0, Zt, night=night, flap=flap)
+        o += W.truck_rear(Cm, 0.0, Zt, night=night, flap=max(flap, .18 * opn))
     o += W.wall_gate(Cm, P, Zw, night=night, lamp=lamp, wicket=opn)
     o += W.path(Cm, P, 0, 0, 2.5, Zw - .2, 1.4, "#3a4460" if night else "#e2d4b2", seed + 5)
     if night:
@@ -633,9 +633,9 @@ def SFX():
         r = random.Random(seed); t_ = t0
         while t_ < t1:
             ev.append((t_ + r.uniform(-jit, jit), kind, g * r.uniform(.75, 1.0))); t_ += every * r.uniform(.9, 1.1)
-    ev.append((0.0, "crickets", .2, B["hook"][2]))
-    ev.append((at("conny", .34), "crickets", .1, B["conny"][2] - at("conny", .34)))
-    ev.append((B["decide"][1], "crickets", .22, TOTAL - B["decide"][1]))
+    ev.append((0.0, "crickets", .06, B["hook"][2]))
+    ev.append((at("conny", .34), "crickets", .03, B["conny"][2] - at("conny", .34)))
+    ev.append((B["decide"][1], "crickets", .065, TOTAL - B["decide"][1]))
     steps(at("intro", .3), at("intro", .62), "step_run", .19, 0.150, seed=1)
     steps(at("intro", .62), B["intro"][2], "step_soft", .55, 0.135, seed=2)
     steps(B["mama"][1], at("mama", .5), "step_soft", .62, 0.105, seed=3)

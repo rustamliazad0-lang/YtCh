@@ -557,7 +557,7 @@ def shelf(Cm, X, Z, W=1.6, H=2.0, seed=8):
 
 
 # ---------------------------------------------------------------- стена без верха и ворота-тоннель
-GATE = dict(R=2.5, Hs=4.0, D=7.0)          # полуширина арки, высота пят арки, глубина проёма (толщина стены)
+GATE = dict(R=2.5, Hs=4.0, D=4.5)          # полуширина арки, высота пят арки, глубина проёма (толщина стены)
 GATE_LAMP = (0.0, 5.9, 0.0)                 # фонарь под сводом у дальнего конца (Z добавляется: Z + D)
 
 
@@ -581,10 +581,6 @@ def wall_gate(Cm, P, Z, night=False, opn=1.0, lamp=0.0, x0=-60, x1=60, H=80.0, s
     near = [Cm.p(x, y, Z) for x, y in ap]; far = [Cm.p(x, y, Z + D) for x, y in ap]
     o = ""
     Zg = Z + D; wx0, wx1, wh = .3, 1.5, 2.15                # калитка в правой створке
-    if wicket > 0:   # открытая створка калитки повёрнута внутрь двора (за плоскостью ворот)
-        ang = wicket * 1.3; ex = wx1 - (wx1 - wx0) * math.cos(ang); ez = Zg + (wx1 - wx0) * math.sin(ang)
-        o += poly(Cm, [(wx1, 0.05, Zg), (ex, 0.05, ez), (ex, wh, ez), (wx1, wh, Zg)], "#0e0e10")
-        o += line(Cm, (wx1, 0.05, Zg), (ex, 0.05, ez), "#26262a", 1.2) + line(Cm, (ex, 0.05, ez), (ex, wh, ez), "#26262a", 1.2)
     # внутренние стены и свод тоннеля: полосы между ближней и дальней аркой, вглубь темнее
     nseg = 6
     for j in range(nseg - 1, -1, -1):
@@ -601,7 +597,7 @@ def wall_gate(Cm, P, Z, night=False, opn=1.0, lamp=0.0, x0=-60, x1=60, H=80.0, s
     for j in range(1, 9):
         o += line(Cm, (-R, 0, Z + D * j / 9), (R, 0, Z + D * j / 9), mix("#000000", dark, .3), max(.6, .02 * Cm.k(Z + D * j / 9)), 'opacity=".4"')
     # темнота в глубине: всё, что видно в дальнем конце, тонет в тени
-    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in far) + f'" fill="{dark}" opacity="{.25 * tunnel_dark:.2f}"/>'
+    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in far) + f'" fill="{dark}" opacity="{.12 * tunnel_dark:.2f}"/>'
     o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in near) + f'" fill="{dark}" opacity="{.18 * tunnel_dark:.2f}"/>'
     if lamp > 0:   # фонарь под сводом у дальнего конца: тёплое пятно на своде и на полу
         lx, ly = Cm.p(GATE_LAMP[0], GATE_LAMP[1], Z + D - .3); kk = Cm.k(Z + D - .3)
@@ -612,30 +608,43 @@ def wall_gate(Cm, P, Z, night=False, opn=1.0, lamp=0.0, x0=-60, x1=60, H=80.0, s
               f'<ellipse cx="{g[0]:.1f}" cy="{g[1]:.1f}" rx="{1.8 * kk:.1f}" ry="{.35 * kk:.1f}" fill="#ffd98a" opacity="{.18 * lamp:.2f}"/>'
               f'<defs><radialGradient id="glamp"><stop offset="0" stop-color="#ffd98a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>'
               f'<circle cx="{lx:.1f}" cy="{ly + .2 * kk:.1f}" r="{2.0 * kk:.1f}" fill="url(#glamp)" opacity="{lamp:.2f}"/>')
-    # глухие чёрные ворота в глубине проёма: две створки по форме арки, филёнки, заклёпки, щель посередине
-    gp = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in far) + " Z"
-    if wicket > 0:
-        h = [Cm.p(wx0, .05, Zg), Cm.p(wx1, .05, Zg), Cm.p(wx1, wh, Zg), Cm.p(wx0, wh, Zg)]
-        gp += " M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in h) + " Z"
-    gc = "#0d0d10" if night else "#1a1a1e"
-    o += f'<path d="{gp}" fill="{gc}" fill-rule="evenodd"/>'
-    kg = Cm.k(Zg); ln = "#2a2a30" if night else "#36363c"
-    o += line(Cm, (0, 0, Zg - .01), (0, Hs + R - .05, Zg - .01), "#000000", max(1, .03 * kg))
-    for sg in (-1, 1):
-        for (ya, yb) in ((.3, 1.9), (2.2, 3.7)):
-            xa_, xb_ = sg * .25, sg * (R - .25)
-            if sg > 0 and ya < 2:
-                continue   # там калитка
-            o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (Cm.p(xa_, ya, Zg - .01), Cm.p(xb_, ya, Zg - .01), Cm.p(xb_, yb, Zg - .01), Cm.p(xa_, yb, Zg - .01))) + f'" fill="none" stroke="{ln}" stroke-width="{max(1, .025 * kg):.1f}"/>'
-        for yy in (.6, 1.6, 2.6, 3.4):
-            p = Cm.p(sg * .15, yy, Zg - .01)
-            o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{max(1, .035 * kg):.1f}" fill="{ln}"/>'
-    o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (Cm.p(wx0, .05, Zg - .01), Cm.p(wx1, .05, Zg - .01), Cm.p(wx1, wh, Zg - .01), Cm.p(wx0, wh, Zg - .01))) + f'" fill="none" stroke="{ln}" stroke-width="{max(1, .03 * kg):.1f}"/>'
-    if wicket > 0:   # в проёме калитки свет двора
-        h = [Cm.p(wx0, .05, Zg), Cm.p(wx1, .05, Zg), Cm.p(wx1, wh, Zg), Cm.p(wx0, wh, Zg)]
-        o += '<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in h) + f'" fill="#ffd98a" opacity="{.2 * wicket:.2f}"/>'
-    if wicket > 0 and lamp > 0:   # из калитки падает тёплый свет двора на пол проёма
-        o += poly(Cm, [(wx0, .01, Zg), (wx1, .01, Zg), (wx1 + .5, .01, Zg - 2.4), (wx0 - .3, .01, Zg - 2.4)], "#ffd98a", f'opacity="{.12 * lamp * wicket:.2f}"')
+    # решётчатые ворота в глубине проёма: тонкие прутья, как арматура, сеткой по форме арки; сквозь них в тени
+    # виден двор и грузовик. В правой створке калитка-решётка, открывается внутрь двора.
+    iron = "#151517" if night else "#2a2826"; kg = Cm.k(Zg); wv = max(.8, .028 * kg); wh_ = max(1, .045 * kg)
+    def top(x):
+        return Hs + math.sqrt(max(0.0, R * R - x * x)) - .02
+    def in_hole(x, y):
+        return wicket > 0 and wx0 - .01 <= x <= wx1 + .01 and y <= wh + .01
+    x = -R + .09
+    while x < R - .05:   # вертикальные прутья
+        yt = top(x)
+        if wicket > 0 and wx0 <= x <= wx1:
+            o += line(Cm, (x, wh, Zg), (x, yt, Zg), iron, wv)
+        else:
+            o += line(Cm, (x, 0, Zg), (x, yt, Zg), iron, wv)
+        x += .18
+    y = .45
+    while y < Hs + R - .1:   # поперечины сеткой
+        xr = R if y <= Hs else math.sqrt(max(0.0, R * R - (y - Hs) ** 2))
+        if wicket > 0 and y <= wh:
+            o += line(Cm, (-xr, y, Zg), (wx0, y, Zg), iron, wv) + line(Cm, (wx1, y, Zg), (xr, y, Zg), iron, wv)
+        else:
+            o += line(Cm, (-xr, y, Zg), (xr, y, Zg), iron, wv)
+        y += .45
+    o += '<polyline points="' + " ".join(f"{x_:.1f},{y_:.1f}" for x_, y_ in far) + f'" fill="none" stroke="{iron}" stroke-width="{wh_ * 1.6:.1f}"/>'   # рама по арке
+    o += line(Cm, (0, 0, Zg), (0, Hs + R, Zg), iron, wh_)   # стык створок
+    for yy in (.15, 2.2):
+        o += line(Cm, (-R, yy, Zg), (R, yy, Zg), iron, wh_)
+    if wicket > 0:   # открытая калитка-решётка повёрнута внутрь двора
+        ang = wicket * 1.25; L = wx1 - wx0
+        P_ = lambda u, yy: (wx1 - L * u * math.cos(ang), yy, Zg + L * u * math.sin(ang))
+        for j in range(7):
+            u = j / 6; o += line(Cm, P_(u, 0.05), P_(u, wh), iron, wv)
+        for yy in (.05, .5, .95, 1.4, 1.85, wh):
+            o += line(Cm, P_(0, yy), P_(1, yy), iron, wv if .05 < yy < wh else wh_)
+        o += line(Cm, (wx0, wh, Zg), (wx1, wh, Zg), iron, wh_) + line(Cm, (wx0, 0, Zg), (wx0, wh, Zg), iron, wh_)
+    else:
+        o += '<polygon points="' + " ".join(f"{x_:.1f},{y_:.1f}" for x_, y_ in (Cm.p(wx0, .05, Zg), Cm.p(wx1, .05, Zg), Cm.p(wx1, wh, Zg), Cm.p(wx0, wh, Zg))) + f'" fill="none" stroke="{iron}" stroke-width="{wh_:.1f}"/>'
     # лицевая стена с арочным вырезом (evenodd), кирпич узором в масштабе глубины Z
     top_y = Cm.p(0, H, Z)[1]; bot = Cm.p(0, 0, Z)[1]
     xa, xb = Cm.p(x0, 0, Z)[0], Cm.p(x1, 0, Z)[0]
