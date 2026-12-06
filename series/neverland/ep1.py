@@ -210,7 +210,7 @@ def bg_estate(Cm, P, night=False, lit=0.0, seed=1, path_on=True, mz=30):
 
 
 def bg_class(Cm):
-    o = '<rect x="-300" y="-400" width="1680" height="2800" fill="#e9dcc4"/>' + W.room(Cm, 10, 13, 3.4, "#efe2c8", "#c49a6c", "#f4ead6", win_left=3, light=1)
+    o = wood_room(Cm, 1.0, D=13, back_win=0, win_left=3, seed=41, furniture=False, pictures=False)   # класс тоже деревянный
     o += W.blackboard(Cm, 0, 12.99) + W.shelf(Cm, 3.8, 12.3) + W.shelf(Cm, -3.8, 12.3, seed=9)
     return o
 
@@ -246,7 +246,7 @@ def dining_table(Cm, tz, X0=-3.4, X1=3.4, plates=True, seed=0):
     return o
 
 
-def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=31):
+def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=31, furniture=True, pictures=True):
     """Всё внутри дома из дерева: стены из вертикальных досок, пол из досок, потолок с тёмными балками, столбы,
     буфет с посудой, высокие часы, картины в рамах, подвесные лампы."""
     import random as _r
@@ -271,7 +271,7 @@ def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=
         xc = x0 + (j + 1) * Wd / (back_win + 1)
         o += W.window_front(Cm, xc - .55, xc + .55, 1.3, 2.4, z1 - .02, {"shutter": "#8aa09a"}, lit=.0, shutters=False)
         o += W.poly(Cm, [(xc - .65, 1.22, z1 - .03), (xc + .65, 1.22, z1 - .03), (xc + .65, 1.3, z1 - .03), (xc - .65, 1.3, z1 - .03)], WOOD["post"])
-    for xc in (x0 + Wd / (back_win + 1) * 1.5, x0 + Wd / (back_win + 1) * 2.5):   # картины между окнами
+    for xc in ((x0 + Wd / (back_win + 1) * 1.5, x0 + Wd / (back_win + 1) * 2.5) if pictures else ()):   # картины между окнами
         o += W.poly(Cm, [(xc - .3, 1.6, z1 - .03), (xc + .3, 1.6, z1 - .03), (xc + .3, 2.2, z1 - .03), (xc - .3, 2.2, z1 - .03)], "#5a3a22")
         o += W.poly(Cm, [(xc - .24, 1.66, z1 - .04), (xc + .24, 1.66, z1 - .04), (xc + .24, 2.14, z1 - .04), (xc - .24, 2.14, z1 - .04)], r.choice(["#8fae8a", "#c9b07a", "#9ab4c8"]))
         o += W.poly(Cm, [(xc - .24, 1.66, z1 - .05), (xc + .24, 1.66, z1 - .05), (xc + .1, 1.9, z1 - .05)], "#6a8a5a", 'opacity=".7"')
@@ -279,6 +279,8 @@ def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=
         for xw, s_ in ((x0, 1), (x1, -1)):
             o += W.box(Cm, min(xw, xw + .25 * s_), max(xw, xw + .25 * s_), 0, H, zz - .12, zz + .12, WOOD["post"], W.mix(WOOD["post"], "#000000", .2), WOOD["post"])
     o += W.box(Cm, -.15, .15, H - .25, H, z0, z1, WOOD["beam"], W.mix(WOOD["beam"], "#000000", .2), WOOD["beam"])   # продольная балка
+    if not furniture:
+        return o
     # буфет с тарелками справа у задней стены
     bx, bz = x1 - 1.3, z1 - .5
     o += W.box(Cm, bx - .8, bx + .8, 0, .9, bz - .1, bz + .4, WOOD["furn"], W.mix(WOOD["furn"], "#000000", .2), WOOD["top"])
@@ -445,10 +447,12 @@ def s_mama(t, u, b):
         l = since(t, b, 0); m = ss(l / 3.4); Cm = F.CamM(540, 760, 1500, 1.5, ox=-.6 + 1.0 * m, oz=-.2 + .3 * m); tz = 2.4
         o = bg_dining(Cm, 1.0, tz=6.0)
         names = (("Дон", -2.0), ("Джильда", -1.0), ("Эмма", 0), ("Норман", 1.0), ("Рэй", 2.0))
-        o += "".join(kid(Cm, n, X, tz + 1.5, "front", "радость" if n in ("Эмма", "Дон") else "спокойствие", pose=dict(stand=True), lift=-.22, shadow=False) for n, X in names)
-        o += W.box(Cm, -2.8, 2.8, .72, .8, tz, tz + 1.2, "#a87e56", "#946c48", "#c49a70") + W.poly(Cm, [(-2.7, .801, tz + .05), (2.7, .801, tz + .05), (2.7, .801, tz + 1.15), (-2.7, .801, tz + 1.15)], "#f8f2e6") + W.poly(Cm, [(-2.7, .801, tz), (2.7, .801, tz), (2.7, .45, tz), (-2.7, .45, tz)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
+        th = .5   # детский стол пониже, дети сидят на стульях лицом к нам
+        o += "".join(W.chair(Cm, X, tz + 1.45, wood=WOOD["furn"], back_far=True, seat=.3, back=.95) for n, X in names)
+        o += "".join(kid(Cm, n, X, tz + 1.35, "front", "радость" if n in ("Эмма", "Дон") else "спокойствие", pose=dict(stand=True, sit=True, arms=[(30, 60), (30, 60)]), lift=-.14, shadow=False) for n, X in names)
+        o += W.box(Cm, -2.8, 2.8, th - .08, th, tz, tz + 1.2, "#946a44", "#865c38", WOOD["top"]) + W.poly(Cm, [(-2.7, th + .001, tz + .05), (2.7, th + .001, tz + .05), (2.7, th + .001, tz + 1.15), (-2.7, th + .001, tz + 1.15)], "#f8f2e6") + W.poly(Cm, [(-2.7, th + .001, tz), (2.7, th + .001, tz), (2.7, .2, tz), (-2.7, .2, tz)], "#efe6d6", ' stroke="#d8ccb8" stroke-width="2"')
         for n, X in names:
-            p = Cm.p(X, .81, tz + .8); kk = Cm.k(tz + .8)
+            p = Cm.p(X, th + .01, tz + .8); kk = Cm.k(tz + .8)
             o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.2 * kk:.1f}" ry="{.06 * kk:.1f}" fill="#ffffff" stroke="#d8ccc0" stroke-width="1"/><ellipse cx="{p[0]:.1f}" cy="{p[1] - 2:.1f}" rx="{.11 * kk:.1f}" ry="{.03 * kk:.1f}" fill="#e8b860"/>'
             o += F.motes(t, 3, int(X * 10) + 70, "#ffffff", .35, area=(p[0] - 25, p[1] - 90, p[0] + 25, p[1] - 10), size=(3, 6), drift=(0, -40))   # пар над тарелкой
         o += walker(Cm, "Изабелла", t, b[1], -2.6, 2.0, .5, emo="радость")
@@ -467,12 +471,12 @@ def s_mama(t, u, b):
 def s_tests(t, u, b):
     k = shot(t, b, [.3, .74])
     if k == 0:   # класс: камера плывёт по проходу между партами вперёд, свет из окон, пыль в лучах
-        l = since(t, b, 0); m = ss(l / 3.6); Cm = F.CamM(540, 700, 1400, 1.6 - .1 * m, oz=1.6 * m)
+        l = since(t, b, 0); m = ss(l / 3.6); Cm = F.CamM(540, 700, 1400, 1.6 - .1 * m, oz=1.3 * m)
         o = bg_class(Cm)
-        for n, X, Zz in sorted([("Джильда", -1.8, 10), ("Дон", 1.8, 10), ("Фил", -1.8, 7.7), ("Рэй", 1.8, 7.7), ("Эмма", -1.8, 5.4), ("Норман", 1.8, 5.4)], key=lambda q: -q[2]):
-            o += W.desk(Cm, X, Zz)
-            o += kid(Cm, n, X, Zz - .55, "back", pose=dict(stand=True, arms=[(25, 70), (25, 70)]), lift=-.38 + .01 * math.sin(t * 7 + X), shadow=False)
-            o += W.box(Cm, X - .25, X + .25, 0, .95, Zz - .9, Zz - .86, "#a87e56", "#8a6644", "#b88e64")
+        for n, X, Zz in sorted([("Джильда", -1.0, 10), ("Дон", 1.0, 10), ("Фил", -1.0, 7.9), ("Рэй", 1.0, 7.9), ("Эмма", -1.0, 5.8), ("Норман", 1.0, 5.8)], key=lambda q: -q[2]):
+            o += W.desk(Cm, X, Zz, h=.56)   # сидят за партами на стульях спиной к нам
+            o += kid(Cm, n, X, Zz - .5, "back", pose=dict(stand=True, sit=True, arms=[(25, 70), (25, 70)]), lift=-.13 + .006 * math.sin(t * 7 + X), shadow=False)
+            o += W.chair(Cm, X, Zz - .45, wood=WOOD["furn"], back_far=False, seat=.31, back=.4)
         o += dining_light(Cm, t, wins=3, D=13) + F.wash("#ffd79a", .2, 0, 500)
         return fin(o, warm=True)
     if k == 1:   # трое по очереди: имя и черта характера; фон размыт и едет в другую сторону

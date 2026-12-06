@@ -510,26 +510,27 @@ def room(Cm, W, D, H, wall, floor, ceil, win_left=0, light=0.0, seed=7, back_win
     return o
 
 
-def desk(Cm, X, Z, wood="#b48c62", paper=True):
-    o = box(Cm, X - .6, X + .6, .7, .76, Z - .35, Z + .35, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
+def desk(Cm, X, Z, wood="#b48c62", paper=True, h=.76):
+    o = box(Cm, X - .6, X + .6, h - .06, h, Z - .35, Z + .35, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
     for dx in (-.55, .5):
         for dz in (-.3, .25):
-            o += box(Cm, X + dx, X + dx + .05, 0, .7, Z + dz, Z + dz + .05, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
+            o += box(Cm, X + dx, X + dx + .05, 0, h - .06, Z + dz, Z + dz + .05, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
     if paper:
-        o += poly(Cm, [(X - .2, .761, Z - .2), (X + .15, .761, Z - .22), (X + .18, .761, Z + .12), (X - .17, .761, Z + .14)], "#fbf8f0")
+        o += poly(Cm, [(X - .2, h + .001, Z - .2), (X + .15, h + .001, Z - .22), (X + .18, h + .001, Z + .12), (X - .17, h + .001, Z + .14)], "#fbf8f0")
         for j in range(4):
             zz = Z - .15 + j * .07
-            o += line(Cm, (X - .14, .762, zz), (X + .1, .762, zz), "#9a9aa8", .8)
+            o += line(Cm, (X - .14, h + .002, zz), (X + .1, h + .002, zz), "#9a9aa8", .8)
     return o
 
 
-def chair(Cm, X, Z, wood="#a87e56", back_far=True):
-    o = box(Cm, X - .22, X + .22, .42, .46, Z - .22, Z + .22, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
+def chair(Cm, X, Z, wood="#a87e56", back_far=True, seat=.46, back=1.0):
+    o = ""
     for dx in (-.2, .16):
         for dz in (-.2, .16):
-            o += box(Cm, X + dx, X + dx + .04, 0, .42, Z + dz, Z + dz + .04, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
+            o += box(Cm, X + dx, X + dx + .04, 0, seat - .04, Z + dz, Z + dz + .04, mix(wood, "#000000", .25), mix(wood, "#000000", .3), wood)
+    o += box(Cm, X - .22, X + .22, seat - .04, seat, Z - .22, Z + .22, mix(wood, "#000000", .1), mix(wood, "#000000", .2), wood)
     zb = Z + .2 if back_far else Z - .22
-    o += box(Cm, X - .22, X + .22, .46, 1.0, zb, zb + .04, wood, mix(wood, "#000000", .2), wood)
+    o += box(Cm, X - .22, X + .22, seat, back, zb, zb + .04, wood, mix(wood, "#000000", .2), wood)
     return o
 
 

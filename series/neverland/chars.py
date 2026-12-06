@@ -561,6 +561,8 @@ def _posed_legs(c, view, pose, cols):
     thc, shc = cols; legs, _, _ = _gait(view, pose); o = ""
     fx = {"three": .8, "side": 1.0}.get(view, 0)
     if view in ("front", "back"):
+        if pose.get("sit"):   # сидит за столом: ноги скрыты столом и сиденьем
+            return ""
         for i, x in enumerate((-11, 11)):
             a, b = legs[i]; lift = 0 if pose.get("stand") or pose.get("ph") is None else 12 * max(0.0, math.sin(pose["ph"] + i * math.pi))
             an = (x, -16 - lift)
