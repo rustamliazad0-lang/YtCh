@@ -25,6 +25,43 @@ BEATS = [
     ("end", "Дети бегут назад, / не чувствуя ног. / Теперь они знают: / Грейс-Филд / не приют. / Это *ферма*. / И растят здесь / *их*. / А кролик Конни / так и остался лежать / *у грузовика*.", {}),
 ]
 TL, TOTAL = timeline(BEATS, rate=.16)
+
+
+def voice_retime(tl, fn):
+    """Если есть озвучка (video/voice-1-times.json: длительность каждой фразы), субтитры и сцены идут по голосу:
+    фраза длится столько, сколько звучит, куски внутри делятся по слогам, между фразами пауза.
+    После фразы «Они говорят о вкусе» пауза на голоса существ."""
+    import json
+    from story_video import syl
+    V = json.load(open(fn)); D = V["sent"]; t = .3; out = []
+    for i, (name, b0, b1, opt, cs) in enumerate(tl):
+        nb0 = 0.0 if i == 0 else t; ncs = []; grp = []
+        for c in cs:
+            grp.append(c)
+            txt = c[2].replace("*", "")
+            if re.search(r"[.!?…]$", txt) or c is cs[-1]:
+                sent = " ".join(g[2].replace("*", "") for g in grp); d = D.get(sent, sum(g[1] - g[0] for g in grp))
+                w = [max(1, syl(g[2].replace("*", ""))) for g in grp]; s = sum(w)
+                for g, ww in zip(grp, w):
+                    ncs.append([t, t + d * ww / s, g[2]]); t += d * ww / s
+                t += .45
+                if sent == "Они говорят о вкусе.":
+                    V_dem = V.get("dem", 0.0); opt = dict(opt, t_dem=t); t += V_dem + .3
+                grp = []
+        t += .25
+        out.append([name, nb0, t, opt, ncs])
+    for i in range(len(out) - 1):
+        out[i][2] = out[i + 1][1]
+    out[-1][2] = t + 2.4
+    for b in out:
+        for k in range(len(b[4]) - 1):
+            b[4][k][1] = b[4][k + 1][0]
+    return out, out[-1][2]
+
+
+_VT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video", "voice-1-times.json")
+if os.path.exists(_VT):
+    TL, TOTAL = voice_retime(TL, _VT)
 PPM = 344 / 1.35
 
 DAY = dict(sky=("#cfe0e6", "#f6ecd8"), g=("#c6d9a2", "#9fbd80", "#8aab6c", "#7a9c62"), tree=("#a3c28e", "#7ea474", "#5e8460"), trunk="#8a6a4e", cloud="#ffffff",
