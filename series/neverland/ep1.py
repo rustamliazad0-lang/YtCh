@@ -36,7 +36,7 @@ def voice_retime(tl, fn):
     from story_video import syl
     V = json.load(open(fn))
     if "abs" in V:
-        return voice_abs(tl, V["abs"], syl)
+        return voice_abs(tl, V["abs"], syl, V.get("dem_lines", []))
     D = V["sent"]; t = .3; out = []
     for i, (name, b0, b1, opt, cs) in enumerate(tl):
         nb0 = 0.0 if i == 0 else t; ncs = []; grp = []
@@ -63,7 +63,7 @@ def voice_retime(tl, fn):
     return out, out[-1][2]
 
 
-def voice_abs(tl, A, syl):
+def voice_abs(tl, A, syl, DL=()):
     """Голос владельца (voice1_build.py): у каждой фразы точное начало и конец в записи; куски внутри по слогам,
     сцена меняется в паузе перед первой фразой следующего блока."""
     out = []
@@ -77,6 +77,11 @@ def voice_abs(tl, A, syl):
                 for g, ww in zip(grp, w):
                     ncs.append([t, t + (b - a) * ww / s_, g[2]]); t += (b - a) * ww / s_
                 grp = []
+                if sent == "Они говорят о вкусе.":   # реплики существ между фразами рассказчика
+                    for a2, b2, txt in DL:
+                        ps = [x.strip() for x in txt.split("/")]; w = [max(1, syl(x)) for x in ps]; s2 = sum(w); t2 = a2
+                        for x, ww in zip(ps, w):
+                            ncs.append([t2, t2 + (b2 - a2) * ww / s2, x]); t2 += (b2 - a2) * ww / s2
         out.append([name, 0.0, ncs[-1][1], opt, ncs])
     for i in range(1, len(out)):
         out[i][1] = max(out[i - 1][4][-1][1], out[i][4][0][0] - .25)

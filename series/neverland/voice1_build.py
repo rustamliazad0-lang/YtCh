@@ -4,6 +4,8 @@
 import os, re, json, difflib, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); V = os.path.join(HERE, "video")
 NUMW = {"12": "двенадцатого", "38": "тридцатьвосемь", "11": "одиннадцати", "300": "триста"}
+DEM_LINES = [(0.0, 2.62, "«Свежая. / Но не из лучших».") , (3.14, 7.42, "«Лучших здесь / растят отдельно. / Трое, / у всех высшие баллы»."),
+             (8.02, 9.1, "«И долго / их ждать?»"), (9.56, 13.38, "«Пусть подрастут. / Такие попадают на стол / раз в несколько лет».")]
 norm = lambda s: re.sub(r"[^а-яa-z]", "", s.lower().replace("ё", "е"))
 
 
@@ -42,7 +44,7 @@ def main():
             if m[c] is not None and c0 <= d < c1 and m[d] == m[c]:
                 return m[c]
         return next(m[c] for c in rng if m[c] is not None)
-    dem = os.path.join(V, "voice-1-demons.mp3"); gap = dur(dem) + .6 if os.path.exists(dem) else 0.0
+    dem = os.path.join(V, "voice-1-demons.mp3"); gap = dur(dem) / .85 + .6 if os.path.exists(dem) else 0.0
     narr = os.path.join(V, "voice-1-narr.mp3"); abs_ = {}; cut = None; shift = 0.0
     for i, s in enumerate(S):
         c1 = pos[i + 1] if i + 1 < len(S) else len(scr)
@@ -50,11 +52,14 @@ def main():
         abs_[s] = [W[a][0] + shift, W[b][1] + shift]
         if s == "Они говорят о вкусе.":
             cut = W[b][1] + .15; abs_[s][1] = cut; shift = gap
-    json.dump({"abs": abs_, "dem": gap, "t_dem": cut}, open(os.path.join(V, "voice-1-times.json"), "w"), ensure_ascii=False, indent=0)
+    lines = []   # реплики существ субтитрами: начало и конец каждой (запись ниже по тону, поэтому / .85)
+    for a, b, txt in (DEM_LINES if gap else []):
+        lines.append([cut + .3 + a / .85, cut + .3 + b / .85, txt])
+    json.dump({"abs": abs_, "dem": gap, "t_dem": cut, "dem_lines": lines}, open(os.path.join(V, "voice-1-times.json"), "w"), ensure_ascii=False, indent=0)
     out = os.path.join(V, "voice-1.mp3")
     if gap:
-        fc = (f"[0:a]atrim=0:{cut},asetpts=N/SR/TB[a0];[0:a]atrim={cut},asetpts=N/SR/TB[a1];"
-              f"[1:a]aresample=44100,asetrate=44100*0.85,aresample=44100,volume=1.4,adelay=300|300,apad=pad_dur=.3[d];[a0][d][a1]concat=n=3:v=0:a=1[o]")
+        fc = (f"[0:a]aresample=44100,aformat=channel_layouts=mono,asplit[n0][n1];[n0]atrim=0:{cut:.3f},asetpts=N/SR/TB[a0];[n1]atrim={cut:.3f},asetpts=N/SR/TB[a1];"
+              f"[1:a]aresample=44100,asetrate=44100*0.85,aresample=44100,volume=1.4,aformat=channel_layouts=mono,adelay=300,apad=pad_dur=0.3[d];[a0][d][a1]concat=n=3:v=0:a=1[o]")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", narr, "-i", dem, "-filter_complex", fc, "-map", "[o]", "-ac", "1", "-b:a", "160k", out], check=True)
     else:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", narr, "-c", "copy", out], check=True)
