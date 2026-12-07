@@ -153,6 +153,36 @@ def mid(name, x, y, s, view="three", emo="спокойствие", flip=False, a
     return C.char(name, view, emo, x=x, y=y, s=s, flip=flip, pose=dict(stand=True, arms=arms or [None, None]), head_rot=rot)
 
 
+def prone(name, x, y, s, emo="испуг", view="front", flip=False, cover=False):
+    """Ребёнок лежит на животе лицом к нам (под грузовиком): спина и ноги уходят от камеры и почти не видны,
+    видны голова, плечи и предплечья на земле. (x, y) — точка земли под подбородком; s — масштаб головы."""
+    c = C.CH[name]; sk, sks, skol = c.get("skin", (C.SKIN, C.SKIN_S, C.SKIN_OL))
+    cl, cls, clo = "#f4efe6", "#e2dace", "#d6cbbb"
+    tr = f'translate({x:.1f} {y:.1f}) scale({-s if flip else s:.3f} {s:.3f})'
+    o = f'<g transform="{tr}">'
+    o += '<ellipse cx="0" cy="8" rx="120" ry="14" fill="#000" opacity=".35"/>'   # тень на земле
+    o += f'<path d="M-46 -40 Q0 -58 46 -40 L52 -24 Q0 -36 -52 -24 Z" fill="{cls}" stroke="{clo}" stroke-width="2"/>'   # спина уходит вдаль
+    o += f'<path d="M-62 4 Q-66 -30 -40 -36 Q0 -44 40 -36 Q66 -30 62 4 Z" fill="{cl}" stroke="{clo}" stroke-width="2.2"/>'   # плечи
+    for sg in (-1, 1):   # предплечья лежат на земле, кисти впереди
+        o += f'<path d="M{sg * 50} -6 Q{sg * 70} 2 {sg * 30} 6 L{sg * 14} 4" stroke="{clo}" stroke-width="22" stroke-linecap="round" fill="none"/>'
+        o += f'<path d="M{sg * 50} -6 Q{sg * 70} 2 {sg * 30} 6 L{sg * 14} 4" stroke="{cl}" stroke-width="18" stroke-linecap="round" fill="none"/>'
+        if not (cover and sg == 1):
+            o += f'<ellipse cx="{sg * 12}" cy="4" rx="11" ry="7" fill="{sk}" stroke="{skol}" stroke-width="1.6"/>'
+    o += f'<g transform="translate(0 -40)">{C.head(c, view, emo)}</g>'
+    o += '</g>'
+    return o
+
+
+def cover_hand(x, y, s, flip=False):
+    """Ладонь, зажимающая рот (рука лежащего рядом), пальцы поверх губ."""
+    sk, skol = C.SKIN, C.SKIN_OL
+    return (f'<g transform="translate({x:.1f} {y:.1f}) scale({-s if flip else s:.3f} {s:.3f})">'
+            f'<path d="M70 26 Q40 22 22 14" stroke="#d6cbbb" stroke-width="24" stroke-linecap="round" fill="none"/>'
+            f'<path d="M70 26 Q40 22 22 14" stroke="#f4efe6" stroke-width="20" stroke-linecap="round" fill="none"/>'
+            f'<path d="M22 4 Q-4 -2 -18 4 Q-22 12 -14 18 Q4 24 24 22 Z" fill="{sk}" stroke="{skol}" stroke-width="1.8"/>'
+            f'<path d="M-10 6 Q4 8 16 6 M-12 12 Q4 15 18 13" stroke="{skol}" stroke-width="1.3" fill="none"/></g>')
+
+
 def bunny(x, y, s, rot=0):
     return (f'<g transform="translate({x:.1f} {y:.1f}) rotate({rot:.1f}) scale({s:.3f})">'
             f'<ellipse cx="-9" cy="-58" rx="7" ry="22" fill="#f1e6dc" stroke="#cdbcaa" stroke-width="2" transform="rotate(-12 -9 -58)"/>'
@@ -277,10 +307,12 @@ def bg_estate(Cm, P, night=False, lit=0.0, seed=1, path_on=True, mz=30):
     o = W.sky(P, Cm.vy, seed, clouds=not night, stars=night, moon=(830, 260, 46) if night else None)
     o += W.far_forest(Cm, P, 90, 16, seed + 1) + W.far_forest(Cm, P, 70, 13, seed + 2)
     o += W.ground(Cm, P, Cm.vy, seed + 3, tufts=220 if not night else 140, flowers=0 if night else 40)
-    o += W.forest_band(Cm, P, mz + 12, 13, seed + 4, step=3.0)
+    # лес начинается метрах в пятидесяти от дома: сзади и по бокам поляны
+    o += W.forest_band(Cm, P, mz + 48, 18, seed + 4, step=3.2, x0=-90, x1=90)
+    o += W.forest_band(Cm, P, mz + 20, 17, seed + 6, step=3.4, x0=-95, x1=-52) + W.forest_band(Cm, P, mz + 20, 17, seed + 7, step=3.4, x0=52, x1=95)
+    o += W.meadow_hills(Cm, P, seed + 8, z0=mz + 3, z1=mz + 46, night=night)
     o += W.manor(Cm, P, 0, mz, night=night, lit=lit)
-    if path_on:
-        o += W.path(Cm, P, 0, 0, getattr(Cm, "oz", 0) + .5, mz - 3.1, 1.1, "#e6d8b6" if not night else "#3a4460", seed + 5)
+    o += W.meadow_hills(Cm, P, seed + 9, z0=11, z1=mz - 4, xr=40, night=night, hmin=.2, hmax=.5)   # пологие бугры перед домом, без тропинки
     return o
 
 
@@ -471,7 +503,6 @@ def s_intro(t, u, b):
         l = since(t, b, 0); m = ss(l / 4.2)
         Cm = F.CamM(540, 520 + 220 * m, 1150, 13.0 - 8.5 * m, oz=-2 + 9 * m)
         o = bg_estate(Cm, DAY, seed=21, mz=34)
-        o += W.forest_band(Cm, DAY, 13, 10, 22, x0=-40, x1=-9, step=3) + W.forest_band(Cm, DAY, 13, 10, 24, x0=9, x1=40, step=3)
         o += F.depth_haze(Cm.vy - 160, Cm.vy + 140, "#fdf3dc", .45)
         o += F.birds(l, 620, 330, 5, 7, "#6a6a70") + F.sun(*SUNXY, 700, "#fff3cf", .7) + day_air(t, (0, 300 * m), 22)
         o += F.fg_frame_top(*FG_DAY, seed=4, dx=60 * m, y=-80 - 260 * (1 - m))
@@ -745,8 +776,7 @@ def s_demons(t, u, b):
         o += '<circle cx="150" cy="430" r="110" fill="#08090e"/><circle cx="930" cy="430" r="110" fill="#08090e"/><circle cx="150" cy="430" r="46" fill="#1e222c"/><circle cx="930" cy="430" r="46" fill="#1e222c"/>'
         o += monster(1000 - 140 * l, 1250, 1300, l * 3.0, eye=.0) + monster(1350 - 140 * l, 1270, 1250, l * 3.0 + 1, eye=0)
         o += '<rect x="-20" y="0" width="1120" height="420" fill="#090b11"/>'
-        o += C.char("Эмма", "three", "испуг", x=250, y=1640, s=1.6, pose=dict(stand=True, arms=[None, (60, 80)]))
-        o += C.char("Норман", "three", "испуг", x=440, y=1680, s=1.65, pose=dict(stand=True, arms=[None, (75, 95)]))
+        o += prone("Эмма", 300, 1840, 2.9, view="three") + prone("Норман", 790, 1850, 3.0, view="three", flip=True)
         o += F.motes(t, 18, 81, "#b8b0a0", .35, area=(0, 420, 1080, 1900), size=(1, 3), drift=(-20, -4))   # пыль от шагов
         return fin(cam(o, 1.03 + .03 * ss(l / 3), 0, 0), dark=True)
     if k == 1:   # снизу из-под грузовика: сверху днище и колесо, существа нависают над кузовом и разговаривают
@@ -774,8 +804,10 @@ def s_demons(t, u, b):
         return fin(cam(o, 1.04 + .06 * m, 0, 30 - 70 * m), dark=True)
     l = since(t, b, .7)   # Норман зажимает Эмме рот, оба замерли
     o = '<rect width="1080" height="1920" fill="#10141f"/><rect x="-20" y="0" width="1120" height="360" fill="#07080d"/>' + F.sun(800, 1100, 700, "#ffd98a", .1)
-    o += mid("Эмма", 430, 1880, 3.6, "three", "испуг", rot=1)
-    o += mid("Норман", 760, 1860, 3.4, "three", "испуг", flip=True, arms=[(140, 60), None])
+    o += '<rect y="1500" width="1080" height="420" fill="#141824"/>'   # земля под грузовиком
+    o += prone("Норман", 760, 1750, 3.2, view="three", flip=True, cover=True)
+    o += prone("Эмма", 380, 1790, 3.4, view="three")
+    o += cover_hand(380 + 14 * 3.4, 1790 - 22 * 3.4, 2.7, flip=False)
     return fin(cam(o, 1.0 + .04 * ss(l / 3)), dark=True)
 
 

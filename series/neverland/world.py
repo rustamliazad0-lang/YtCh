@@ -152,6 +152,30 @@ def tree(Cm, P, X, Z, h=8.0, seed=0, shadow=True):
     return o
 
 
+def meadow_hills(Cm, P, seed=7, z0=11.0, z1=70.0, xr=60, night=False, hmin=.5, hmax=1.4):
+    """Холмистая поляна: невысокие бугры травы, вдали сливаются в волнистую линию. Каждый бугор — силуэт в своей
+    глубине со светлой макушкой и тенью у подножия; дальние в дымке."""
+    r = random.Random(seed); hs = []
+    Z = z0
+    while Z < z1:
+        X = r.uniform(-xr, xr) * (.35 + Z / z1)
+        hs.append((Z, X, r.uniform(5, 11) * (1 + Z / 40), r.uniform(hmin, hmax) * (1 + Z / 50)))
+        Z += r.uniform(1.5, 4.0)
+    g0, g1 = P["g"][0], P["g"][2]
+    o = ""
+    for Z, X, w, hh in sorted(hs, reverse=True):
+        if hasattr(Cm, "vis") and not Cm.vis(Z):
+            continue
+        top = []
+        for j in range(17):
+            u = -1 + j / 8; top.append((X + u * w, hh * (.5 + .5 * math.cos(math.pi * u)), Z))
+        base = haze(mix(g0, g1, .7), Z, P) if not night else mix("#1a2232", "#000000", .1)
+        o += poly(Cm, top + [(X + w, 0, Z + .6), (X - w, 0, Z + .6)], base)
+        hi = [(x, y, Z) for x, y, _ in top[4:13]]
+        o += poly(Cm, hi + [(x, y * .55, Z) for x, y, _ in reversed(top[4:13])], haze(mix(g0, "#fff6d8", .22), Z, P) if not night else "#212b3e", 'opacity=".8"')
+    return o
+
+
 def forest_band(Cm, P, Z, h, seed, x0=-60, x1=60, step=2.6, jitter=1.5):
     r = random.Random(seed); o = []
     X = x0
