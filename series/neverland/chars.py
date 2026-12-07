@@ -314,6 +314,10 @@ def hair_layer(c, view, back):
         if view == "front":
             R = H["R"]; sd = H["side"]
             o += f'<path d="M{-R + 5} {sd - 6} C{-R - 1} -40 -20 -50 0 -50 C20 -50 {R + 1} -40 {R - 5} {sd - 6} Z" fill="{hsh}" transform="{tf}"/>'
+            if not H.get("bob"):
+                o += f'<ellipse cx="0" cy="-6" rx="{R - 1}" ry="{H["top"] - 8}" fill="{hsh}"/>'
+        if view == "three" and not H.get("bob"):   # затылок и волосы за ухом сплошной массой: фон не просвечивает между прядями
+            o += f'<ellipse cx="-3" cy="-6" rx="{H["R"] - 1}" ry="{H["top"] - 8}" fill="{hsh}"/><path d="M-6 34 Q-28 36 -40 24 Q-50 -6 -42 -32 Q-22 -54 8 -50 L6 34 Z" fill="{hsh}"/><path d="M14 -42 Q40 -36 45 -16 Q45 2 36 10 L14 10 Z" fill="{hsh}"/>'
         if H.get("bun"):
             bx, by = {"front": (-38, 2), "three": (-40, 0), "side": (-44, -4), "back": (34, 4)}[view]
             o += f'<circle cx="{bx}" cy="{by}" r="16" {st}/><path d="M{bx - 9} {by - 4} Q{bx} {by - 12} {bx + 9} {by - 4}" stroke="{hol}" stroke-width="1.1" fill="none" opacity=".5"/>'

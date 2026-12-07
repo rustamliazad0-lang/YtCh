@@ -95,8 +95,11 @@ def voice_abs(tl, A, syl, DL=()):
 
 
 _VT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video", "voice-1-times.json")
+DEM_LINES = []
 if os.path.exists(_VT):
     TL, TOTAL = voice_retime(TL, _VT)
+    import json as _json
+    DEM_LINES = _json.load(open(_VT)).get("dem_lines", [])
 PPM = 344 / 1.35
 
 DAY = dict(sky=("#cfe0e6", "#f6ecd8"), g=("#c6d9a2", "#9fbd80", "#8aab6c", "#7a9c62"), tree=("#a3c28e", "#7ea474", "#5e8460"), trunk="#8a6a4e", cloud="#ffffff",
@@ -233,10 +236,10 @@ def truck_inside(t, l, zoom=1.0):
     return o
 
 
-def monster(x, y, h, step=0.0, eye=1.0):
+def monster(x, y, h, step=0.0, eye=1.0, lean=0.0):
     """Свой дизайн существ: очень высокие, в тёмных плащах со складками, длинные пальцы, вместо лица гладкая маска с узкой светящейся щелью."""
     s = h / 600
-    o = f'<g transform="translate({x:.1f} {y:.1f}) scale({s:.3f})">'
+    o = f'<g transform="translate({x:.1f} {y:.1f}) rotate({lean:.2f}) scale({s:.3f})">'
     for sg, ph in ((-1, 0), (1, math.pi)):
         a = 12 * math.sin(step + ph)
         o += f'<path d="M{sg * 40} -240 L{sg * 40 + a * 6:.0f} -10 L{sg * 40 + a * 6 + 40:.0f} 0" stroke="#0b0d14" stroke-width="44" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -277,7 +280,7 @@ def bg_estate(Cm, P, night=False, lit=0.0, seed=1, path_on=True, mz=30):
     o += W.forest_band(Cm, P, mz + 12, 13, seed + 4, step=3.0)
     o += W.manor(Cm, P, 0, mz, night=night, lit=lit)
     if path_on:
-        o += W.path(Cm, P, 0, 0, 3.5, mz - 1.9, 1.1, "#e6d8b6" if not night else "#3a4460", seed + 5)
+        o += W.path(Cm, P, 0, 0, getattr(Cm, "oz", 0) + .5, mz - 3.1, 1.1, "#e6d8b6" if not night else "#3a4460", seed + 5)
     return o
 
 
@@ -467,7 +470,7 @@ def s_intro(t, u, b):
     if k == 0:   # кран: с высоты над лесом опускаемся к дому, солнце сбоку, лучи, птицы
         l = since(t, b, 0); m = ss(l / 4.2)
         Cm = F.CamM(540, 520 + 220 * m, 1150, 13.0 - 8.5 * m, oz=-2 + 9 * m)
-        o = bg_estate(Cm, DAY, seed=21, mz=34) + W.fence(Cm, DAY, 16, -30, 30)
+        o = bg_estate(Cm, DAY, seed=21, mz=34)
         o += W.forest_band(Cm, DAY, 13, 10, 22, x0=-40, x1=-9, step=3) + W.forest_band(Cm, DAY, 13, 10, 24, x0=9, x1=40, step=3)
         o += F.depth_haze(Cm.vy - 160, Cm.vy + 140, "#fdf3dc", .45)
         o += F.birds(l, 620, 330, 5, 7, "#6a6a70") + F.sun(*SUNXY, 700, "#fff3cf", .7) + day_air(t, (0, 300 * m), 22)
@@ -733,7 +736,7 @@ def s_gate(t, u, b):
 
 
 def s_demons(t, u, b):
-    k = shot(t, b, [.36, .7])
+    k = shot(t, b, [.28, .82])
     if k == 0:   # из-под грузовика: снизу днище, проходят огромные ноги
         l = since(t, b, 0)
         o = '<rect width="1080" height="1920" fill="#151b2b"/><rect y="1150" width="1080" height="800" fill="#1d2334"/>'
@@ -746,13 +749,29 @@ def s_demons(t, u, b):
         o += C.char("Норман", "three", "испуг", x=440, y=1680, s=1.65, pose=dict(stand=True, arms=[None, (75, 95)]))
         o += F.motes(t, 18, 81, "#b8b0a0", .35, area=(0, 420, 1080, 1900), size=(1, 3), drift=(-20, -4))   # пыль от шагов
         return fin(cam(o, 1.03 + .03 * ss(l / 3), 0, 0), dark=True)
-    if k == 1:   # существа над кузовом: камера медленно поднимается снизу, одно тянется к цветку
-        l = since(t, b, .36); m = ss(l / 3)
-        o = W.sky(NIGHT, 1900, 81, clouds=False, stars=True) + F.sun(1000, 300, 700, "#ffd98a", .15)
-        o += monster(330, 1750, 1500, 0, eye=ss(l / .6)) + monster(800, 1700, 1350, 1, eye=ss((l - .4) / .6) * .8)
-        o += '<rect y="1480" width="1080" height="480" fill="#2a303c"/><rect y="1470" width="1080" height="24" fill="#3a4250"/>'
-        o += flower(560, 1500 - 50 * ss(l / 2.5), .8, 0)
-        return fin(cam(o, 1.05 + .04 * m, 0, -60 + 90 * m), dark=True)
+    if k == 1:   # снизу из-под грузовика: сверху днище и колесо, существа нависают над кузовом и разговаривают
+        l = since(t, b, .28); m = ss(l / 14)
+        sp = next((i % 2 for i, (a, e, _) in enumerate(DEM_LINES) if a - .2 <= t <= e + .2), None)   # кто сейчас говорит
+        def talk(i):
+            return 2.2 * math.sin(t * 9) * (1 if sp == i else 0)
+        lean1 = -6 * ss((t - (DEM_LINES[2][0] - .5)) / 1.2) * (1 - ss((t - DEM_LINES[2][1] - .8) / 1.5)) if len(DEM_LINES) > 2 else 0
+        o = W.sky(NIGHT, 1500, 81, clouds=False, stars=True) + F.sun(560, 760, 900, "#ffd98a", .2)
+        o += F.blur(W.far_forest(F.CamM(540, 1480, 1400, 1.0), NIGHT, 60, 12, 82), 4)
+        o += monster(330, 1560, 930, 0, eye=1.0 if sp == 0 else .6, lean=talk(0))
+        o += monster(770, 1530, 860, 1, eye=1.0 if sp == 1 else .6, lean=talk(1) + lean1)
+        o += '<path d="M-20 1540 L1100 1500 L1100 1960 L-20 1960 Z" fill="#161b26"/>'
+        r = random.Random(83)
+        for j in range(160):   # гравий у самой камеры: крупнее внизу
+            yy = 1520 + (r.random() ** .6) * 420; rr = 1.5 + (yy - 1500) / 40 * r.uniform(.5, 1.2)
+            o += f'<ellipse cx="{r.uniform(-20, 1100):.0f}" cy="{yy:.0f}" rx="{rr:.1f}" ry="{rr * .6:.1f}" fill="#2a3040" opacity=".8"/>'
+        o += '<path d="M-20 -20 L1100 -20 L1100 120 L-20 200 Z" fill="#07080d"/>'   # край днища грузовика над головой
+        o += '<path d="M-20 150 L1100 80" stroke="#151821" stroke-width="22"/><path d="M-20 200 L1100 120" stroke="#1c202a" stroke-width="5"/>'
+        o += '<circle cx="-170" cy="1380" r="430" fill="#040508"/><circle cx="-170" cy="1380" r="250" fill="#0b0d13"/><circle cx="-170" cy="1380" r="90" fill="#171a22"/>'   # ближнее колесо
+        o += '<rect x="-20" y="150" width="140" height="900" fill="#06070b"/><rect x="1000" y="80" width="100" height="1250" fill="#06070b"/>'   # рама и дальнее колесо по бокам
+        o += '<circle cx="1120" cy="1420" r="260" fill="#040508"/><circle cx="1120" cy="1420" r="150" fill="#0b0d13"/>'
+        o += F.blur('<path d="M-40 1960 L-40 1720 Q120 1660 260 1760 Q300 1860 260 1960 Z" fill="#05060a"/><path d="M1120 1960 L1120 1760 Q960 1700 860 1800 Q830 1880 860 1960 Z" fill="#05060a"/>', 10)
+        o += F.motes(t, 14, 84, "#b8b0a0", .3, area=(0, 360, 1080, 1700), size=(1, 3), drift=(-6, -3))
+        return fin(cam(o, 1.04 + .06 * m, 0, 30 - 70 * m), dark=True)
     l = since(t, b, .7)   # Норман зажимает Эмме рот, оба замерли
     o = '<rect width="1080" height="1920" fill="#10141f"/><rect x="-20" y="0" width="1120" height="360" fill="#07080d"/>' + F.sun(800, 1100, 700, "#ffd98a", .1)
     o += mid("Эмма", 430, 1880, 3.6, "three", "испуг", rot=1)
