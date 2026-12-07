@@ -78,6 +78,7 @@
 | Neverland серия 1 v2 (пересказ от третьего лица, ~139 с): `python3 ep1.py`, кадры `--frames 5,20`; детальные фоны с перспективой (дом, класс, столовая, ворота, грузовик, лес) | `series/neverland/ep1.py`, `series/neverland/world.py` |
 | Neverland: камера, которая едет по миру (`CamM`: наезд, кран, проезд), свет, лучи, частицы, размытый передний план (2026-12-05) | `series/neverland/fx.py` |
 | **Очередь озвучки**: какие ролики без голоса (Остров 2, 3, Бункер 5, Neverland 1), готовый текст для ElevenLabs, голоса, пути (2026-12-06) | `series/voice-queue-2026-12-06.md` |
+| **Что сейчас в работе**: Бункер 5, Остров 2–3, Neverland 1, статус, голоса, как пересобрать (2026-12-07), читать первым в новой сессии | `notes/status-2026-12-07.md` |
 | Скилы | `.claude/skills/<имя>/SKILL.md` |
 | ZIP-архивы yt-скилов для загрузки в claude.ai | `dist/` |
 | Лицензии скилов | `.claude/skills/YOUTUBE-AGENT-SKILL-LICENSE`, `humanizer/LICENSE`, `caveman/LICENSE` |
