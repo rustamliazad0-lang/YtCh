@@ -25,6 +25,7 @@ BEATS = [
     ("end", "Дети бегут назад, / не чувствуя ног. / Теперь они знают: / Грейс-Филд / не приют. / Это *ферма*. / И растят здесь / *их*. / А кролик Конни / так и остался лежать / *у грузовика*.", {}),
 ]
 TL, TOTAL = timeline(BEATS, rate=.16)
+TL_RAW = [list(b) for b in TL]
 
 
 def voice_retime(tl, fn):
@@ -33,7 +34,10 @@ def voice_retime(tl, fn):
     После фразы «Они говорят о вкусе» пауза на голоса существ."""
     import json
     from story_video import syl
-    V = json.load(open(fn)); D = V["sent"]; t = .3; out = []
+    V = json.load(open(fn))
+    if "abs" in V:
+        return voice_abs(tl, V["abs"], syl)
+    D = V["sent"]; t = .3; out = []
     for i, (name, b0, b1, opt, cs) in enumerate(tl):
         nb0 = 0.0 if i == 0 else t; ncs = []; grp = []
         for c in cs:
@@ -53,6 +57,32 @@ def voice_retime(tl, fn):
     for i in range(len(out) - 1):
         out[i][2] = out[i + 1][1]
     out[-1][2] = t + 2.4
+    for b in out:
+        for k in range(len(b[4]) - 1):
+            b[4][k][1] = b[4][k + 1][0]
+    return out, out[-1][2]
+
+
+def voice_abs(tl, A, syl):
+    """Голос владельца (voice1_build.py): у каждой фразы точное начало и конец в записи; куски внутри по слогам,
+    сцена меняется в паузе перед первой фразой следующего блока."""
+    out = []
+    for name, b0, b1, opt, cs in tl:
+        ncs = []; grp = []
+        for c in cs:
+            grp.append(c)
+            if re.search(r"[.!?…]$", c[2].replace("*", "")) or c is cs[-1]:
+                sent = " ".join(g[2].replace("*", "") for g in grp); a, b = A[sent]
+                w = [max(1, syl(g[2].replace("*", ""))) for g in grp]; s_ = sum(w); t = a
+                for g, ww in zip(grp, w):
+                    ncs.append([t, t + (b - a) * ww / s_, g[2]]); t += (b - a) * ww / s_
+                grp = []
+        out.append([name, 0.0, ncs[-1][1], opt, ncs])
+    for i in range(1, len(out)):
+        out[i][1] = max(out[i - 1][4][-1][1], out[i][4][0][0] - .25)
+    for i in range(len(out) - 1):
+        out[i][2] = out[i + 1][1]
+    out[-1][2] = out[-1][4][-1][1] + 2.4
     for b in out:
         for k in range(len(b[4]) - 1):
             b[4][k][1] = b[4][k + 1][0]
@@ -795,7 +825,7 @@ def SFX():
 
 
 if __name__ == "__main__":
-    VO = os.path.join(HERE, "video", "voice-1-ai.wav")   # пробная озвучка нейросетью: отдельный файл, тайминг по голосу
+    VO = os.path.join(HERE, "video", "voice-1.mp3")   # голос владельца (рассказчик + существа), собирает voice1_build.py
     out = os.path.join(HERE, "video", "neverland-1-voice.mp4" if os.path.exists(_VT) and os.path.exists(VO) else "neverland-1.mp4")
     main(__file__, TL, TOTAL, frame, out, os.path.join(HERE, "vframes"))
     if not any(a in sys.argv for a in ("--seg", "--tl", "--frames")):   # заменить тишину звуками
