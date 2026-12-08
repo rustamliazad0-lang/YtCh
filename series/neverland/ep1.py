@@ -140,7 +140,7 @@ CUTS = {   # каждый план начинается с фразы, о кот
     "mama": {.5: "Дети её"},
     "tests": {.3: "Лучше всех", .74: "У всех троих"},
     "rules": {.26: "Норман всегда", .52: "Правил всего два", .76: "И не заходить"},
-    "conny": {.34: "Вечером дети", .68: "и Мама уводит"},
+    "conny": {.2: "Сегодня это", .34: "Вечером дети", .68: "и Мама уводит"},
     "bunny": {.45: "Она не расставалась"},
     "decide": {.5: "Для этого"},
     "gate": {.28: "Дети заглядывают", .55: "Там лежит", .8: "Неподвижная"},
@@ -358,6 +358,7 @@ def bg_estate(Cm, P, night=False, lit=0.0, seed=1, path_on=True, mz=30):
     o += W.forest_band(Cm, P, mz + 48, 18, seed + 4, step=3.2, x0=-90, x1=90)
     o += W.forest_band(Cm, P, mz + 20, 17, seed + 6, step=3.4, x0=-95, x1=-52) + W.forest_band(Cm, P, mz + 20, 17, seed + 7, step=3.4, x0=52, x1=95)
     o += W.meadow_hills(Cm, P, seed + 8, z0=mz + 3, z1=mz + 46, night=night)
+    o += W.conifer(Cm, P, 25, mz + 4, 15, seed=seed) if not night else W.conifer(Cm, P, 25, mz + 4, 15, seed=seed).replace("#3e5a3c", "#1a2232")
     o += W.manor(Cm, P, 0, mz, night=night, lit=lit)
     o += W.meadow_hills(Cm, P, seed + 9, z0=11, z1=mz - 4, xr=40, night=night, hmin=.2, hmax=.5)   # пологие бугры перед домом, без тропинки
     return o
@@ -670,15 +671,37 @@ def s_tests(t, u, b):
 
 def s_rules(t, u, b):
     k = shot(t, b, [.26, .52, .76])
-    if k == 0:   # догонялки в лесу: камера едет за бегущими, стволы переднего плана проносятся, лучи сквозь кроны, листья
-        l = since(t, b, 0); v = 2.0; Cm = F.CamM(540, 1000, 1400, 1.1, ox=v * l)
+    if k == 0 and t < b[4][3][0] - .1:   # бегут по лесу прямо на камеру: камера низко пятится с ними, деревья проносятся по бокам, кадр качается в такт бегу
+        l = since(t, b, 0); v = 3.2; bob = 9 * math.sin(l * 2 * math.pi * 2.7)
+        Cm = F.CamM(540, 1000 + bob, 1350, .75, oz=-v * l, ox=.35 * math.sin(l * 1.3))
+        o = W.sky(DAY, 1000, 31) + W.far_forest(Cm, DAY, 70 - v * l, 14, 32) + W.ground(Cm, DAY, 1000, 33, tufts=200, zmin=-v * l + 1, zmax=60 - v * l)
+        o += F.depth_haze(860, 1080, "#f6f0d8", .5)
+        r = random.Random(36); trees = []
+        for j in range(26):   # деревья вдоль просеки по обе стороны
+            Zt = -14 + j * 2.2 + r.uniform(-.5, .5); sg = -1 if j % 2 else 1
+            trees.append((Zt, sg * r.uniform(2.6, 5.5), r.uniform(8, 12), r.randint(0, 999)))
+        kids = [("Эмма", -.9, 3.2, -v, "радость", .45), ("Норман", 1.2, 4.6, -v, "спокойствие", -.35), ("Дон", .4, 6.8, -v * 1.12, "удивление", -.2), ("Джильда", -1.6, 7.6, -v * .97, "радость", .3)]
+        items = [(Zt, "t", (X_, h_, sd_)) for Zt, X_, h_, sd_ in trees if Cm.vis(Zt)]
+        for n, X0, Z0, vz, emo, vx in kids:
+            items.append((Z0 + vz * l, "k", (n, X0, Z0, vz, emo, vx)))
+        for Zi, kind, d in sorted(items, key=lambda q: -q[0]):
+            if kind == "t":
+                o += W.tree(Cm, DAY, d[0], Zi, d[1], d[2])
+            else:
+                o += walker(Cm, d[0], t, b[1], d[1], d[2], d[5], run=True, view="three", emo=d[4], vz=d[3])   # бегут наискосок на камеру
+        o += F.dapple(Cm, -4, 4, -v * l + 2, -v * l + 12, int(l * 3) % 3 + 30, a=.2, n=26)
+        o += F.rays(260, -100, 40, 95, 8, 2400, "#fff4cf", .2, 31, t) + F.leaves(t, 12, 33, par=(0, 300 * l))
+        return fin(o)
+    if k == 0:   # догонялки: камера низко несётся вбок рядом с бегущими, Эмма почти догоняет Дона, стволы переднего плана мелькают
+        l = since(t, b, 0); v = 2.6; bob = 6 * math.sin(l * 2 * math.pi * 2.7)
+        Cm = F.CamM(540, 1000 + bob, 1400, .9, ox=v * l)
         o = W.sky(DAY, 1000, 31) + W.far_forest(Cm, DAY, 60, 14, 32) + W.ground(Cm, DAY, 1000, 33, tufts=160)
         o += F.depth_haze(840, 1060, "#f6f0d8", .5)
         o += W.forest_band(Cm, DAY, 16, 12, 34, x0=-10, x1=60, step=2.6) + F.dapple(Cm, -6 + v * l, 10 + v * l, 3, 8, int(l * 2) % 3 + 30, a=.2, n=26)
         t0 = b[1]
         o += walker(Cm, "Норман", t, t0, -1.6, 4.4, v * .97, run=True, view="side", emo="спокойствие")
-        o += walker(Cm, "Эмма", t, t0, -.2, 3.9, v, run=True, view="side", emo="радость")
-        o += walker(Cm, "Дон", t, t0, 1.2, 4.8, v * 1.03, run=True, view="side", emo="удивление")
+        o += walker(Cm, "Дон", t, t0, 1.6, 4.8, v * .96, run=True, view="side", emo="удивление")
+        o += walker(Cm, "Эмма", t, t0, -.6, 3.9, v * 1.05, run=True, view="side", emo="радость")
         o += W.forest_band(Cm, dict(DAY, tree=("#7c9c6e", "#5f7e58", "#4a6646"), trunk="#5a4636"), 2.8, 7, 35, x0=-10, x1=60, step=5)
         for X in (2, 9, 15, 22):   # стволы у самой камеры
             sx = Cm.p(X, 0, 1.3)[0]
@@ -710,8 +733,38 @@ def s_rules(t, u, b):
     return fin(o)
 
 
+def hug_close(t, l, bg, emo, warm_col, sad=0.0):
+    """Крупно: Конни обеими руками прижимает кролика к груди, на каждом вдохе сжимает его крепче (кролик сплющивается),
+    камера медленно наезжает; фон размыт."""
+    sq = .5 + .5 * math.sin(l * 2 * math.pi * .7); sq = ss(sq)
+    o = bg
+    o += mid("Конни", 540, 2250, 5.2, "front", emo, arms=[(62, 95), (62, 95)], rot=1.5 * math.sin(l * 1.4))
+    bx, by = 540, 1580 - 8 * sq
+    o += (f'<g transform="translate({bx} {by}) scale({1 + .07 * sq:.3f} {1 - .09 * sq:.3f}) translate({-bx} {-by})">'
+          + bunny(bx, by + 40, 3.7, -4 + 3 * sq) + '</g>')
+    sk, skol = C.SKIN, C.SKIN_OL
+    for sg in (-1, 1):   # пальцы сжимают кролика поверх
+        hx = bx + sg * (66 - 8 * sq); hy = by + 30
+        o += f'<ellipse cx="{hx:.0f}" cy="{hy:.0f}" rx="34" ry="26" fill="{sk}" stroke="{skol}" stroke-width="5"/>'
+        for q in range(3):
+            o += f'<path d="M{hx - sg * 6:.0f} {hy - 16 + q * 13:.0f} q{-sg * 26:.0f} 2 {-sg * 34:.0f} 8" stroke="{skol}" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    o += f'<rect width="1080" height="1920" fill="{warm_col}" opacity=".12"/>'
+    return fin(cam(o, 1.0 + .06 * ss(l / 3), 0, -30 * ss(l / 3)), warm=True)
+
+
 def s_conny(t, u, b):
-    k = shot(t, b, [.34, .68])
+    k = shot(t, b, [.2, .34, .68])
+    if k == 1:   # «Сегодня это Конни. Она сияет и прижимает к себе плюшевого кролика»: крупно, сжимает кролика
+        l = since(t, b, .2)
+        bg = bgc("conny_din", lambda: F.blur(bg_dining(F.CamM(540, 980, 1500, 1.3, oz=.7), .6), 12)) + F.motes(t, 18, 61, "#fff2d0", .5, size=(2, 6))
+        return hug_close(t, l, bg, "радость", "#ffcf8a")
+    if k == 2:   # «Вечером дети прощаются с ней у дверей»: крупно на закате, Конни прощается и крепко сжимает кролика, за ней размытые машущие дети
+        l = since(t, b, .34)
+        bg = bgc("conny_eve", lambda: F.blur(bg_estate(F.CamM(540, 960, 1400, 1.3, oz=.3), EVE, seed=51, lit=.6, mz=14), 12)) + F.sun(980, 300, 800, "#ffd4a0", .5)
+        bg += F.motes(t, 20, 62, "#ffe2b8", .55, size=(2, 6))
+        return hug_close(t, l, bg, "радость", "#ff9a5a")
+    if k == 3:
+        k = 2
     if k == 0:   # столовая: Конни сияет, прижимает кролика; камера подъезжает к ней
         l = since(t, b, 0); m = ss(l / 3); Cm = F.CamM(540, 980, 1500, 1.3, oz=.7 * m, ox=-.2 * m)
         o = F.blur(bg_dining(Cm, .6), 2)

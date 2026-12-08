@@ -176,6 +176,21 @@ def meadow_hills(Cm, P, seed=7, z0=11.0, z1=70.0, xr=60, night=False, hmin=.5, h
     return o
 
 
+def conifer(Cm, P, X, Z, h=14.0, seed=0):
+    """Одинокая высокая ель у дома (как в кадре владельца): ярусы хвои, светлая сторона к солнцу."""
+    if hasattr(Cm, "vis") and not Cm.vis(Z):
+        return ""
+    r = random.Random(seed); c1, c2 = haze("#3e5a3c", Z, P), haze("#2c4430", Z, P)
+    o = poly(Cm, [(X - .15, 0, Z), (X + .15, 0, Z), (X + .1, h * .3, Z), (X - .1, h * .3, Z)], haze("#4a3a2c", Z, P))
+    n = 9
+    for j in range(n):
+        y0 = h * (.12 + .86 * j / n); w = 2.6 * (1 - j / n) + .3; y1 = y0 + h * .22
+        jt = r.uniform(-.15, .15)
+        o += poly(Cm, [(X - w, y0, Z), (X + w, y0, Z), (X + jt, y1, Z)], c2)
+        o += poly(Cm, [(X - w, y0, Z), (X - w * .1, y0, Z), (X + jt, y1, Z)], c1)
+    return o
+
+
 def forest_band(Cm, P, Z, h, seed, x0=-60, x1=60, step=2.6, jitter=1.5):
     r = random.Random(seed); o = []
     X = x0
@@ -244,115 +259,112 @@ def window_front(Cm, x0, x1, y0, y1, z, P, lit=0.0, shutters=True, night=False, 
     return o
 
 
-def manor(Cm, P, X, Z, W=32.0, D=12.0, H=8.6, night=False, lit=0.0, seed=4):
-    """Дом приюта: большой деревенский дом из бруса. Стены из толстых брёвен с тенью снизу и бликом сверху,
-    выпуски брёвен на углах, каменный цоколь, тёмная крыша из дранки рядами, мансарды, широкое деревянное крыльцо
-    со столбами, каменные трубы, плющ. Объём: фасад, торец (видимый с этой стороны), скаты крыши."""
+def manor(Cm, P, X, Z, W=34.0, D=11.0, H=6.4, night=False, lit=0.0, seed=4):
+    """Дом Грейс-Филда по кадру владельца: длинный двухэтажный дом, светлые оштукатуренные стены в тёмном
+    деревянном каркасе (балки по этажам, стойки, раскосы), очень крутая серая крыша из сланца рядами,
+    посередине выступ с высоким фронтоном и крыльцом, рядом башенка со шпилем, на коньке маленькая звонница
+    со шпилем, по краям торцы-фронтоны. Окна узкие и высокие."""
     x0, x1, z0, z1 = X - W / 2, X + W / 2, Z, Z + D
-    wall = "#b07c4c" if not night else "#4a4258"; wall_s = mix(wall, "#3a2a20", .3)
-    log_d = mix(wall, "#2a1a10", .35); log_l = mix(wall, "#ffe8c0", .22)
-    roof = "#5a4636" if not night else "#221f2c"; roof_d = mix(roof, "#000000", .3); roof_l = mix(roof, "#e8c8a0", .15)
-    stone = "#8c8478" if not night else "#3a3a48"; trim = "#ead9b8"
-    k = Cm.k(Z); lw = max(.6, .035 * k)
+    wall = "#ebe2cd" if not night else "#5a5a6e"; wall_s = mix(wall, "#6a6050", .25)
+    tim = "#6a5544" if not night else "#2a2632"
+    roof = "#5c6168" if not night else "#20232e"; roof_d = mix(roof, "#000000", .3); roof_l = mix(roof, "#ffffff", .14)
+    k = Cm.k(Z); lw = max(.8, .07 * k); r = random.Random(seed)
     o = f'<defs><filter id="soft"><feGaussianBlur stdDeviation="3"/></filter></defs>'
-    o += poly(Cm, [(x1, 0, z0), (x1 + 6, 0, z0 + 2.5), (x1 + 6, 0, z1 + 2.5), (x1, 0, z1)], "#1c2a1c", 'opacity=".15"')
-    rh = 5.6; ov = .9
-    def logs(xa, xb, za, zb, col_d, col_l):   # брёвна рядами: тёмная щель снизу, блик сверху
-        r_ = ""; n_ = int((H - .8) / .42)
-        for j in range(1, n_ + 1):
-            yy = .8 + j * .42
-            r_ += line(Cm, (xa, yy, za - .002), (xb, yy, zb - .002), col_d, lw * 1.4)
-            r_ += line(Cm, (xa, yy - .08, za - .002), (xb, yy - .08, zb - .002), col_l, lw * .7, 'opacity=".5"')
-        return r_
-    for side, sx in ((x0 > 0, x0), (x1 < 0, x1)):   # торец с фронтоном
+    o += poly(Cm, [(x1, 0, z0), (x1 + 7, 0, z0 + 3), (x1 + 7, 0, z1 + 3), (x1, 0, z1)], "#1c2a1c", 'opacity=".14"')
+    rh = 7.5; zm = (z0 + z1) / 2; ov = .5
+
+    def frame(xa, xb, za, ya, yb, step=2.1, braces=True):   # фахверк на плоской стене фасада
+        f_ = ""
+        for yy in (ya + .35, ya + (yb - ya) * .5, yb - .1):
+            f_ += line(Cm, (xa, yy, za - .01), (xb, yy, za - .01), tim, lw)
+        n_ = max(1, int((xb - xa) / step)); 
+        for j in range(n_ + 1):
+            xx = xa + j * (xb - xa) / n_
+            f_ += line(Cm, (xx, ya + .35, za - .01), (xx, yb - .1, za - .01), tim, lw)
+            if braces and j < n_ and j % 2 == 0:
+                xn = xa + (j + 1) * (xb - xa) / n_; ymid = ya + (yb - ya) * .5
+                f_ += line(Cm, (xx, ya + .35, za - .01), (xn, ymid, za - .01), tim, lw * .8)
+        return f_
+
+    def win(cx, yy, za, h=1.5, w=.32):
+        lv = lit * (1 if r.random() < .7 else .15)
+        return window_front(Cm, cx - w, cx + w, yy, yy + h, za, P, lit=lv, shutters=False, night=night, frame=mix(tim, wall, .3))
+
+    # торцы (виден тот, что к камере)
+    for side, sx in ((x0 > 0, x0), (x1 < 0, x1)):
         if side:
             o += poly(Cm, [(sx, 0, z0), (sx, 0, z1), (sx, H, z1), (sx, H, z0)], wall_s)
-            o += logs(sx, sx, z0, z1, mix(wall_s, "#000000", .3), mix(wall_s, "#ffffff", .1))
-            o += poly(Cm, [(sx, H, z0), (sx, H, z1), (sx, H + rh, (z0 + z1) / 2)], mix(wall_s, "#000000", .08))
-            o += poly(Cm, [(sx, 0, z0), (sx, 0, z1), (sx, .8, z1), (sx, .8, z0)], mix(stone, "#000000", .15))
-            for row in range(2):
-                for c in range(3):
-                    zz = z0 + 1.8 + c * 3.6; yy = 1.5 + row * 3.4
-                    o += poly(Cm, [(sx, yy, zz), (sx, yy, zz + 1.2), (sx, yy + 1.9, zz + 1.2), (sx, yy + 1.9, zz)], "#7f93a6" if not night else mix("#2a3550", "#f6cf7c", lit * .7))
+            o += poly(Cm, [(sx, H, z0), (sx, H, z1), (sx, H + rh, zm)], mix(wall_s, "#000000", .05))
+    # главный фасад
     o += poly(Cm, [(x0, 0, z0), (x1, 0, z0), (x1, H, z0), (x0, H, z0)], wall)
-    o += logs(x0, x1, z0, z0, log_d, log_l)
-    o += poly(Cm, [(x0, 0, z0), (x1, 0, z0), (x1, .8, z0), (x0, .8, z0)], stone)   # каменный цоколь
-    r = random.Random(seed)
-    for j in range(int(W * 1.2)):
-        xx = x0 + r.uniform(0, W); yy = r.uniform(.1, .7)
-        o += poly(Cm, [(xx, yy, z0 - .003), (xx + .45, yy, z0 - .003), (xx + .45, yy + .14, z0 - .003), (xx, yy + .14, z0 - .003)], mix(stone, "#000000", r.uniform(.05, .25)), 'opacity=".7"')
-    for sx in (x0, x1):   # выпуски брёвен на углах
-        for j in range(int((H - .8) / .42)):
-            yy = 1.0 + j * .42
-            o += box(Cm, sx - .25, sx + .25, yy - .17, yy + .17, z0 - .3, z0 + .05, log_l, log_d, wall)
-    n = 11
+    o += frame(x0, x1, z0, 0, H)
+    o += poly(Cm, [(x0, 0, z0 - .01), (x1, 0, z0 - .01), (x1, .35, z0 - .01), (x0, .35, z0 - .01)], mix(wall, "#7a7060", .35))   # цоколь
+    n = 14
     for row in range(2):
         for c in range(n):
-            cx = x0 + 1.8 + c * (W - 3.6) / (n - 1)
-            if row == 0 and abs(cx - X) < 2.4:
+            cx = x0 + 1.4 + c * (W - 2.8) / (n - 1)
+            if abs(cx - X) < 4.6 or abs(cx - (X + 6.2)) < 1.4:
                 continue
-            yy = 1.5 + row * 3.4; lv = lit * (1 if r.random() < .7 else .15)
-            o += window_front(Cm, cx - .55, cx + .55, yy, yy + 1.9, z0, P, lit=lv, night=night, frame=trim)
-    # широкое деревянное крыльцо: настил, ступени, столбы, навес
-    deck = mix(wall, "#3a2a1a", .1)
-    o += box(Cm, X - 4.2, X + 4.2, 0, .55, z0 - 2.4, z0, deck, mix(deck, "#000000", .3), mix(deck, "#ffe0b0", .2))
-    for j, (w_, d_) in enumerate(((1.4, 2.4), (1.4, 2.75))):
-        o += box(Cm, X - w_, X + w_, .55 - .2 * (j + 1), .55 - .2 * j, z0 - d_ - .35, z0 - d_, mix(deck, "#ffe0b0", .1), mix(deck, "#000000", .3), mix(deck, "#ffe0b0", .25))
-    door = "#6a4428" if not night else "#3a2a26"
-    o += poly(Cm, [(X - .9, .55, z0), (X + .9, .55, z0), (X + .9, 2.9, z0), (X - .9, 2.9, z0)], door)
-    for dx in (-.45, .45):
-        for ya, yb in ((.8, 1.7), (1.95, 2.7)):
-            o += poly(Cm, [(X + dx - .3, ya, z0 - .01), (X + dx + .3, ya, z0 - .01), (X + dx + .3, yb, z0 - .01), (X + dx - .3, yb, z0 - .01)], mix(door, "#000000", .18))
-    o += line(Cm, (X, .6, z0 - .01), (X, 2.9, z0 - .01), mix(door, "#000000", .35), max(1, .04 * k))
-    hp = Cm.p(X + .6, 1.6, z0)
-    o += f'<circle cx="{hp[0]:.1f}" cy="{hp[1]:.1f}" r="{max(1, .06 * k):.1f}" fill="#c8a050"/>'
-    for cx in (X - 4.0, X - 1.6, X + 1.6, X + 4.0):   # столбы крыльца и перила
-        o += box(Cm, cx - .14, cx + .14, .55, 3.5, z0 - 2.3, z0 - 2.02, log_l, log_d, wall)
-    for xa, xb in ((X - 4.0, X - 1.6), (X + 1.6, X + 4.0)):
-        o += box(Cm, xa, xb, 1.45, 1.55, z0 - 2.2, z0 - 2.1, log_l, log_d, wall)
-        xx = xa + .3
-        while xx < xb - .1:
-            o += line(Cm, (xx, .55, z0 - 2.15), (xx, 1.45, z0 - 2.15), log_d, lw); xx += .35
-    o += poly(Cm, [(X - 4.5, 3.5, z0 - 2.6), (X + 4.5, 3.5, z0 - 2.6), (X + 4.5, 4.3, z0), (X - 4.5, 4.3, z0)], roof)
-    o += poly(Cm, [(X - 4.5, 3.5, z0 - 2.6), (X + 4.5, 3.5, z0 - 2.6), (X + 4.5, 3.3, z0 - 2.6), (X - 4.5, 3.3, z0 - 2.6)], roof_d)
-    if night and lit > 0:
-        lx, ly = Cm.p(X, 3.1, z0 - .2)
-        o += f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="{1.6 * k:.1f}" fill="#ffd98a" opacity=".22" filter="url(#soft)"/><circle cx="{lx:.1f}" cy="{ly:.1f}" r="{.12 * k:.1f}" fill="#fff0c0"/>'
-    # крыша из дранки: ряды с неровным нижним краем
-    zm = (z0 + z1) / 2
+            o += win(cx, .9 + row * 3.0, z0 - .02)
+    # крыша: очень крутой передний скат, сланец рядами, торцевые фронтоны-вальмы
     o += poly(Cm, [(x0 - ov, H, z0 - ov), (x1 + ov, H, z0 - ov), (x1 + ov * .2, H + rh, zm), (x0 - ov * .2, H + rh, zm)], roof)
-    for j in range(1, 16):
-        tt = j / 16; yy = H + rh * tt; zz = z0 - ov + (zm - z0 + ov) * tt; xa = x0 - ov + ov * .8 * tt; xb = x1 + ov - ov * .8 * tt
-        o += line(Cm, (xa, yy, zz), (xb, yy, zz), roof_d, max(.6, .03 * k), 'opacity=".55"')
-        xx = xa + r.uniform(0, .6)
-        while xx < xb and k * .5 > 6:
-            o += line(Cm, (xx, yy, zz), (xx, yy - rh / 16 * .9, zz - (zm - z0 + ov) / 16 * .9), roof_d, max(.4, .015 * k), 'opacity=".35"'); xx += r.uniform(.5, .9)
-    o += poly(Cm, [(x0 - ov, H, z0 - ov), (x1 + ov, H, z0 - ov), (x1 + ov, H - .2, z0 - ov), (x0 - ov, H - .2, z0 - ov)], roof_d)
-    for c in (-10, -5, 5, 10):   # мансарды с двускатной крышей
-        cx = X + c; zb = z0 + 1.8; yb = H + rh * (zb - z0 + ov) / (zm - z0 + ov)
-        o += box(Cm, cx - .8, cx + .8, yb - .2, yb + 1.4, zb - .01, zb + 1.2, wall, wall_s, roof)
-        o += poly(Cm, [(cx - 1.05, yb + 1.4, zb - .1), (cx + 1.05, yb + 1.4, zb - .1), (cx, yb + 2.3, zb - .1)], roof_l)
-        o += window_front(Cm, cx - .4, cx + .4, yb, yb + 1.1, zb - .02, P, lit=lit * .6, shutters=False, night=night, frame=trim)
-    # фронтон над входом из досок
-    o += poly(Cm, [(X - 4.0, H, z0 - .3), (X + 4.0, H, z0 - .3), (X, H + 3.0, z0 - .3)], mix(wall, "#ffe0b0", .08))
-    xx = X - 3.8
-    while xx < X + 3.8:
-        o += line(Cm, (xx, H, z0 - .31), (xx, H + 3.0 * (1 - abs(xx - X) / 4.0), z0 - .31), log_d, lw * .8); xx += .4
-    o += poly(Cm, [(X - 4.4, H - .1, z0 - .35), (X, H + 3.4, z0 - .35), (X, H + 3.0, z0 - .35), (X - 4.0, H, z0 - .35)], roof_d)
-    o += poly(Cm, [(X + 4.4, H - .1, z0 - .35), (X, H + 3.4, z0 - .35), (X, H + 3.0, z0 - .35), (X + 4.0, H, z0 - .35)], roof_d)
-    cx_, cy_ = Cm.p(X, H + 1.2, z0 - .31)
-    o += f'<circle cx="{cx_:.1f}" cy="{cy_:.1f}" r="{.55 * k:.1f}" fill="{mix("#8fa4b8", "#f3d28a", lit)}" stroke="{trim}" stroke-width="{max(1, .08 * k):.1f}"/>'
-    for cx in (x0 + 3.5, x1 - 3.5, X + 7.5):   # каменные трубы
-        o += box(Cm, cx - .55, cx + .55, H + 2.5, H + rh + 1.3, zm - .5, zm + .5, stone, mix(stone, "#000000", .3), mix(stone, "#000000", .15))
-    for j in range(46):   # плющ у угла
-        yy = r.uniform(0, H * .8); xx = x0 + r.uniform(0, 2.6) * (1 - yy / H * .6)
-        p_ = Cm.p(xx, yy, z0 - .05)
-        o += f'<circle cx="{p_[0]:.1f}" cy="{p_[1]:.1f}" r="{.22 * k * r.uniform(.6, 1.2):.1f}" fill="{r.choice(P["tree"]) if not night else "#1e2a38"}" opacity=".9"/>'
-    for j in range(16):   # кусты вдоль фасада
-        xx = x0 + .8 + j * (W - 1.6) / 15
-        if abs(xx - X) < 4.6:
+    for j in range(1, 22):
+        tt = j / 22; yy = H + rh * tt; zz = z0 - ov + (zm - z0 + ov) * tt
+        o += line(Cm, (x0 - ov + ov * .8 * tt, yy, zz), (x1 + ov - ov * .8 * tt, yy, zz), roof_d, max(.5, .025 * k), 'opacity=".45"')
+    o += poly(Cm, [(x0 - ov, H, z0 - ov), (x1 + ov, H, z0 - ov), (x1 + ov, H - .18, z0 - ov), (x0 - ov, H - .18, z0 - ov)], roof_d)
+    for c in (-12, -8, 8, 12):   # маленькие слуховые окна в крыше
+        cx = X + c; zb = z0 + 1.2; yb = H + rh * (zb - z0 + ov) / (zm - z0 + ov)
+        o += box(Cm, cx - .45, cx + .45, yb - .1, yb + .9, zb - .01, zb + .8, wall, wall_s, roof)
+        o += poly(Cm, [(cx - .6, yb + .9, zb - .05), (cx + .6, yb + .9, zb - .05), (cx, yb + 1.6, zb - .05)], roof_l)
+        o += window_front(Cm, cx - .22, cx + .22, yb + .05, yb + .75, zb - .02, P, lit=lit * .5, shutters=False, night=night, frame=tim)
+    # звонница на коньке справа: белая коробочка и шпиль
+    bx = X + 11; by = H + rh
+    o += box(Cm, bx - .7, bx + .7, by - .6, by + 1.4, zm - .7, zm + .7, wall, wall_s, roof)
+    o += poly(Cm, [(bx - .85, by + 1.4, zm - .8), (bx + .85, by + 1.4, zm - .8), (bx, by + 4.2, zm)], roof_l)
+    o += line(Cm, (bx, by + 4.2, zm), (bx, by + 4.8, zm), "#8a8a80", max(.6, .03 * k))
+    # центральный выступ с высоким фронтоном
+    cw = 4.2; zf = z0 - 3.0
+    if X - cw > 0:
+        o += poly(Cm, [(X - cw, 0, zf), (X - cw, 0, z0), (X - cw, H, z0), (X - cw, H, zf)], wall_s)
+    if X + cw < 0:
+        o += poly(Cm, [(X + cw, 0, zf), (X + cw, 0, z0), (X + cw, H, z0), (X + cw, H, zf)], wall_s)
+    o += poly(Cm, [(X - cw, 0, zf), (X + cw, 0, zf), (X + cw, H, zf), (X - cw, H, zf)], wall)
+    gh = 6.2
+    o += poly(Cm, [(X - cw, H, zf), (X + cw, H, zf), (X, H + gh, zf)], mix(wall, "#ffffff", .1))
+    o += frame(X - cw, X + cw, zf, 0, H, step=1.4)
+    o += line(Cm, (X - cw, H, zf - .01), (X, H + gh, zf - .01), tim, lw) + line(Cm, (X + cw, H, zf - .01), (X, H + gh, zf - .01), tim, lw)
+    o += line(Cm, (X, H, zf - .01), (X, H + gh, zf - .01), tim, lw) + line(Cm, (X - cw * .55, H + gh * .45, zf - .01), (X + cw * .55, H + gh * .45, zf - .01), tim, lw)
+    for (ra, rb), zr in (((X - cw - .5, X), zf - .5), ((X + cw + .5, X), zf - .5)):   # скаты фронтона
+        o += poly(Cm, [(ra, H - .2, zr), (rb, H + gh + .3, zr), (rb, H + gh, zr + .2), ((ra + rb) / 2 * 0 + ra + (.4 if ra < X else -.4), H - .2, zr + .2)], roof_d)
+    o += poly(Cm, [(X - cw - .5, H - .2, zf - .5), (X, H + gh + .3, zf - .5), (X, H + gh + .05, zf - .45), (X - cw - .2, H - .2, zf - .45)], roof)
+    o += poly(Cm, [(X + cw + .5, H - .2, zf - .5), (X, H + gh + .3, zf - .5), (X, H + gh + .05, zf - .45), (X + cw + .2, H - .2, zf - .45)], roof)
+    for cx in (X - 2.4, X + 2.4):
+        o += win(cx, 3.9, zf - .02)
+    o += win(X, H + 1.2, zf - .02, h=1.6, w=.4)
+    door = "#5a4030" if not night else "#2a2026"   # двустворчатая дверь и козырёк
+    o += poly(Cm, [(X - .8, 0, zf - .02), (X + .8, 0, zf - .02), (X + .8, 2.4, zf - .02), (X - .8, 2.4, zf - .02)], door)
+    o += line(Cm, (X, 0, zf - .03), (X, 2.4, zf - .03), mix(door, "#000000", .4), max(1, .04 * k))
+    o += poly(Cm, [(X - 1.4, 2.7, zf - 1.2), (X + 1.4, 2.7, zf - 1.2), (X + 1.4, 3.1, zf), (X - 1.4, 3.1, zf)], roof)
+    for cx in (X - 1.25, X + 1.25):
+        o += box(Cm, cx - .07, cx + .07, 0, 2.7, zf - 1.15, zf - 1.0, tim, tim, tim)
+    o += box(Cm, X - 1.6, X + 1.6, 0, .18, zf - 1.4, zf, mix(wall, "#7a7060", .3), mix(wall, "#5a5040", .4), mix(wall, "#7a7060", .15))
+    if night and lit > 0:
+        lx, ly = Cm.p(X, 2.6, zf - .3)
+        o += f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="{1.5 * k:.1f}" fill="#ffd98a" opacity=".22" filter="url(#soft)"/><circle cx="{lx:.1f}" cy="{ly:.1f}" r="{.12 * k:.1f}" fill="#fff0c0"/>'
+    # башенка рядом с выступом: высокий шпиль
+    tx, tz = X + 6.2, z0 - 1.0
+    o += box(Cm, tx - 1.1, tx + 1.1, 0, H + 3.2, tz - 1.1, tz + 1.1, wall, wall_s, roof)
+    o += frame(tx - 1.1, tx + 1.1, tz - 1.1, 0, H + 3.2, step=1.1, braces=False)
+    o += win(tx, H + 1.0, tz - 1.12, h=1.3, w=.25)
+    o += poly(Cm, [(tx - 1.4, H + 3.2, tz - 1.4), (tx + 1.4, H + 3.2, tz - 1.4), (tx, H + 9.5, tz)], roof)
+    o += poly(Cm, [(tx, H + 3.2, tz - 1.4), (tx + 1.4, H + 3.2, tz - 1.4), (tx, H + 9.5, tz)], roof_d, 'opacity=".6"')
+    o += line(Cm, (tx, H + 9.5, tz), (tx, H + 10.3, tz), "#8a8a80", max(.6, .03 * k))
+    # кусты вдоль фасада
+    for j in range(18):
+        xx = x0 + .8 + j * (W - 1.6) / 17
+        if abs(xx - X) < 5 or abs(xx - tx) < 1.6:
             continue
-        p_ = Cm.p(xx, .45, z0 - .6); rr = .7 * k
+        p_ = Cm.p(xx, .4, z0 - .6); rr = .6 * k
         o += f'<ellipse cx="{p_[0]:.1f}" cy="{p_[1]:.1f}" rx="{rr:.1f}" ry="{rr * .7:.1f}" fill="{P["tree"][2] if not night else "#1a2434"}"/><ellipse cx="{p_[0] - rr * .2:.1f}" cy="{p_[1] - rr * .2:.1f}" rx="{rr * .6:.1f}" ry="{rr * .4:.1f}" fill="{P["tree"][1] if not night else "#212c3e"}"/>'
     return o
 
