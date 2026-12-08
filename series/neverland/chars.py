@@ -39,6 +39,7 @@ EMOS = {   # inner_up (град), lift (px), eye scale, mouth
     "удивление": (0, 6, 1.35, "surprise"), "испуг": (10, 5, 1.2, "fear"),
     "недовольство": (-14, -1, 1.0, "mad"), "задумчивость": (-4, 1, 1.0, "think"),
     "закрыты": (4, -1, 0.0, "calm"),   # глаза закрыты (сон, без сознания)
+    "мертва": (6, -2, 0.0, "dead"),    # глаза закрыты, рот без улыбки, щёки впалые, тени под глазами
 }
 
 
@@ -48,6 +49,8 @@ def mixc(c1, c2, t):
 
 
 def mouth(kind, mx, my, w):
+    if kind == "dead":   # уголки вниз, губы чуть разомкнуты
+        return f'M{mx - w:.1f} {my + 2} Q{mx:.1f} {my - 1.5} {mx + w:.1f} {my + 2} M{mx - w * .4:.1f} {my + 1.2} L{mx + w * .4:.1f} {my + 1.2}'
     if kind == "calm":
         return f'M{mx - w:.1f} {my} Q{mx:.1f} {my + 2} {mx + w:.1f} {my}'
     if kind == "joy":
@@ -103,7 +106,15 @@ def head(c, view, emo="спокойствие"):
         o += eye(0, r1) + eye(21, r2) + brow(0, -inner if emo != "задумчивость" else -12) + brow(21, inner if emo != "задумчивость" else 6, 9)
         o += f'<path d="M29 9 L33 16 L28 16" stroke="{skol}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
         o += f'<path d="{mouth(mk, 15, 25, 4.5)}" stroke="#c98a7e" stroke-width="1.5" fill="{"#e9948a" if mk in ("joy", "surprise") else "none"}" stroke-linecap="round" stroke-linejoin="round"/>'
-    elif view == "side":
+    if emo == "мертва":   # иссохшее лицо: провалы под скулами, тёмные круги под глазами, лицо сереет
+        cx_ = {"front": (-14, 14), "three": (-2, 20), "side": (16,)}.get(view, ())
+        for x in cx_:
+            o += f'<ellipse cx="{x:.0f}" cy="17" rx="8" ry="7" fill="#8a7a80" opacity=".33"/>'
+            o += f'<path d="M{x - 6:.0f} 9 Q{x - 7:.0f} 18 {x - 1:.0f} 24" stroke="#8a7a80" stroke-width="1.6" fill="none" opacity=".7"/>'
+            o += f'<path d="M{x - 5:.0f} {ey + 5} Q{x + 1:.0f} {ey + 8} {x + 6:.0f} {ey + 5}" stroke="#7a6a74" stroke-width="2.2" fill="none" opacity=".55"/>'
+        if view == "front":
+            o += '<ellipse cx="0" cy="-16" rx="22" ry="10" fill="#8a7a80" opacity=".12"/>'
+    if view == "side":
         o += eye(15, r1) + brow(15, -inner)
         o += f'<path d="{mouth(mk, 25, 25, 3.5)}" stroke="#c98a7e" stroke-width="1.5" fill="none" stroke-linecap="round"/>'
     # очки
