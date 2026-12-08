@@ -669,42 +669,84 @@ def s_tests(t, u, b):
     return fin(o + F.wash("#ffd79a", .18, 0, 500), warm=True)
 
 
+# ---------------------------------------------------------------- лес Грейс-Филд: одна локация на все лесные планы
+# Карта (X — восток, Z — север, дом позади на юге): просека с севера на юг по X=0 (|X|<2.4), к востоку от неё поляна
+# для игр (X 2.4..40, Z -2..10), на краю поляны у просеки старый дуб (-3.4, 11), пень (11, 7.2), поваленное бревно (16, 9.3).
+_FOREST = []
+
+
+def forest_trees():
+    if not _FOREST:
+        r = random.Random(4242); Z = -30.0
+        while Z < 70:
+            X = -40.0 + r.uniform(0, 2)
+            while X < 90:
+                if not (abs(X) < 2.4 or (2.4 < X < 40 and -2 < Z < 10) or math.hypot(X + 3.4, Z - 11) < 2.4):
+                    _FOREST.append((X + r.uniform(-.5, .5), Z + r.uniform(-.5, .5), r.uniform(8, 12), r.randint(0, 999)))
+                X += r.uniform(2.0, 3.2)
+            Z += r.uniform(1.8, 2.6)
+    return _FOREST
+
+
+def forest_loc(Cm, P, night=False, extra=(), depth=26, path_col=None):
+    """Лес Грейс-Филд с камерой Cm: небо, дальний лес, земля, просека, поляна, дуб, пень, бревно и деревья по карте.
+    extra: [(Z, svg)] — дети и прочее, сортируются по глубине вместе с деревьями."""
+    vy = Cm.vy; sd = 31
+    o = (W.sky(P, vy, sd, clouds=False, stars=True, moon=(780, 300, 40)) if night else W.sky(P, vy, sd))
+    o += W.far_forest(Cm, P, Cm.oz + 60, 14, sd + 1) + W.ground(Cm, P, vy, sd + 2, tufts=160, flowers=0 if night else 30)
+    o += W.forest_band(Cm, P, Cm.oz + depth + 4, 12, sd + 3, x0=Cm.ox - 40, x1=Cm.ox + 40, step=2.2)
+    o += W.path(Cm, P, 0, 0, Cm.oz + .6, Cm.oz + depth + 4, 1.2, path_col or ("#38425c" if night else "#c9b183"), sd + 4)
+    items = [(Z, "t", (X, h, sd_)) for X, Z, h, sd_ in forest_trees() if Cm.vis(Z) and Z - Cm.oz < depth and -500 < Cm.p(X, 0, Z)[0] < 1600]
+    items.append((11, "t", (-3.4, 15, 777)))
+    trunk = W.mix(P["trunk"], "#000000", .1)
+    sx, sy = Cm.p(11, 0, 7.2); k = Cm.k(7.2)   # пень
+    if Cm.vis(7.2) and -300 < sx < 1400:
+        items.append((7.2, "s", f'<rect x="{sx - .3 * k:.0f}" y="{sy - .35 * k:.0f}" width="{.6 * k:.0f}" height="{.35 * k:.0f}" fill="{trunk}"/>'
+                      f'<ellipse cx="{sx:.0f}" cy="{sy - .35 * k:.0f}" rx="{.3 * k:.0f}" ry="{.08 * k:.0f}" fill="{W.mix(P["trunk"], "#e8d2a8", .45)}"/>'))
+    if Cm.vis(9.3):   # поваленное бревно вдоль поляны
+        a_, b_ = Cm.p(14.5, .22, 9.1), Cm.p(18, .22, 9.5); ka, kb = Cm.k(9.1), Cm.k(9.5)
+        if -400 < a_[0] < 1500 or -400 < b_[0] < 1500:
+            items.append((9.3, "s", f'<path d="M{a_[0]:.0f} {a_[1] - .22 * ka:.0f} L{b_[0]:.0f} {b_[1] - .22 * kb:.0f} L{b_[0]:.0f} {b_[1] + .22 * kb:.0f} L{a_[0]:.0f} {a_[1] + .22 * ka:.0f} Z" fill="{trunk}"/>'
+                          f'<ellipse cx="{a_[0]:.0f}" cy="{a_[1]:.0f}" rx="{.12 * ka:.0f}" ry="{.22 * ka:.0f}" fill="{W.mix(P["trunk"], "#e8d2a8", .45)}"/>'))
+    items += [(Z, "x", sv) for Z, sv in extra]
+    for Zi, kind, d in sorted(items, key=lambda q: -q[0]):
+        o += W.tree(Cm, P, d[0], Zi, d[1], d[2]) if kind == "t" else d
+    return o
+
+
 def s_rules(t, u, b):
     k = shot(t, b, [.26, .52, .76])
-    if k == 0 and t < b[4][3][0] - .1:   # бегут по лесу прямо на камеру: камера низко пятится с ними, деревья проносятся по бокам, кадр качается в такт бегу
+    if k == 0 and t < b[4][3][0] - .1:   # бегут по просеке прямо на камеру: камера низко пятится с ними, деревья проносятся по бокам, справа открывается поляна
         l = since(t, b, 0); v = 3.2; bob = 9 * math.sin(l * 2 * math.pi * 2.7)
-        Cm = F.CamM(540, 1000 + bob, 1350, .75, oz=-v * l, ox=.35 * math.sin(l * 1.3))
-        o = W.sky(DAY, 1000, 31) + W.far_forest(Cm, DAY, 70 - v * l, 14, 32) + W.ground(Cm, DAY, 1000, 33, tufts=200, zmin=-v * l + 1, zmax=60 - v * l)
-        o += F.depth_haze(860, 1080, "#f6f0d8", .5)
-        r = random.Random(36); trees = []
-        for j in range(26):   # деревья вдоль просеки по обе стороны
-            Zt = -14 + j * 2.2 + r.uniform(-.5, .5); sg = -1 if j % 2 else 1
-            trees.append((Zt, sg * r.uniform(2.6, 5.5), r.uniform(8, 12), r.randint(0, 999)))
-        kids = [("Эмма", -.9, 3.2, -v, "радость", .45), ("Норман", 1.2, 4.6, -v, "спокойствие", -.35), ("Дон", .4, 6.8, -v * 1.12, "удивление", -.2), ("Джильда", -1.6, 7.6, -v * .97, "радость", .3)]
-        items = [(Zt, "t", (X_, h_, sd_)) for Zt, X_, h_, sd_ in trees if Cm.vis(Zt)]
-        for n, X0, Z0, vz, emo, vx in kids:
-            items.append((Z0 + vz * l, "k", (n, X0, Z0, vz, emo, vx)))
-        for Zi, kind, d in sorted(items, key=lambda q: -q[0]):
-            if kind == "t":
-                o += W.tree(Cm, DAY, d[0], Zi, d[1], d[2])
-            else:
-                o += walker(Cm, d[0], t, b[1], d[1], d[2], d[5], run=True, view="three", emo=d[4], vz=d[3])   # бегут наискосок на камеру
-        o += F.dapple(Cm, -4, 4, -v * l + 2, -v * l + 12, int(l * 3) % 3 + 30, a=.2, n=26)
+        Cm = F.CamM(540, 1000 + bob, 1350, .75, oz=6 - v * l, ox=.35 * math.sin(l * 1.3))
+        kids = [("Эмма", -.9, 9.2, "радость", .45), ("Норман", 1.2, 10.6, "спокойствие", -.35), ("Дон", .4, 12.8, "удивление", -.2), ("Джильда", -1.6, 13.6, "радость", .3)]
+        ex = [(Z0 - v * l, walker(Cm, n, t, b[1], X0, Z0, vx, run=True, view="three", emo=emo, vz=-v)) for n, X0, Z0, emo, vx in kids]
+        o = forest_loc(Cm, DAY, extra=ex) + F.depth_haze(860, 1080, "#f6f0d8", .35)
+        o += F.dapple(Cm, -4, 4, Cm.oz + 2, Cm.oz + 12, int(l * 3) % 3 + 30, a=.2, n=26)
         o += F.rays(260, -100, 40, 95, 8, 2400, "#fff4cf", .2, 31, t) + F.leaves(t, 12, 33, par=(0, 300 * l))
         return fin(o)
-    if k == 0:   # догонялки: камера низко несётся вбок рядом с бегущими, Эмма почти догоняет Дона, стволы переднего плана мелькают
+    if k == 0:   # догонялки на поляне: камера несётся вбок рядом, Эмма догоняет Дона и хлопает по плечу, Дон вздрагивает, Норман уходит в сторону
         l = since(t, b, 0); v = 2.6; bob = 6 * math.sin(l * 2 * math.pi * 2.7)
-        Cm = F.CamM(540, 1000 + bob, 1400, .9, ox=v * l)
-        o = W.sky(DAY, 1000, 31) + W.far_forest(Cm, DAY, 60, 14, 32) + W.ground(Cm, DAY, 1000, 33, tufts=160)
-        o += F.depth_haze(840, 1060, "#f6f0d8", .5)
-        o += W.forest_band(Cm, DAY, 16, 12, 34, x0=-10, x1=60, step=2.6) + F.dapple(Cm, -6 + v * l, 10 + v * l, 3, 8, int(l * 2) % 3 + 30, a=.2, n=26)
-        t0 = b[1]
-        o += walker(Cm, "Норман", t, t0, -1.6, 4.4, v * .97, run=True, view="side", emo="спокойствие")
-        o += walker(Cm, "Дон", t, t0, 1.6, 4.8, v * .96, run=True, view="side", emo="удивление")
-        o += walker(Cm, "Эмма", t, t0, -.6, 3.9, v * 1.05, run=True, view="side", emo="радость")
-        o += W.forest_band(Cm, dict(DAY, tree=("#7c9c6e", "#5f7e58", "#4a6646"), trunk="#5a4636"), 2.8, 7, 35, x0=-10, x1=60, step=5)
-        for X in (2, 9, 15, 22):   # стволы у самой камеры
-            sx = Cm.p(X, 0, 1.3)[0]
+        lt = t - b[4][3][0]   # с начала «и играют в догонялки»
+        t0 = b[1]; xd = lambda q: q + v * (t - t0)
+        Cm = F.CamM(540, 1000 + bob, 1900, .85, ox=xd(1.4) - .6, oz=-1)   # камера держит Эмму и Дона в центре
+        tag = .75   # момент касания
+        gap = max(.5, 1.6 - 1.45 * lt) if lt < tag else .5 + 1.2 * (lt - tag)   # Эмма догоняет, после касания Дон убегает
+        don_x = xd(1.4) + (.0 if lt < tag else .9 * (lt - tag)); em_x = don_x - gap - .1
+        reach = ss((lt - (tag - .3)) / .3) * (1 - ss((lt - tag - .35) / .3))
+        ph_e = 2 * math.pi * (em_x * 1.0) * PPM / C.stride_units(True); ph_d = 2 * math.pi * don_x * PPM / C.stride_units(True)
+        hop = .12 * math.sin(math.pi * min(1, max(0, (lt - tag) / .35))) if lt > tag else 0
+        ex = [(4.4 + .6 * max(0, lt - .3), walker(Cm, "Норман", t, t0, -1.0, 4.4, v * .9, run=True, view="three", emo="спокойствие", vz=.6 if lt > .3 else 0)),
+              (4.6, kid(Cm, "Дон", don_x, 4.6, "side", "удивление" if lt > tag else "радость", pose=dict(ph=ph_d, run=True), lift=hop)),
+              (4.5, kid(Cm, "Эмма", em_x, 4.5, "side", "радость", pose=dict(ph=ph_e, run=True, arms=[None, (55 + 40 * reach, 60 - 55 * reach)] if reach > .05 else None)))]
+        o = forest_loc(Cm, DAY, extra=ex) + F.depth_haze(840, 1060, "#f6f0d8", .35)
+        o += F.dapple(Cm, Cm.ox - 6, Cm.ox + 10, 3, 8, int(l * 2) % 3 + 30, a=.2, n=26)
+        if lt > tag and lt < tag + .5:   # «хлоп»: вспышка у плеча Дона
+            px, py = Cm.p(don_x - .1, 1.05, 4.6); a_ = 1 - (lt - tag) / .5
+            o += f'<g opacity="{a_:.2f}" stroke="#fff6d8" stroke-width="7" stroke-linecap="round">' + "".join(
+                f'<line x1="{px + 40 * math.cos(q):.0f}" y1="{py + 40 * math.sin(q):.0f}" x2="{px + 80 * math.cos(q):.0f}" y2="{py + 80 * math.sin(q):.0f}"/>' for q in (-2.4, -1.6, -.8)) + '</g>'
+        for X in (5, 11.5, 18, 24.5):   # стволы у самой камеры
+            sx = Cm.p(X, 0, .3)[0]
             if -200 < sx < 1300:
                 o += F.fg_trunk(sx, "#3a2e24", 220, 10)
         o += F.rays(260, -100, 40, 95, 8, 2400, "#fff4cf", .22, 31, t) + F.leaves(t, 9, 33, par=(-700 * l * .2, 0))
@@ -712,7 +754,7 @@ def s_rules(t, u, b):
     if k == 1:   # Норман прикидывает ходы: крупно, фон размыт, камера медленно обходит, листья падают
         l = since(t, b, .26); m = ss(l / 3)
         Cm = F.CamM(540, 980, 1400, 1.1, ox=-.4 + .6 * m, oz=.3 * m)
-        o = F.blur(W.sky(DAY, 980, 36) + W.far_forest(Cm, DAY, 50, 14, 37) + W.ground(Cm, DAY, 980, 38, tufts=120) + W.forest_band(Cm, DAY, 9, 11, 39, step=2.4), 7)
+        o = F.blur(bgc("glade_norman", lambda: forest_loc(F.CamM(540, 980, 1400, 1.1, ox=9, oz=-.5), DAY)), 7)
         o += F.rays(200, -50, 50, 100, 6, 2400, "#fff4cf", .2, 36, t)
         o += kid(Cm, "Норман", .2, 3.4, "three", "задумчивость", pose=dict(stand=True, arms=[None, (35, 115)]), flip=True)
         o += F.leaves(t, 6, 37, size=(14, 30)) + F.motes(t, 20, 38, "#fffbe6", .5)
@@ -832,15 +874,14 @@ def s_decide(t, u, b):
                 o += F.fg_bush(sx, 2000, 2.4, *FG_NIGHT, seed=int(X * 7) + 70)
         o += night_air(t, (-400 * l * .4, 0)) + F.wash("#8ea8e0", .14, 900, 200)
         return fin(o, dark=True)
-    l = since(t, b, .5)   # по тропе через лес на камеру: камера пятится перед ними, лес едет мимо, лунные лучи
-    z = 8 - 1.8 * l; ph = 2 * math.pi * 1.8 * l * PPM / C.stride_units(True)
-    Cm = F.CamM(540, 940, 1300, 1.3, oz=-1.0 * l)
-    o = W.sky(NIGHT, 940, 62, clouds=False, stars=True, moon=(780, 300, 40)) + W.far_forest(Cm, NIGHT, 50, 13, 63) + W.ground(Cm, NIGHT, 940, 64, tufts=160, flowers=0)
-    o += W.forest_band(Cm, NIGHT, 22, 12, 65, step=2.2) + W.path(Cm, NIGHT, 0, 0, 2, 30, 1.1, "#38425c", 66)
-    o += F.rays(780, 300, 95, 140, 5, 1700, "#c8d6ff", .1, 67, t)
-    o += W.forest_band(Cm, NIGHT, 8, 10, 67, x0=-16, x1=-2.4, step=2.2) + W.forest_band(Cm, NIGHT, 8, 10, 68, x0=2.4, x1=16, step=2.2) + W.fog(980, "#5a6688", .16)
-    o += kid(Cm, "Норман", .7, z + .4, "front", "испуг", pose=dict(ph=ph + 2, run=True)) + kid(Cm, "Эмма", -.6, z, "front", "испуг", pose=dict(ph=ph, run=True))
-    p = Cm.p(-.25, .6, z); o += bunny(p[0], p[1], .45 * Cm.k(z) / 100, -10)
+    l = since(t, b, .5)   # ночью по той же просеке мимо старого дуба: бегут наискосок на камеру, камера пятится
+    v = 2.2; Cm = F.CamM(540, 960 + 7 * math.sin(l * 2 * math.pi * 2.4), 1300, .9, oz=10 - v * l)
+    zn, ze = 16.4 - v * l, 16 - v * l
+    ex = [(zn, walker(Cm, "Норман", t, cut_at(b, .5), 1.0, 16.4, -.2, run=True, view="three", emo="испуг", vz=-v)),
+          (ze, walker(Cm, "Эмма", t, cut_at(b, .5), -.7, 16, .2, run=True, view="three", emo="испуг", vz=-v))]
+    o = forest_loc(Cm, NIGHT, night=True, extra=ex)
+    o += F.rays(780, 300, 95, 140, 5, 1700, "#c8d6ff", .1, 67, t) + W.fog(980, "#5a6688", .16)
+    o += '<rect x="-200" y="-400" width="1480" height="2800" fill="#0a1024" opacity=".25"/>'
     o += night_air(t, (0, 0), 22, 69)
     return fin(o, dark=True)
 
@@ -922,12 +963,17 @@ def s_demons(t, u, b):
 
 def s_end(t, u, b):
     k = shot(t, b, [.3, .6])
-    if k == 0:   # бегут к дому: камера бежит следом, окна горят, туман, светлячки
-        l = since(t, b, 0); z = 3.2 + 1.6 * l; ph = 2 * math.pi * 1.6 * l * PPM / C.stride_units(True)
-        Cm = F.CamM(540, 900, 1400, 1.4 + .05 * math.sin(l * 9), oz=1.25 * l)
+    if k == 0:   # бегут домой через поляну: камера сбоку несётся рядом, дом с горящими окнами впереди справа, трава мелькает
+        l = since(t, b, 0); v = 2.8; t0 = b[1]
+        Cm = F.CamM(540, 1000 + 6 * math.sin(l * 2 * math.pi * 2.8), 1400, 1.0, ox=-14 + v * l, oz=-2)
         o = bg_estate(Cm, NIGHT, night=True, lit=.9, seed=91, path_on=False, mz=24) + W.fog(940, "#5a6688", .14)
-        o += kid(Cm, "Норман", .7, z + .3, "back", "испуг", pose=dict(ph=ph + 2, run=True)) + kid(Cm, "Эмма", -.6, z, "back", "испуг", pose=dict(ph=ph, run=True))
-        o += night_air(t, (0, 0), 16, 92) + F.fg_grass(1995, *FG_NIGHT, seed=19, dx=0, hmax=180)
+        o += walker(Cm, "Норман", t, t0, -14.6, 4.6, v * 1.0, run=True, view="side", emo="испуг")
+        o += walker(Cm, "Эмма", t, t0, -13.2, 4.1, v * 1.0, run=True, view="side", emo="испуг")
+        o += night_air(t, (-400 * l * .4, 0), 16, 92)
+        for X in (-12, -7, -2.5, 2):
+            sx = Cm.p(X, 0, .4)[0]
+            if -300 < sx < 1400:
+                o += F.fg_bush(sx, 2000, 2.2, *FG_NIGHT, seed=int(X * 5) + 90)
         return fin(o, dark=True)
     if k == 1:   # кран вверх: ограда как загон, дом, вокруг лес
         l = since(t, b, .3); m = ss(l / 4.2); Cm = F.CamM(540, 330 + 160 * (1 - m), 1200, 14 + 14 * m, oz=10 * (1 - m))

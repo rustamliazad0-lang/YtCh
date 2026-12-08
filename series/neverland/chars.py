@@ -531,8 +531,8 @@ def _gait(view, pose):
         p = ph + d; a = A * math.sin(p)
         b = math.radians(6) + math.radians(85 if run else 32) * max(0.0, math.cos(p)) ** 1.5
         legs.append((a, b))
-    if view in ("front", "back"):
-        return legs, 1.0, 0.0
+    if view in ("front", "back"):   # спереди/сзади: при беге корпус подпрыгивает на каждом шаге
+        return legs, 1.0, (-8 * abs(math.sin(ph)) if run else 0.0)
     lowest = max(_leg_joints(a, b, (0, -112))[1][1] for a, b in legs)
     dy = -16 - lowest
     if run:
@@ -568,10 +568,10 @@ def _posed_legs(c, view, pose, cols):
         if pose.get("sit"):   # сидит за столом: ноги скрыты столом и сиденьем
             return ""
         for i, x in enumerate((-11, 11)):
-            a, b = legs[i]; lift = 0 if pose.get("stand") or pose.get("ph") is None else 12 * max(0.0, math.sin(pose["ph"] + i * math.pi))
-            an = (x, -16 - lift)
+            a, b = legs[i]; lift = 0 if pose.get("stand") or pose.get("ph") is None else (34 if pose.get("run") else 12) * max(0.0, math.sin(pose["ph"] + i * math.pi))
+            an = (x * (1 - lift / 120), -16 - lift)   # поднятая нога: колено вверх, стопа под коленом
             if thc:
-                mid = (x, -64 - lift * .4)
+                mid = (x * (1 + lift / 60), -64 - lift * .7)
                 o += arm((x, -112), mid, an, thc[3], shc[3], thc[0], shc[0], thc[2]) if thc[0] != shc[0] else limb((x, -112), an, thc[3], thc[0], thc[2])
             o += _boot_at(an, 0, False, view)
         return o
@@ -621,8 +621,12 @@ def _posed_arms(c, view, pose, far):
             # спереди мах рук виден как укорочение; поднятая рука (aa > 60°) разворачивается в сторону
             if abs(math.degrees(aa)) > 50:
                 o += draw((sg * 25, -197), aa * -sg, eb * -sg, 1.0, gar, gars if sg > 0 else gar, sk)
+            elif run and moving and not (pose.get("arms") and pose["arms"][i] is not None):   # бег спереди: локти согнуты, руки работают попеременно
+                f_ = max(0.0, math.sin(ph + i * math.pi)); sh = (sg * 25, -197)
+                el = (sg * 34, -160 + 8 * (1 - f_)); wr = (sg * (28 - 10 * f_), -132 - 34 * f_)
             else:
                 sh = (sg * 25, -197); el = (sg * 30, -158 + 6 * (1 - math.cos(aa))); wr = (sg * 29, -120 + 14 * (1 - math.cos(aa + eb)) - 10 * abs(math.sin(eb)))
+            if abs(math.degrees(aa)) <= 50:
                 o += arm(sh, el, wr, 15, 14, gar, gars if sg > 0 else gar, garol) + f'<circle cx="{wr[0]:.1f}" cy="{wr[1] + 7:.1f}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>'
         return o
     fx = .8 if view == "three" else 1.0
