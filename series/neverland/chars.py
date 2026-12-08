@@ -10,15 +10,15 @@ BOOT, BOOT_S = "#8a5a3a", "#6e442a"
 BLACK, BLACK_S, BLACK_OL = "#4a4440", "#3c3632", "#3c3632"
 
 CH = {
-    "Эмма": dict(hair="#f2955c", hair_l="#f7b182", eye="#5fa86a", out="dress", k=.94, ahoge=True, style="short"),
-    "Норман": dict(hair="#f3efe7", hair_l="#fffaf2", eye="#6aa4d8", out="pants", k=1.0, style="spiky"),
-    "Рэй": dict(hair="#3a393f", hair_l="#55535a", eye="#2b2a33", out="pants", k=1.0, style="spiky_dark"),
+    "Эмма": dict(num="63194", hair="#f2955c", hair_l="#f7b182", eye="#5fa86a", out="dress", k=.94, ahoge=True, style="short"),
+    "Норман": dict(num="22194", hair="#f3efe7", hair_l="#fffaf2", eye="#6aa4d8", out="pants", k=1.0, style="spiky"),
+    "Рэй": dict(num="81194", hair="#3a393f", hair_l="#55535a", eye="#2b2a33", out="pants", k=1.0, style="spiky_dark"),
     "Изабелла": dict(hair="#6e4c3c", hair_l="#8a6652", eye="#8a5ab0", out="mama", k=1.08, style="bun"),
     "Кроне": dict(hair="#2a2220", hair_l="#40342f", eye="#2a2a2a", out="mama", k=1.06, style="afro", skin=("#8c5c3e", "#764a30", "#5e3a24")),
-    "Дон": dict(hair="#9a6a4a", hair_l="#b4866a", eye="#6a4630", out="shorts", k=.92, style="sweep"),
-    "Джильда": dict(hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
-    "Конни": dict(hair="#c49a6c", hair_l="#dcb88e", eye="#6a5a48", out="dress", k=.8, style="bob"),
-    "Фил": dict(hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
+    "Дон": dict(num="16194", hair="#9a6a4a", hair_l="#b4866a", eye="#6a4630", out="shorts", k=.92, style="sweep"),
+    "Джильда": dict(num="65294", hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
+    "Конни": dict(num="73584", hair="#c49a6c", hair_l="#dcb88e", eye="#6a5a48", out="dress", k=.8, style="bob"),
+    "Фил": dict(num="43206", hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
 }
 
 CAP = {
@@ -510,6 +510,11 @@ def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0, pose
     o = body(c, view, pose) + body_front_arm(c, view, pose)
     tilt = head_rot + (1.6 * math.sin(pose.get("ph", 0) * 2) if pose and pose.get("ph") is not None and not pose.get("stand") else 0)
     o += f'<g transform="translate({hx} -266) rotate({tilt:.2f} 0 40) scale(1.42)">{head(c, view, emo)}</g>'
+    if c.get("num") and view in ("three", "side", "back"):   # номер на шее (левая сторона), как бирка на скоте
+        nx = {"three": hx - 2, "side": -3, "back": -2}[view]
+        o += (f'<g transform="translate({nx} -205) {"scale(-1 1)" if flip else ""}">'
+              f'<text x="0" y="0" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="4.6" '
+              f'fill="#24323f" opacity=".85" textLength="11.5" lengthAdjust="spacingAndGlyphs">{c["num"]}</text></g>')
     fl = "scale(-1 1)" if flip else ""
     return f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.3f}) {fl} translate(0 {dy:.1f})">{o}</g>'
 

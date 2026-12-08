@@ -145,6 +145,16 @@ def s_cold(t, u, b):   # продолжение серии 1: маски сущ�
         o += '<circle cx="-170" cy="1380" r="430" fill="#040508"/><circle cx="-170" cy="1380" r="250" fill="#0b0d13"/>'
         o += '<rect x="1000" y="80" width="100" height="1250" fill="#06070b"/><circle cx="1120" cy="1420" r="260" fill="#040508"/>'
         return E.fin(cam(o, 1.04 + .04 * m), dark=True)
+    if t >= b[4][-1][0] - .1:   # «Это ферма»: крупно шея Эммы, номер как бирка
+        l = t - b[4][-1][0]; m = ss(l / 1.3)
+        o = '<rect width="1080" height="1920" fill="#1a2234"/>' + F.sun(540, 760, 700, "#9fb4d8", .35)
+        o += C.char("Эмма", "three", "испуг", x=380, y=2110 - 30 * m, s=4.9 + .25 * m)
+        a = ss((l - .25) / .4)   # лупа: номер на шее крупно
+        nx, ny = 380 - 2 * 4.63, 2110 - 30 * m - 205 * (4.9 + .25 * m) * .94
+        o += (f'<g opacity="{a:.2f}"><path d="M{nx + 34:.0f} {ny:.0f} L700 1060" stroke="#f2e6d8" stroke-width="5"/>'
+              f'<circle cx="830" cy="1060" r="160" fill="#f6dfcf" stroke="#f2e6d8" stroke-width="10"/>'
+              f'<text x="830" y="1088" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="72" fill="#24323f">63194</text></g>')
+        return E.fin(o, dark=True)
     l = since(t, b, .62); v = 2.8   # бег домой сбоку (как в серии 1)
     Cm = F.CamM(540, 1000, 1400, 1.0, ox=-14 + v * l, oz=-2)
     o = E.bg_estate(Cm, NIGHT, night=True, lit=.9, seed=91, path_on=False, mz=24) + W.fog(940, "#5a6688", .14)
