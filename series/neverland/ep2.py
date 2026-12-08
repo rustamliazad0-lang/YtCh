@@ -265,7 +265,7 @@ def s_system(t, u, b):
         lines += f'<path d="M{x} 900 L{x} 1020" stroke="#3a3020" stroke-width="10"/><path d="M{x + 30} 860 q110 -60 220 0" stroke="#3a3020" stroke-width="6" fill="none" stroke-dasharray="14 12"/>'
     lines += f'<text x="590" y="820" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="54" fill="#3a3020">≈ 2 мес.</text>'
     o = ground_drawing(lines) + f'<path d="M840 1500 L960 1030" stroke="#5a4028" stroke-width="22" stroke-linecap="round"/>'
-    o += mid("Норман", 860, 2300, 3.0, "three", "задумчивость", flip=True, arms=[None, (110, 20)])
+    o += mid("Норман", 820, 2080, 3.0, "three", "задумчивость", flip=True, arms=[None, (110, 20)])
     return fin2(o)
 
 
@@ -280,7 +280,7 @@ def s_exits(t, u, b):
         mp += '<path d="M480 1620 L600 1620" stroke="#3a3020" stroke-width="16"/>'
         mp += (f'<text x="540" y="1300" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="44" fill="#3a3020">ДОМ</text>'
                f'<text x="540" y="560" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="44" fill="#3a3020">ЛЕС</text>'
-               f'<text x="540" y="1700" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="44" fill="#3a3020">ВОРОТА</text>')
+               f'<text x="340" y="1640" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="44" fill="#3a3020">ВОРОТА</text>')
         o = ground_drawing(mp)
         o += '<circle cx="540" cy="1620" r="110" fill="none" stroke="#e0a020" stroke-width="12"/><circle cx="540" cy="640" r="150" fill="none" stroke="#e0a020" stroke-width="12"/>'
         o += '<text x="700" y="1580" font-family="{F}" font-weight="900" font-size="80" fill="#e0a020">1</text><text x="720" y="600" font-family="{F}" font-weight="900" font-size="80" fill="#e0a020">2</text>'.replace("{F}", FONT)
