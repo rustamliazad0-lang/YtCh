@@ -1,7 +1,10 @@
 """Neverland, серия 2 «Выход» (глава 2). Герои цветные и упрощённые, как в серии 1; фоны чёрно-белые в духе манги:
 тушь по контурам, плоские серые тона, скринтон точками в полутенях, штриховка в тенях.
 Кадры на утверждение: python3 ep2.py --frames 1,5,...   Таймлайн: python3 ep2.py --tl"""
-import math, os, random, sys
+import math, os, random, sys, hashlib, subprocess, base64
+import numpy as np
+from PIL import Image
+from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "hero"))
 import ep1 as E
@@ -43,13 +46,44 @@ MANGA_DEFS = (
 _mn = [0]
 
 
+MCACHE = os.path.join(HERE, ".mcache")
+_YY, _XX = np.mgrid[0:1920, 0:1080].astype(np.float32)
+_u, _v = (_XX + _YY) / 1.41421, (_XX - _YY) / 1.41421
+DOTS = (((_u % 10) - 5) ** 2 + ((_v % 10) - 5) ** 2 < 2.3 ** 2).astype(np.float32)
+_w = _XX * math.sin(math.radians(38)) + _YY * math.cos(math.radians(38))
+HATCH = (np.abs((_w % 9) - 4.5) < 1.0).astype(np.float32)
+LEV = np.array([.07, .36, .62, .86, .98], np.float32)
+
+
+def _table(g, vals):
+    return np.interp(g, np.linspace(0, 1, len(vals)), vals).astype(np.float32)
+
+
+MANGA = False   # владелец 2026-12-08: чёрно-белую мангу не делать, фоны цветные, как в серии 1
+
+
 def manga(bg, tone=.5, hatch=.55):
-    """Цветной фон → манга: плоские серые тона, скринтон в полутонах, штриховка в тенях, контур тушью."""
-    _mn[0] += 1; n = _mn[0]; R = 'x="-300" y="-400" width="1680" height="2800"'
-    return (f'<g filter="url(#mg)">{bg}</g>'
-            f'<mask id="mm{n}" maskUnits="userSpaceOnUse" {R}><g filter="url(#mid)">{bg}</g></mask><rect {R} fill="url(#dots)" mask="url(#mm{n})" opacity="{tone}"/>'
-            f'<mask id="md{n}" maskUnits="userSpaceOnUse" {R}><g filter="url(#drk)">{bg}</g></mask><rect {R} fill="url(#hatch)" mask="url(#md{n})" opacity="{hatch}"/>'
-            f'<g filter="url(#ink)">{bg}</g>')
+    if not MANGA:
+        return bg
+    """Цветной фон → манга (растром, в numpy): плоские серые тона, скринтон в полутонах, штриховка в тенях, контур тушью."""
+    os.makedirs(MCACHE, exist_ok=True)
+    key = hashlib.md5(f"{tone}{hatch}{bg}".encode()).hexdigest()
+    out = os.path.join(MCACHE, key + ".m.png")
+    if not os.path.exists(out):
+        src = os.path.join(MCACHE, key + ".svg"); open(src, "w").write(doc(bg, E.paper()))
+        subprocess.run(["node", os.path.join(HERE, "raster.js"), src], check=True)
+        a = np.asarray(Image.open(src[:-4] + ".png").convert("RGBA"), np.float32) / 255
+        al = a[..., 3]
+        g = (a[..., 0] * .299 + a[..., 1] * .587 + a[..., 2] * .114)
+        post = LEV[np.clip((g * 5).astype(int), 0, 4)]
+        v = post * (1 - tone * _table(g, [0, .2, 1, .9, .1, 0]) * DOTS) * (1 - hatch * _table(g, [1, .9, .2, 0, 0, 0]) * HATCH)
+        e = np.abs(ndimage.laplace(g * al + (1 - al) * .9))
+        ink = ndimage.grey_dilation(np.clip(7 * e - .2, 0, 1), size=(2, 2))
+        v = v * (1 - ink)
+        al2 = np.maximum(al, ink * (al > .02))
+        rgba = np.dstack([v, v, v, al2]); Image.fromarray((np.clip(rgba, 0, 1) * 255).astype(np.uint8), "RGBA").save(out)
+        os.remove(src); os.remove(src[:-4] + ".png")
+    return f'<image x="0" y="0" width="1080" height="1920" href="data:image/png;base64,{base64.b64encode(open(out, "rb").read()).decode()}"/>'
 
 
 def fin2(body, dark=False):
