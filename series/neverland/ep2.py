@@ -328,12 +328,15 @@ def s_forest(t, u, b):
 
 
 def giant_wall(Cm, Z, H=20.0):
-    """Стена 20 м: бетонные плиты со швами и потёками, верх уходит за кадр, у подножия кусты."""
-    o = W.brick_wall(Cm, DAY, Z, -80, 80, H=H)
+    """Стена 20 м: серые бетонные плиты со швами и потёками, верх уходит за кадр."""
+    def P(X, Y):
+        p = Cm.p(X, Y, Z); return f"{p[0]:.0f},{p[1]:.0f}"
+    o = f'<polygon points="{P(-80, 0)} {P(80, 0)} {P(80, H)} {P(-80, H)}" fill="#a9a59c"/>'
     for X in range(-80, 81, 4):
-        o += W.line(Cm, (X, 0, Z - .01), (X, H, Z - .01), "#7a7468", 2)
+        o += W.line(Cm, (X, 0, Z - .01), (X, H, Z - .01), "#5e5a52", 3)
+        o += f'<polygon points="{P(X + .6, H)} {P(X + 1.1, H)} {P(X + 1.0, H * .55)} {P(X + .8, H * .4)}" fill="#7a766c" opacity=".45"/>'
     for Y in range(0, int(H) + 1, 3):
-        o += W.line(Cm, (-80, Y, Z - .01), (80, Y, Z - .01), "#7a7468", 2)
+        o += W.line(Cm, (-80, Y, Z - .01), (80, Y, Z - .01), "#5e5a52", 3)
     return o
 
 
