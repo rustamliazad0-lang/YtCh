@@ -96,6 +96,24 @@ def voice_abs(tl, A, syl, DL=()):
 
 _VT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video", "voice-1-times.json")
 DEM_LINES = []
+_ENV = None
+
+
+def voice_env(t):
+    """Громкость голоса (0..1) в момент t по video/voice-1.mp3, сглаженная, 30 значений в секунду."""
+    global _ENV
+    if _ENV is None:
+        import subprocess, numpy as np
+        fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video", "voice-1.mp3")
+        if not os.path.exists(fn):
+            _ENV = np.zeros(1)
+        else:
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", fn, "-ac", "1", "-ar", "12000", "-f", "s16le", "-"], capture_output=True).stdout
+            x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768; n = len(x) // 400
+            e = np.sqrt((x[:n * 400].reshape(n, 400) ** 2).mean(1)); e = np.convolve(e, np.ones(3) / 3, "same")
+            _ENV = np.clip(e / (np.percentile(e, 97) + 1e-6), 0, 1)
+    i = int(t * 30)
+    return float(_ENV[i]) if 0 <= i < len(_ENV) else 0.0
 if os.path.exists(_VT):
     TL, TOTAL = voice_retime(TL, _VT)
     import json as _json
@@ -116,13 +134,42 @@ def bgc(key, fn):
     return BG[key]
 
 
+CUTS = {   # каждый план начинается с фразы, о которой он: доля сцены -> начало куска субтитров
+    "hook": {.45: "Через час", .7: "в кузове грузовика", .88: "Мёртвой"},
+    "intro": {.3: "Здесь живут", .62: "Есть"},
+    "mama": {.5: "Дети её"},
+    "tests": {.3: "Лучше всех", .74: "У всех троих"},
+    "rules": {.26: "Норман всегда", .52: "Правил всего два", .76: "И не заходить"},
+    "conny": {.34: "Вечером дети", .68: "и Мама уводит"},
+    "bunny": {.45: "Она не расставалась"},
+    "decide": {.5: "Для этого"},
+    "gate": {.28: "Дети заглядывают", .55: "Там лежит", .8: "Неподвижная"},
+    "demons": {.25: "Они говорят", .9: "И о том"},
+    "end": {.3: "Это", .6: "А кролик Конни"},
+}
+
+
+def cut_at(b, c):
+    """Смена плана: начало фразы из CUTS (картинка меняется ровно с голосом), иначе ближайшее начало фразы к доле c."""
+    if c <= 0:
+        return b[1]
+    ph = CUTS.get(b[0], {}).get(c)
+    if ph:
+        for ch in b[4]:
+            if ch[2].replace("*", "").startswith(ph):
+                return ch[0] - .15
+    tg = b[1] + (b[2] - b[1]) * c; cs = b[4]
+    st = [ch[0] for i, ch in enumerate(cs) if i > 0 and re.search(r"[.!?…»]$", cs[i - 1][2].replace("*", ""))]
+    return min(st, key=lambda x: abs(x - tg)) - .15 if st else tg
+
+
 def shot(t, b, cuts):
-    u = (t - b[1]) / max(.01, b[2] - b[1]); return sum(u >= c for c in cuts)
+    return sum(t >= cut_at(b, c) for c in cuts)
 
 
 def since(t, b, c):
     """Секунды с начала плана, который начинается на доле c сцены."""
-    return t - (b[1] + (b[2] - b[1]) * c)
+    return t - cut_at(b, c)
 
 
 def kid(Cm, name, X, Z, view="three", emo="спокойствие", pose=None, flip=False, lift=0.0, shadow=True, light=(1, 0)):
@@ -316,13 +363,19 @@ def bg_estate(Cm, P, night=False, lit=0.0, seed=1, path_on=True, mz=30):
     return o
 
 
-def bg_class(Cm):
-    o = wood_room(Cm, 1.0, D=13, back_win=0, win_left=3, seed=41, furniture=False, pictures=False)   # класс тоже деревянный
+def bg_class(Cm, from_board=False):
+    """Комната тестов почти вся белая: стены, парты, стулья. from_board: камера стоит у доски и смотрит на класс,
+    вдали задняя стена с окнами и полками."""
+    if from_board:
+        o = wood_room(Cm, 1.0, D=11, back_win=2, win_left=3, seed=42, furniture=False, pictures=False, pal=WHITE)
+        return o + W.shelf(Cm, 3.9, 10.4) + W.shelf(Cm, -3.9, 10.4, seed=9)
+    o = wood_room(Cm, 1.0, D=13, back_win=0, win_left=3, seed=41, furniture=False, pictures=False, pal=WHITE)
     o += W.blackboard(Cm, 0, 12.99) + W.shelf(Cm, 3.8, 12.3) + W.shelf(Cm, -3.8, 12.3, seed=9)
     return o
 
 
 WOOD = dict(wall="#c29262", floor="#9a6c44", ceil="#ad8056", beam="#6e4a2e", post="#7a5234", furn="#a2744a", top="#b88a5c")
+WHITE = dict(wall="#f1ede5", floor="#d9cbb2", ceil="#f6f2ea", beam="#e0d9cc", post="#e6e0d4", furn="#f4f1ea", top="#fdfbf6", bg="#ece6da", lines=.07)   # комната тестов почти вся белая
 
 
 def dining_table(Cm, tz, X0=-3.4, X1=3.4, plates=True, seed=0):
@@ -353,13 +406,14 @@ def dining_table(Cm, tz, X0=-3.4, X1=3.4, plates=True, seed=0):
     return o
 
 
-def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=31, furniture=True, pictures=True):
+def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=31, furniture=True, pictures=True, pal=None):
     """Всё внутри дома из дерева: стены из вертикальных досок, пол из досок, потолок с тёмными балками, столбы,
     буфет с посудой, высокие часы, картины в рамах, подвесные лампы."""
     import random as _r
+    pal = pal or WOOD
     r = _r.Random(seed); x0, x1, z0, z1 = -Wd / 2, Wd / 2, 1.0, D
-    o = '<rect x="-300" y="-400" width="1680" height="2800" fill="#a87c52"/>' + W.room(Cm, Wd, D, H, WOOD["wall"], WOOD["floor"], WOOD["ceil"], win_left=win_left, light=P_light, back_win=0)
-    dk = W.mix(WOOD["wall"], "#000000", .2)
+    o = f'<rect x="-300" y="-400" width="1680" height="2800" fill="{pal.get("bg", "#a87c52")}"/>' + W.room(Cm, Wd, D, H, pal["wall"], pal["floor"], pal["ceil"], win_left=win_left, light=P_light, back_win=0)
+    dk = W.mix(pal["wall"], "#000000", pal.get("lines", .2))
     xx = x0
     while xx < x1:   # доски задней стены
         o += W.line(Cm, (xx, 0, z1 - .005), (xx, H, z1 - .005), dk, 1.3); xx += .32
@@ -369,36 +423,36 @@ def wood_room(Cm, P_light=1.0, D=12, Wd=10, H=3.4, back_win=3, win_left=2, seed=
             o += W.line(Cm, (xw, 0, zz), (xw, H, zz), dk, 1.1); zz += .38
     for _ in range(18):   # сучки
         X = r.uniform(x0 + .2, x1 - .2); Y = r.uniform(.4, H - .3); p = Cm.p(X, Y, z1 - .01); k = Cm.k(z1)
-        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.04 * k:.1f}" ry="{.07 * k:.1f}" fill="{W.mix(WOOD["wall"], "#000000", .3)}" opacity=".5"/>'
+        o += f'<ellipse cx="{p[0]:.1f}" cy="{p[1]:.1f}" rx="{.04 * k:.1f}" ry="{.07 * k:.1f}" fill="{W.mix(pal["wall"], "#000000", .3)}" opacity=".5"/>'
     for y0_, y1_ in ((.95, 1.05), (2.55, 2.62)):   # перила-рейки по стенам
-        o += W.poly(Cm, [(x0, y0_, z1 - .01), (x1, y0_, z1 - .01), (x1, y1_, z1 - .01), (x0, y1_, z1 - .01)], WOOD["post"])
-        o += W.poly(Cm, [(x0, y0_, z0), (x0, y0_, z1), (x0, y1_, z1), (x0, y1_, z0)], WOOD["post"])
-        o += W.poly(Cm, [(x1, y0_, z0), (x1, y0_, z1), (x1, y1_, z1), (x1, y1_, z0)], WOOD["post"])
+        o += W.poly(Cm, [(x0, y0_, z1 - .01), (x1, y0_, z1 - .01), (x1, y1_, z1 - .01), (x0, y1_, z1 - .01)], pal["post"])
+        o += W.poly(Cm, [(x0, y0_, z0), (x0, y0_, z1), (x0, y1_, z1), (x0, y1_, z0)], pal["post"])
+        o += W.poly(Cm, [(x1, y0_, z0), (x1, y0_, z1), (x1, y1_, z1), (x1, y1_, z0)], pal["post"])
     for j in range(back_win):   # окна в задней стене с деревянными рамами
         xc = x0 + (j + 1) * Wd / (back_win + 1)
         o += W.window_front(Cm, xc - .55, xc + .55, 1.3, 2.4, z1 - .02, {"shutter": "#8aa09a"}, lit=.0, shutters=False)
-        o += W.poly(Cm, [(xc - .65, 1.22, z1 - .03), (xc + .65, 1.22, z1 - .03), (xc + .65, 1.3, z1 - .03), (xc - .65, 1.3, z1 - .03)], WOOD["post"])
+        o += W.poly(Cm, [(xc - .65, 1.22, z1 - .03), (xc + .65, 1.22, z1 - .03), (xc + .65, 1.3, z1 - .03), (xc - .65, 1.3, z1 - .03)], pal["post"])
     for xc in ((x0 + Wd / (back_win + 1) * 1.5, x0 + Wd / (back_win + 1) * 2.5) if pictures else ()):   # картины между окнами
         o += W.poly(Cm, [(xc - .3, 1.6, z1 - .03), (xc + .3, 1.6, z1 - .03), (xc + .3, 2.2, z1 - .03), (xc - .3, 2.2, z1 - .03)], "#5a3a22")
         o += W.poly(Cm, [(xc - .24, 1.66, z1 - .04), (xc + .24, 1.66, z1 - .04), (xc + .24, 2.14, z1 - .04), (xc - .24, 2.14, z1 - .04)], r.choice(["#8fae8a", "#c9b07a", "#9ab4c8"]))
         o += W.poly(Cm, [(xc - .24, 1.66, z1 - .05), (xc + .24, 1.66, z1 - .05), (xc + .1, 1.9, z1 - .05)], "#6a8a5a", 'opacity=".7"')
     for zz in (z0 + 3, z0 + 6.5, z1 - .2):   # столбы вдоль стен
         for xw, s_ in ((x0, 1), (x1, -1)):
-            o += W.box(Cm, min(xw, xw + .25 * s_), max(xw, xw + .25 * s_), 0, H, zz - .12, zz + .12, WOOD["post"], W.mix(WOOD["post"], "#000000", .2), WOOD["post"])
-    o += W.box(Cm, -.15, .15, H - .25, H, z0, z1, WOOD["beam"], W.mix(WOOD["beam"], "#000000", .2), WOOD["beam"])   # продольная балка
+            o += W.box(Cm, min(xw, xw + .25 * s_), max(xw, xw + .25 * s_), 0, H, zz - .12, zz + .12, pal["post"], W.mix(pal["post"], "#000000", .2), pal["post"])
+    o += W.box(Cm, -.15, .15, H - .25, H, z0, z1, pal["beam"], W.mix(pal["beam"], "#000000", .2), pal["beam"])   # продольная балка
     if not furniture:
         return o
     # буфет с тарелками справа у задней стены
     bx, bz = x1 - 1.3, z1 - .5
-    o += W.box(Cm, bx - .8, bx + .8, 0, .9, bz - .1, bz + .4, WOOD["furn"], W.mix(WOOD["furn"], "#000000", .2), WOOD["top"])
-    o += W.box(Cm, bx - .75, bx + .75, .9, 2.2, bz + .15, bz + .4, W.mix(WOOD["furn"], "#000000", .15), W.mix(WOOD["furn"], "#000000", .25), WOOD["top"])
+    o += W.box(Cm, bx - .8, bx + .8, 0, .9, bz - .1, bz + .4, pal["furn"], W.mix(pal["furn"], "#000000", .2), pal["top"])
+    o += W.box(Cm, bx - .75, bx + .75, .9, 2.2, bz + .15, bz + .4, W.mix(pal["furn"], "#000000", .15), W.mix(pal["furn"], "#000000", .25), pal["top"])
     for y_ in (1.25, 1.65, 2.05):
-        o += W.poly(Cm, [(bx - .72, y_, bz + .14), (bx + .72, y_, bz + .14), (bx + .72, y_ + .04, bz + .14), (bx - .72, y_ + .04, bz + .14)], WOOD["top"])
+        o += W.poly(Cm, [(bx - .72, y_, bz + .14), (bx + .72, y_, bz + .14), (bx + .72, y_ + .04, bz + .14), (bx - .72, y_ + .04, bz + .14)], pal["top"])
         for q in range(6):
             p = Cm.p(bx - .6 + q * .24, y_ + .17, bz + .13); k = Cm.k(bz)
             o += f'<circle cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="{.1 * k:.1f}" fill="#f6f2ea" stroke="#9ab0c4" stroke-width="{max(1, .015 * k):.1f}"/>'
     for dx in (-.4, .4):
-        o += W.poly(Cm, [(bx + dx - .3, .15, bz - .11), (bx + dx + .3, .15, bz - .11), (bx + dx + .3, .75, bz - .11), (bx + dx - .3, .75, bz - .11)], "none", f'stroke="{W.mix(WOOD["furn"], "#000000", .3)}" stroke-width="2"')
+        o += W.poly(Cm, [(bx + dx - .3, .15, bz - .11), (bx + dx + .3, .15, bz - .11), (bx + dx + .3, .75, bz - .11), (bx + dx - .3, .75, bz - .11)], "none", f'stroke="{W.mix(pal["furn"], "#000000", .3)}" stroke-width="2"')
     # высокие часы слева
     cx_, cz_ = x0 + .9, z1 - .4
     o += W.box(Cm, cx_ - .25, cx_ + .25, 0, 2.3, cz_ - .1, cz_ + .2, "#7a4e2e", "#643e22", "#8a5a36")
@@ -576,15 +630,17 @@ def s_mama(t, u, b):
 
 def s_tests(t, u, b):
     k = shot(t, b, [.3, .74])
-    if k == 0:   # класс: камера плывёт по проходу между партами вперёд, свет из окон, пыль в лучах
-        l = since(t, b, 0); m = ss(l / 3.6); Cm = F.CamM(540, 700, 1400, 1.6 - .1 * m, oz=1.3 * m)
-        o = bg_class(Cm)
-        for n, X, Zz in sorted([("Джильда", -1.0, 10), ("Дон", 1.0, 10), ("Фил", -1.0, 7.9), ("Рэй", 1.0, 7.9), ("Эмма", -1.0, 5.8), ("Норман", 1.0, 5.8)], key=lambda q: -q[2]):
-            o += W.desk(Cm, X, Zz, h=.56)   # сидят за партами на стульях спиной к нам
-            o += kid(Cm, n, X, Zz - .5, "back", pose=dict(stand=True, sit=True, arms=[(25, 70), (25, 70)]), lift=-.13 + .006 * math.sin(t * 7 + X), shadow=False)
-            o += W.chair(Cm, X, Zz - .45, wood=WOOD["furn"], back_far=False, seat=.31, back=.4)
-        o += dining_light(Cm, t, wins=3, D=13) + F.wash("#ffd79a", .2, 0, 500)
-        return fin(o, warm=True)
+    if k == 0:   # класс со стороны доски: дети сидят за белыми партами лицом к нам и пишут тест, камера медленно наезжает
+        l = since(t, b, 0); m = ss(l / 3.6); Cm = F.CamM(540, 900, 1650, 1.05 - .05 * m, oz=-.3 + .6 * m)
+        o = bg_class(Cm, from_board=True)
+        rows = [("Джильда", -.8, 7.0), ("Дон", .8, 7.0), ("Фил", -.8, 5.3), ("Рэй", .8, 5.3), ("Эмма", -.8, 3.6), ("Норман", .8, 3.6)]
+        for n, X, Zz in sorted(rows, key=lambda q: -q[2]):
+            o += W.chair(Cm, X, Zz + .5, wood="#e4ddcf", back_far=True, seat=.31, back=.55)   # стул за спиной, спинка ниже плеч
+            o += kid(Cm, n, X, Zz + .4, "front", "задумчивость" if n in ("Эмма", "Норман", "Рэй") else "спокойствие",
+                     pose=dict(stand=True, sit=True, arms=[(30, 62), (30, 62)]), lift=-.14 + .004 * math.sin(t * 6 + X), shadow=False)
+            o += W.desk(Cm, X, Zz, wood=WHITE["furn"], h=.44)   # белая парта перед ребёнком, лист с тестом
+        o += dining_light(Cm, t, wins=3, D=11)
+        return fin(o)
     if k == 1:   # трое по очереди: имя и черта характера; фон размыт и едет в другую сторону
         l = since(t, b, .3); cs = b[4]
         tn = {"Эмма": cs[5][0], "Норман": cs[7][0], "Рэй": cs[9][0]}
@@ -638,15 +694,15 @@ def s_rules(t, u, b):
         o += kid(Cm, "Норман", .2, 3.4, "three", "задумчивость", pose=dict(stand=True, arms=[None, (35, 115)]), flip=True)
         o += F.leaves(t, 6, 37, size=(14, 30)) + F.motes(t, 20, 38, "#fffbe6", .5)
         return fin(o)
-    if k == 2:   # ограда на краю леса: камера подкрадывается к детям, за оградой тёмный лес и туман
-        l = since(t, b, .52); m = ss(l / 3.2); Cm = F.CamM(540, 960, 1400, 1.3 - .2 * m, oz=1.4 * m)
+    if k == 3:   # «и не заходить за ограду в лесу»: ограда на краю леса, камера подкрадывается к детям, за оградой тёмный лес
+        l = since(t, b, .76); m = ss(l / 3.2); Cm = F.CamM(540, 960, 1400, 1.3 - .2 * m, oz=1.4 * m)
         o = W.sky(DAY, 960, 40) + W.far_forest(Cm, DAY, 60, 15, 41) + W.ground(Cm, DAY, 960, 42, tufts=180)
         o += W.forest_band(Cm, dict(DAY, tree=("#5e7e58", "#45643f", "#33502f"), trunk="#3e3028"), 12, 13, 43, step=2.0)
         o += F.depth_haze(860, 1080, "#c8d2c4", .55) + W.fence(Cm, DAY, 8, -20, 20) + W.tree(Cm, DAY, -5, 6, 9, 44)
         o += kid(Cm, "Эмма", -.8, 4.6, "back", pose=dict(stand=True)) + kid(Cm, "Фил", .4, 4.9, "back", pose=dict(stand=True))
         o += F.fg_bush(80 - 120 * m, 1990, 2.6, *FG_DAY, seed=14) + F.fg_bush(1080 + 120 * m, 2010, 2.2, *FG_DAY, seed=15)
         return fin(o + F.motes(t, 16, 41, "#fffbe6", .45))
-    l = since(t, b, .76); m = ss(l / 3.2)   # закрытые ворота днём: кран вверх из-за детей, ворота растут над ними
+    l = since(t, b, .52); m = ss(l / 3.2)   # «не подходить к воротам»: закрытые ворота днём: кран вверх из-за детей, ворота растут над ними
     Cm = F.CamM(540, 1000 - 120 * m, 1400, .9 + 1.4 * m, oz=.8 * m)
     o = bg_gate(Cm, 0.0, night=False, truck_on=False, lamp=0)
     o += kid(Cm, "Норман", -1.5, 4.4, "back", pose=dict(stand=True)) + kid(Cm, "Эмма", -.3, 4.1, "back", pose=dict(stand=True))
@@ -767,7 +823,7 @@ def s_gate(t, u, b):
 
 
 def s_demons(t, u, b):
-    k = shot(t, b, [.28, .82])
+    k = shot(t, b, [.25, .9])
     if k == 0:   # из-под грузовика: снизу днище, проходят огромные ноги
         l = since(t, b, 0)
         o = '<rect width="1080" height="1920" fill="#151b2b"/><rect y="1150" width="1080" height="800" fill="#1d2334"/>'
@@ -780,15 +836,15 @@ def s_demons(t, u, b):
         o += F.motes(t, 18, 81, "#b8b0a0", .35, area=(0, 420, 1080, 1900), size=(1, 3), drift=(-20, -4))   # пыль от шагов
         return fin(cam(o, 1.03 + .03 * ss(l / 3), 0, 0), dark=True)
     if k == 1:   # снизу из-под грузовика: сверху днище и колесо, существа нависают над кузовом и разговаривают
-        l = since(t, b, .28); m = ss(l / 14)
-        sp = next((i % 2 for i, (a, e, _) in enumerate(DEM_LINES) if a - .2 <= t <= e + .2), None)   # кто сейчас говорит
-        def talk(i):
-            return 2.2 * math.sin(t * 9) * (1 if sp == i else 0)
-        lean1 = -6 * ss((t - (DEM_LINES[2][0] - .5)) / 1.2) * (1 - ss((t - DEM_LINES[2][1] - .8) / 1.5)) if len(DEM_LINES) > 2 else 0
+        l = since(t, b, .25); m = ss(l / 16)
+        sp = next((i % 2 for i, (a, e, _) in enumerate(DEM_LINES) if a - .1 <= t <= e + .1), None)   # кто сейчас говорит
+        ev = voice_env(t)   # щель-глаз говорящего разгорается в такт его голосу, сами существа стоят неподвижно
+        def eye(i):
+            return .45 + .55 * ev if sp == i else .4
         o = W.sky(NIGHT, 1500, 81, clouds=False, stars=True) + F.sun(560, 760, 900, "#ffd98a", .2)
         o += F.blur(W.far_forest(F.CamM(540, 1480, 1400, 1.0), NIGHT, 60, 12, 82), 4)
-        o += monster(330, 1560, 930, 0, eye=1.0 if sp == 0 else .6, lean=talk(0))
-        o += monster(770, 1530, 860, 1, eye=1.0 if sp == 1 else .6, lean=talk(1) + lean1)
+        o += monster(330, 1560, 930, 0, eye=eye(0))
+        o += monster(770, 1530, 860, 1, eye=eye(1))
         o += '<path d="M-20 1540 L1100 1500 L1100 1960 L-20 1960 Z" fill="#161b26"/>'
         r = random.Random(83)
         for j in range(160):   # гравий у самой камеры: крупнее внизу
@@ -802,7 +858,7 @@ def s_demons(t, u, b):
         o += F.blur('<path d="M-40 1960 L-40 1720 Q120 1660 260 1760 Q300 1860 260 1960 Z" fill="#05060a"/><path d="M1120 1960 L1120 1760 Q960 1700 860 1800 Q830 1880 860 1960 Z" fill="#05060a"/>', 10)
         o += F.motes(t, 14, 84, "#b8b0a0", .3, area=(0, 360, 1080, 1700), size=(1, 3), drift=(-6, -3))
         return fin(cam(o, 1.04 + .06 * m, 0, 30 - 70 * m), dark=True)
-    l = since(t, b, .7)   # Норман зажимает Эмме рот, оба замерли
+    l = since(t, b, .9)   # Норман зажимает Эмме рот, оба замерли
     o = '<rect width="1080" height="1920" fill="#10141f"/><rect x="-20" y="0" width="1120" height="360" fill="#07080d"/>' + F.sun(800, 1100, 700, "#ffd98a", .1)
     o += '<rect y="1500" width="1080" height="420" fill="#141824"/>'   # земля под грузовиком
     o += prone("Норман", 760, 1750, 3.2, view="three", flip=True, cover=True)
@@ -830,7 +886,7 @@ def s_end(t, u, b):
         o += W.stone_wall(Cm, NIGHT, 14, -16, 16, 4, True) + W.fog(Cm.vy + 200, "#5a6688", .12)
         return fin(o, dark=True)
     l = since(t, b, .6); m = ss(l / 4); Cm = F.CamM(540, 1000, 1500, .6 - .15 * m, oz=.6 * m)   # кролик в пыли под грузовиком
-    o = W.sky(NIGHT, 1000, 98, clouds=False) + W.ground(Cm, NIGHT, 1000, 99, tufts=60, flowers=0) + W.truck(Cm, .4, 4.5)
+    at = lambda nm, f: cut_at(B[nm], f)   # те же точки смены планов, что и в картинке
     o += F.sun(760, 1240, 800, "#ffd98a", .22) + F.rays(1050, 560, 110, 160, 4, 1500, "#ffd98a", .1, 99, t)
     p = Cm.p(-.3, 0, 2.2)
     o += f'<g transform="translate({p[0]:.0f} {p[1] - 30:.0f}) rotate(78)">{bunny(0, 0, 3.2 * Cm.k(2.2) / (1500 / 2.2))}</g>'
@@ -873,9 +929,11 @@ def SFX():
     g1 = at("gate", .28); steps(g1, g1 + 1.9, "step_soft", .45, 0.105, seed=8)
     ev.append((g1 + 2.0, "rustle", .3))                                 # полог расходится
     t_ = B["demons"][1] + .3                                             # шаги существ: сзади, всё ближе
-    while t_ < B["demons"][2] - .5:
+    while t_ < at("demons", .25) - .3:   # подходят и останавливаются, когда начинают говорить
         ev.append((t_, "step_giant", min(.55, .25 + .04 * (t_ - B["demons"][1])))); t_ += .85
-    cs = B["demons"][4]; ev.append((cs[8][0], "murmur", .3, B["demons"][2] - cs[8][0]))
+    cs = B["demons"][4]
+    if not DEM_LINES:   # без записанных голосов существ — неразборчивое бормотание
+        ev.append((cs[8][0], "murmur", .3, B["demons"][2] - cs[8][0]))
     steps(B["end"][1], at("end", .3), "step_run", .28, 0.165, seed=9)
     return ev
 
