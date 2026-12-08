@@ -17,3 +17,5 @@ series/neverland/vframes/
 series/neverland/video/*_seg*
 series/neverland/video/*_list.txt
 series/neverland/video/*_v.mp4
+series/island/o4_out/*.svg
+series/neverland/vframes2/

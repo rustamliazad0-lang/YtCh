@@ -14,7 +14,7 @@ const HTML = s => `<html><body style="margin:0;overflow:hidden;background:#000">
   const b = await chromium.launch();
   if (process.argv[2] === '--png') {
     const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
-    for (const f of process.argv.slice(3)) { await p.setContent(HTML(fs.readFileSync(f, 'utf8'))); await settle(p); await p.screenshot({ path: f.replace(/\.svg$/, '.png') }); }
+    for (const f of process.argv.slice(3)) { await p.setContent(HTML(fs.readFileSync(f, 'utf8'))); await settle(p); await p.screenshot({ path: f.replace(/\.svg$/, '.png'), timeout: 180000 }); }
     await b.close(); return;
   }
   const [out, fps, scale] = process.argv.slice(2), N = 4, SC = +(scale || 1);

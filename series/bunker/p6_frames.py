@@ -47,7 +47,7 @@ def f2_return():
     c = I.Cam(0.2, 0.9, 0.6, 0.15, 0.32, 720)
     p = I.bunker(c, hatch_open=True, dim=True, lived=True)
     body = C.person("hero_out", view="back", arms="climb", step=1.0, t=0.4, rim="#c8c0b0") + tanks()
-    S.put_in_hatch(p, body, 1.0, -3.2, 0.9)
+    S.put_in_hatch(p, body, 1.0, -3.2, 0.2)
     sv = p.svg(sky="#101014", particles=("dust", 50), vignette=0.7, grain=0)
     save("p6_02_return", add(sv, hud("ДЕНЬ 544", "БУНКЕР") + cap("Ты вернулся с *двумя аппаратами*.", 1380, 72)))
 

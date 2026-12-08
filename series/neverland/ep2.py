@@ -138,36 +138,31 @@ def s_normal(t, u, b):
     k = shot(t, b, [.35, .7])
     D = 11.0
     Cm = F.CamM(540, 880, 1450, 1.45, ox=0, oz=.6)
-    if k == 0:   # Эмма просыпается, сидит на кровати, смотрит на окно
-        o = manga(bedroom(Cm, D))
-        o += kid(Cm, "Эмма", -1.2, D - 3.6, "three", "задумчивость", pose=dict(stand=True, sit=True, arms=[(20, 40), (20, 40)]), lift=.18, shadow=False, flip=True)
-        o += W.box(Cm, -1.63, -.77, .5, .6, D - 4.35, D - 3.4, "#c9c2b4", "#b0a99c", "#d8d2c6")   # одеяло на коленях
+    if k == 0:   # Эмма в спальне, крупно, задумчиво смотрит в сторону окна
+        o = F.blur(manga(bedroom(Cm, D)), 6)
+        o += mid("Эмма", 540, 1880, 3.7, "three", "задумчивость")
         return fin2(o + light(540, 600, 700, .3))
     if k == 1:   # в дверях Норман, коротко переглядываются
         Cm2 = F.CamM(540, 880, 1450, 1.45, ox=3.2, oz=1.4)
-        o = manga(bedroom(Cm2, D) + W.box(Cm2, 4.0, 4.98, 0, 2.2, D - 7.6, D - 6.6, "#3a2a1c", "#2a1e14", "#3a2a1c"))
-        o += kid(Cm2, "Норман", 4.55, D - 7.0, "three", "спокойствие", pose=dict(stand=True), flip=True)
-        o += kid(Cm2, "Эмма", 1.4, D - 6.0, "three", "задумчивость", pose=dict(stand=True))
+        o = F.blur(manga(bedroom(Cm2, D)), 6)
+        o += mid("Норман", 640, 1880, 3.6, "three", "спокойствие", flip=True)
         return fin2(o)
-    o = manga(bedroom(Cm, D))   # остальные дети просыпаются как обычно
-    for n, X, Zb in (("Дон", -3.6, D - 1.0), ("Джильда", 1.2, D - 1.0), ("Фил", 3.6, D - 3.5), ("Конни", -3.6, D - 3.5)):
-        if n == "Конни":
-            continue
-        o += kid(Cm, n, X, Zb, "front", "радость" if n == "Фил" else "спокойствие", pose=dict(stand=True, sit=True, arms=[(60, 80), (20, 40)]), lift=.18, shadow=False)
+    o = F.blur(manga(bedroom(Cm, D)), 6)   # остальные дети просыпаются как обычно, ничего не знают
+    o += mid("Джильда", 300, 1900, 3.2, "three", "спокойствие") + mid("Дон", 780, 1920, 3.4, "three", "радость", flip=True)
     return fin2(o + light(540, 600, 700, .3))
 
 
 def s_breakfast(t, u, b):
     k = shot(t, b, [.3, .7])
     if k == 0:   # столовая общим планом: длинные столы, дети, Мама спокойно следит
-        Cm = F.CamM(540, 760, 1500, 1.7, oz=-.4)
+        Cm = F.CamM(540, 620, 1400, 2.7, oz=.4)
         o = manga(wood_room(Cm, 1.0) + hanging_lamps(Cm))
         for tz, ns in ((7.4, ("Дон", "Джильда", "Фил", "Рэй")), (4.6, ("Эмма", "Норман", "Дон", "Фил"))):
             for j, n in enumerate(ns):
                 X = -2.4 + j * 1.6
                 if tz < 5 and n in ("Дон", "Фил"):
                     continue
-                o += kid(Cm, n, X, tz + .9, "front", "спокойствие", pose=dict(stand=True, sit=True, arms=[(30, 60), (30, 60)]), lift=-.14, shadow=False)
+                o += kid(Cm, n, X, tz + .9, "front", "спокойствие", pose=dict(stand=True, sit=True, arms=[(30, 60), (30, 60)]), lift=.22, shadow=False)
             o += manga(dining_table(Cm, tz))
         o += kid(Cm, "Изабелла", 3.2, 3.2, "three", "радость", pose=dict(stand=True, arms=[(15, 70), (15, 70)]), flip=True)
         return fin2(o + light(300, 500, 700, .3))
