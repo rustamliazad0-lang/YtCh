@@ -13,12 +13,12 @@ CH = {
     "Эмма": dict(num="63194", hair="#f2955c", hair_l="#f7b182", eye="#5fa86a", out="dress", k=.94, ahoge=True, style="short"),
     "Норман": dict(num="22194", hair="#f3efe7", hair_l="#fffaf2", eye="#6aa4d8", out="pants", k=1.0, style="spiky"),
     "Рэй": dict(num="81194", hair="#3a393f", hair_l="#55535a", eye="#2b2a33", out="pants", k=1.0, style="spiky_dark"),
-    "Изабелла": dict(hair="#6e4c3c", hair_l="#8a6652", eye="#8a5ab0", out="mama", k=1.08, style="bun"),
-    "Кроне": dict(hair="#2a2220", hair_l="#40342f", eye="#2a2a2a", out="mama", k=1.06, style="afro", skin=("#8c5c3e", "#764a30", "#5e3a24")),
+    "Изабелла": dict(num="73584", hair="#6e4c3c", hair_l="#8a6652", eye="#8a5ab0", out="mama", k=1.08, style="bun"),
+    "Кроне": dict(num="18684", hair="#2a2220", hair_l="#40342f", eye="#2a2a2a", out="mama", k=1.06, style="afro", skin=("#8c5c3e", "#764a30", "#5e3a24")),
     "Дон": dict(num="16194", hair="#9a6a4a", hair_l="#b4866a", eye="#6a4630", out="shorts", k=.92, style="sweep"),
-    "Джильда": dict(num="65294", hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
-    "Конни": dict(num="73584", hair="#c49a6c", hair_l="#dcb88e", eye="#6a5a48", out="dress", k=.8, style="bob"),
-    "Фил": dict(num="43206", hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
+    "Джильда": dict(num="65194", hair="#4c4838", hair_l="#625c48", eye="#4a3a2a", out="dress", k=.95, style="bob", glasses=True),
+    "Конни": dict(num="48294", hair="#c49a6c", hair_l="#dcb88e", eye="#6a5a48", out="dress", k=.8, style="bob"),
+    "Фил": dict(num="34394", hair="#4e5470", hair_l="#666c88", eye="#6a9ad0", out="shorts", k=.86, style="spiky_small"),
 }
 
 CAP = {
@@ -525,10 +525,12 @@ def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0, pose
     o = body(c, view, pose) + body_front_arm(c, view, pose)
     tilt = head_rot + (1.6 * math.sin(pose.get("ph", 0) * 2) if pose and pose.get("ph") is not None and not pose.get("stand") else 0)
     o += f'<g transform="translate({hx} -266) rotate({tilt:.2f} 0 40) scale(1.42)">{head(c, view, emo)}</g>'
-    if c.get("num") and view in ("three", "side", "back"):   # номер на шее (левая сторона), обёрнут вокруг круглой шеи
-        cx = {"three": hx - 1, "side": -1, "back": 0}[view]
-        th0 = {"three": .75, "side": .2, "back": -1.0}[view]
-        o += neck_num(c["num"], cx, -205, 7.0, th0, 4.8, flip)
+    if c.get("num"):   # номер на ЛЕВОЙ стороне шеи (сторона самого героя), обёрнут вокруг круглой шеи
+        # угол левой стороны шеи от зрителя в координатах рисунка; flip зеркалит рисунок, поэтому угол другой
+        th_deg = {("front", False): 80, ("front", True): -80, ("three", False): 135, ("three", True): -45,
+                  ("side", False): 0, ("side", True): 180, ("back", False): -75, ("back", True): 75}[(view, bool(flip))]
+        cx = {"three": hx - 1, "side": -1, "back": 0, "front": 0}[view]
+        o += neck_num(c["num"], cx, -205, 7.0, math.radians(th_deg), 4.8, flip)
     fl = "scale(-1 1)" if flip else ""
     return f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.3f}) {fl} translate(0 {dy:.1f})">{o}</g>'
 

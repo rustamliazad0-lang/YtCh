@@ -148,13 +148,13 @@ def s_cold(t, u, b):   # продолжение серии 1: маски сущ�
     if t >= b[4][-1][0] - .1:   # «Это ферма»: крупно шея Эммы, номер как бирка
         l = t - b[4][-1][0]; m = ss(l / 1.3)
         o = '<rect width="1080" height="1920" fill="#1a2234"/>' + F.sun(540, 760, 700, "#9fb4d8", .35)
-        o += C.char("Эмма", "three", "испуг", x=380, y=2110 - 30 * m, s=4.9 + .25 * m)
+        o += C.char("Эмма", "three", "испуг", x=700, y=2110 - 30 * m, s=4.9 + .25 * m, flip=True)   # левой стороной шеи к нам
         a = ss((l - .25) / .4)   # лупа: номер на шее крупно
-        nx, ny = 380 - 2 * 4.63, 2110 - 30 * m - 205 * (4.9 + .25 * m) * .94
-        o += (f'<g opacity="{a:.2f}"><path d="M{nx + 34:.0f} {ny:.0f} L700 1060" stroke="#f2e6d8" stroke-width="5"/>'
-              f'<circle cx="830" cy="1060" r="160" fill="#f6dfcf" stroke="#f2e6d8" stroke-width="10"/>'
+        nx, ny = 700 + 2 * 4.63, 2110 - 30 * m - 205 * (4.9 + .25 * m) * .94
+        o += (f'<g opacity="{a:.2f}"><path d="M{nx - 34:.0f} {ny:.0f} L380 1060" stroke="#f2e6d8" stroke-width="5"/>'
+              f'<circle cx="250" cy="1060" r="160" fill="#f6dfcf" stroke="#f2e6d8" stroke-width="10"/>'
               '<defs><linearGradient id="nk" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient></defs>'
-              + C.neck_num("63194", 800, 1088, 150, .55, 66) + '<circle cx="830" cy="1060" r="155" fill="url(#nk)"/></g>')
+              + C.neck_num("63194", 280, 1088, 150, -.55, 66) + '<circle cx="250" cy="1060" r="155" fill="url(#nk)" transform="rotate(180 250 1060)"/></g>')
         return E.fin(o, dark=True)
     l = since(t, b, .62); v = 2.8   # бег домой сбоку (как в серии 1)
     Cm = F.CamM(540, 1000, 1400, 1.0, ox=-14 + v * l, oz=-2)
