@@ -61,7 +61,12 @@ def caption(t, tl, y=1400):
             if c0 <= t < c1:
                 k = min(1.0, (t - c0) / 0.12); sc = 0.88 + 0.12 * k
                 y_ = b[3].get("cap_y", y)
-                return f'<g opacity="{k:.2f}" transform="translate(540 {y_}) scale({sc:.3f}) translate(-540 {-y_})">{cap(p, y_, 80)}</g>'
+                who = ""
+                if ": " in p[:14]:   # реплика героя: «Имя: текст» -> плашка с именем над строкой
+                    nm, p = p.split(": ", 1)
+                    who = (f'<rect x="{540 - 18 * len(nm) - 30}" y="{y_ - 150}" width="{36 * len(nm) + 60}" height="58" rx="29" fill="#ffcf4a"/>'
+                           f'<text x="540" y="{y_ - 109}" text-anchor="middle" font-family="{FONT}" font-weight="900" font-size="38" fill="#1a1612">{nm}</text>')
+                return f'<g opacity="{k:.2f}" transform="translate(540 {y_}) scale({sc:.3f}) translate(-540 {-y_})">{who}{cap(p, y_, 80)}</g>'
     return ""
 
 
