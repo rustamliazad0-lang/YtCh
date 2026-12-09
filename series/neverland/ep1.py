@@ -734,7 +734,7 @@ def forest_loc(Cm, P, night=False, extra=(), depth=26, path_col=None):
     o += W.far_forest(Cm, P, Cm.oz + 60, 14, sd + 1) + W.ground(Cm, P, vy, sd + 2, tufts=160, flowers=0 if night else 30)
     o += W.forest_band(Cm, P, Cm.oz + depth + 4, 12, sd + 3, x0=Cm.ox - 40, x1=Cm.ox + 40, step=2.2)
     o += W.path(Cm, P, 0, 0, Cm.oz + .6, Cm.oz + depth + 4, 1.2, path_col or ("#38425c" if night else "#c9b183"), sd + 4)
-    items = [(Z, "t", (X, h, sd_)) for X, Z, h, sd_ in forest_trees() if Cm.vis(Z) and Z - Cm.oz < depth and -500 < Cm.p(X, 0, Z)[0] < 1600]
+    items = [(Z, "t", (X, h, sd_)) for X, Z, h, sd_ in forest_trees() if Cm.vis(Z) and 1.2 < Z - Cm.oz < depth and -500 < Cm.p(X, 0, Z)[0] < 1600]
     items.append((11, "t", (-3.4, 15, 777)))
     trunk = W.mix(P["trunk"], "#000000", .1)
     sx, sy = Cm.p(11, 0, 7.2); k = Cm.k(7.2)   # пень

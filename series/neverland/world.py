@@ -99,7 +99,7 @@ def path(Cm, P, X0, X1, Z0, Z1, w, col, seed=3):
             Z = Z0 + (Z1 - Z0) * tt; X = X0 + (X1 - X0) * tt + sg * w
             x, y = Cm.p(X, 0, Z); k = Cm.k(Z)
             o += f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{max(.8, .12 * k):.1f}" ry="{max(.5, .06 * k):.1f}" fill="{mix(col, "#8a7a64", .45)}"/>'
-            tt += .25 / max(1, (Z1 - Z0)) * (1 + Z / 6)
+            tt += .25 / max(1, (Z1 - Z0)) * (1 + max(0, Z - getattr(Cm, "oz", 0)) / 6)
     return o
 
 
