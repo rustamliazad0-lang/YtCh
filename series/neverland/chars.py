@@ -502,6 +502,21 @@ def body_front_arm(c, view, pose=None):
             f'<circle cx="{wr[0]}" cy="{wr[1] + 7}" r="7" fill="{sk}" stroke="{skol}" stroke-width="1.3"/>')
 
 
+def neck_num(num, cx, y, r, th0, size, flip=False, col="#24323f"):
+    """Цифры на цилиндре шеи: каждая сжата по cos угла, на краю бледнеет и уходит за шею."""
+    step = size * .5 / r; n = len(num); o = ""
+    for i, d in enumerate(num[::-1] if flip else num):
+        th = th0 + (i - (n - 1) / 2) * step
+        c_ = math.cos(th)
+        if c_ <= .12:
+            continue
+        x = cx + r * math.sin(th); a = min(1, (c_ - .12) / .45) * .85
+        fx = "scale(-1 1)" if flip else ""
+        o += (f'<g transform="translate({x:.2f} {y}) {fx} scale({c_:.3f} 1)"><text x="0" y="0" text-anchor="middle" '
+              f'font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="{size}" fill="{col}" opacity="{a:.2f}">{d}</text></g>')
+    return o
+
+
 def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0, pose=None, flip=False, head_rot=0.0):
     """pose: dict(ph=фаза шага в радианах, run=False, arms=..., stand=True) — см. _gait. flip: смотреть влево."""
     c = CH[name]; k = c["k"] * s
@@ -510,11 +525,10 @@ def char(name, view="front", emo="спокойствие", x=0, y=0, s=1.0, pose
     o = body(c, view, pose) + body_front_arm(c, view, pose)
     tilt = head_rot + (1.6 * math.sin(pose.get("ph", 0) * 2) if pose and pose.get("ph") is not None and not pose.get("stand") else 0)
     o += f'<g transform="translate({hx} -266) rotate({tilt:.2f} 0 40) scale(1.42)">{head(c, view, emo)}</g>'
-    if c.get("num") and view in ("three", "side", "back"):   # номер на шее (левая сторона), как бирка на скоте
-        nx = {"three": hx - 2, "side": -3, "back": -2}[view]
-        o += (f'<g transform="translate({nx} -205) {"scale(-1 1)" if flip else ""}">'
-              f'<text x="0" y="0" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="4.6" '
-              f'fill="#24323f" opacity=".85" textLength="11.5" lengthAdjust="spacingAndGlyphs">{c["num"]}</text></g>')
+    if c.get("num") and view in ("three", "side", "back"):   # номер на шее (левая сторона), обёрнут вокруг круглой шеи
+        cx = {"three": hx - 1, "side": -1, "back": 0}[view]
+        th0 = {"three": .75, "side": .2, "back": -1.0}[view]
+        o += neck_num(c["num"], cx, -205, 7.0, th0, 4.8, flip)
     fl = "scale(-1 1)" if flip else ""
     return f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.3f}) {fl} translate(0 {dy:.1f})">{o}</g>'
 

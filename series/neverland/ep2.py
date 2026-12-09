@@ -153,7 +153,8 @@ def s_cold(t, u, b):   # продолжение серии 1: маски сущ�
         nx, ny = 380 - 2 * 4.63, 2110 - 30 * m - 205 * (4.9 + .25 * m) * .94
         o += (f'<g opacity="{a:.2f}"><path d="M{nx + 34:.0f} {ny:.0f} L700 1060" stroke="#f2e6d8" stroke-width="5"/>'
               f'<circle cx="830" cy="1060" r="160" fill="#f6dfcf" stroke="#f2e6d8" stroke-width="10"/>'
-              f'<text x="830" y="1088" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="72" fill="#24323f">63194</text></g>')
+              '<defs><linearGradient id="nk" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient></defs>'
+              + C.neck_num("63194", 800, 1088, 150, .55, 66) + '<circle cx="830" cy="1060" r="155" fill="url(#nk)"/></g>')
         return E.fin(o, dark=True)
     l = since(t, b, .62); v = 2.8   # бег домой сбоку (как в серии 1)
     Cm = F.CamM(540, 1000, 1400, 1.0, ox=-14 + v * l, oz=-2)
