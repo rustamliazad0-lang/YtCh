@@ -313,14 +313,14 @@ def truck_inside(t, l, zoom=1.0):
     return o
 
 
-def monster(x, y, h, step=0.0, eye=1.0, lean=0.0, var=0):
+def monster(x, y, h, step=0.0, eye=1.0, lean=0.0, var=0, head_rot=0.0, talk=0.0, spear=False, arm=0.0, head_s=1.0, stretch=1.0):
     """Базовый демон (по кадру владельца ref/demons-base.jpg): огромное мускулистое тёмное тело, тёмно-синий капюшон-плащ
     на голове и плечах, вместо лица белая костяная маска-щит с трещинами, острая книзу, на ней один или два глаза друг над другом,
     белые рога из-под капюшона, длинные бледные руки с длинными когтями. var: 0 — два рога и два глаза, 1 — один глаз и зубы,
     2 — бараний рог и оскал черепа. Ключевых и звероподобных демонов здесь нет: их делать только по описанию владельца."""
     s = h / 600; BODY, BODYS, CLOAK, CLOAKH = "#423f50", "#2a2836", "#1d2032", "#30344c"
     MASK, MASKS, CRACK, HAND, CLAW = "#ece7ef", "#bdb4c6", "#8f86a0", "#bfaead", "#f1ebe6"
-    o = f'<g transform="translate({x:.1f} {y:.1f}) rotate({lean:.2f}) scale({s:.3f})">'
+    o = f'<g transform="translate({x:.1f} {y:.1f}) rotate({lean:.2f}) scale({s:.3f} {s * stretch:.3f})">'
     for sg, ph in ((-1, 0), (1, math.pi)):   # ноги: толстые бёдра, колено вперёд, когти на пальцах
         a = 10 * math.sin(step + ph); kx = sg * 62 + a * 3; fx = sg * 70 + a * 6
         o += f'<path d="M{sg * 70} -250 Q{kx + sg * 40:.0f} -170 {kx:.0f} -110 Q{fx - sg * 10:.0f} -50 {fx:.0f} -10" stroke="{BODY}" stroke-width="70" fill="none" stroke-linecap="round"/>'
@@ -330,17 +330,29 @@ def monster(x, y, h, step=0.0, eye=1.0, lean=0.0, var=0):
     # торс: широкие плечи, грудь горбом вперёд
     o += f'<path d="M-150 -380 Q-175 -300 -110 -230 Q0 -200 110 -230 Q175 -300 150 -380 Q0 -430 -150 -380 Z" fill="{BODY}"/>'
     o += f'<path d="M-70 -300 Q0 -280 70 -300" stroke="{BODYS}" stroke-width="8" fill="none"/><path d="M0 -360 L0 -240" stroke="{BODYS}" stroke-width="6"/>'
+    if spear:   # копьё в правой руке (как на кадре владельца): длинное древко, широкий наконечник наверху
+        hx_ = 232 + 6 * math.sin(step * .5 + 1)
+        o += f'<path d="M{hx_ + 30:.0f} 120 L{hx_ - 70:.0f} -1150" stroke="#7d8496" stroke-width="18" stroke-linecap="round"/><path d="M{hx_ + 26:.0f} 120 L{hx_ - 74:.0f} -1150" stroke="#b9c0cf" stroke-width="5" opacity=".7"/>'
+        o += f'<path d="M{hx_ - 70:.0f} -1140 L{hx_ - 100:.0f} -1230 L{hx_ - 82:.0f} -1400 L{hx_ - 52:.0f} -1232 Z" fill="#c9cfdb"/><path d="M{hx_ - 82:.0f} -1400 L{hx_ - 77:.0f} -1150" stroke="#8a90a0" stroke-width="3"/>'
     for sg in (-1, 1):   # руки: плечо-шар, предплечье вниз, бледная кисть с длинными когтями
         sw = 6 * math.sin(step * .5 + sg)
+        if sg == -1 and arm:   # жест свободной рукой, когда говорит: кисть поднимается вперёд-вбок
+            sw = -40 * arm
         o += f'<ellipse cx="{sg * 150}" cy="-360" rx="62" ry="54" fill="{BODY}"/><ellipse cx="{sg * 160}" cy="-372" rx="30" ry="18" fill="#4a4858" opacity=".55"/>'
         o += f'<path d="M{sg * 165} -330 Q{sg * 230} -270 {sg * 232 + sw:.0f} -190" stroke="{BODY}" stroke-width="58" fill="none" stroke-linecap="round"/>'
         o += f'<path d="M{sg * 205} -300 Q{sg * 245} -250 {sg * 248 + sw:.0f} -200" stroke="#555266" stroke-width="10" fill="none" stroke-linecap="round" opacity=".6"/>'
         hx = sg * 232 + sw
+        gy = -110 * arm if sg == -1 else 0
+        if gy:
+            o += f'<path d="M{sg * 200} -300 L{hx:.0f} {-200 + gy:.0f}" stroke="{BODY}" stroke-width="56" stroke-linecap="round"/>'
+        o += f'<g transform="translate(0 {gy:.0f})">'
         o += f'<path d="M{hx - 30:.0f} -195 Q{hx:.0f} -215 {hx + 30:.0f} -195 L{hx + 26:.0f} -150 Q{hx:.0f} -138 {hx - 26:.0f} -150 Z" fill="{HAND}"/>'
         for c in range(4):   # когти: длинные, загнуты внутрь
             cx = hx - 22 + c * 15
             o += f'<path d="M{cx:.0f} -150 Q{cx + sg * 2:.0f} -110 {cx - sg * 14:.0f} -80" stroke="{CLAW}" stroke-width="7" fill="none" stroke-linecap="round"/>'
             o += f'<path d="M{cx:.0f} -192 L{cx:.0f} -156" stroke="#9c8a8a" stroke-width="2.5"/>'
+        o += '</g>'
+    o += f'<g transform="rotate({head_rot:.2f} 0 -380) translate(0 -380) scale({head_s:.3f}) translate(0 380)">'
     # капюшон-плащ: острый капюшон обтягивает маску, ниже тяжело спадает на плечи, края неровные
     o += (f'<path d="M0 -650 Q60 -630 88 -560 Q100 -470 120 -420 Q190 -380 205 -300 L170 -280 L150 -310 L120 -270 L80 -300 L40 -262 L0 -295 '
           f'L-40 -262 L-80 -300 L-120 -270 L-150 -310 L-170 -280 L-205 -300 Q-190 -380 -120 -420 Q-100 -470 -88 -560 Q-60 -630 0 -650 Z" fill="{CLOAK}"/>')
@@ -363,12 +375,16 @@ def monster(x, y, h, step=0.0, eye=1.0, lean=0.0, var=0):
     for ey in eyes:   # глаз: жёлто-оливковая радужка, тёмный зрачок; светится, когда демон говорит
         o += f'<ellipse cx="0" cy="{ey}" rx="17" ry="17" fill="#3a3346"/><circle cx="0" cy="{ey}" r="13" fill="#c9bf86"/><circle cx="0" cy="{ey}" r="6" fill="#1a1620"/><circle cx="-4" cy="{ey - 4}" r="2.5" fill="#fff"/>'
         o += f'<circle cx="0" cy="{ey}" r="26" fill="#f0e090" opacity="{.35 * eye:.2f}"/><circle cx="0" cy="{ey}" r="13" fill="#fff4b0" opacity="{.45 * eye:.2f}"/>'
-    if var in (1, 2):   # оскал внизу маски
+    if var in (1, 2):   # оскал внизу маски; talk открывает челюсть
+        jd = 16 * talk
+        if jd > .5:
+            o += f'<path d="M-30 -421 L30 -421 L22 {-421 + jd + 18:.0f} L-22 {-421 + jd + 18:.0f} Z" fill="#120d16"/>'
         for q in range(7):
             tx = -27 + q * 9
             o += f'<path d="M{tx} -420 L{tx + 4} {-398 + abs(q - 3) * 3} L{tx + 8} -420" fill="#fbf7f2" stroke="{CRACK}" stroke-width="1.5"/>'
+            o += f'<path d="M{tx} {-398 + jd:.1f} L{tx + 4} {-414 + jd + abs(q - 3) * 2:.1f} L{tx + 8} {-398 + jd:.1f}" fill="#efe9e2" stroke="{CRACK}" stroke-width="1.5"/>' if jd > .5 else ""
         o += f'<path d="M-32 -421 L32 -421" stroke="{CRACK}" stroke-width="3"/>'
-    return o + '</g>'
+    return o + '</g></g>'
 
 
 def paper():

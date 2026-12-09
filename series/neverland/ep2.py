@@ -36,7 +36,39 @@ BEATS = [
     ("t_forest", "Фил: Эмма, поиграем *в догонялки*? / Эмма: Потом, Фил. / Норман: Сначала проверим, / Норман: что *за лесом*.", {"bg": "forest", "who": ("Эмма", "Норман")}),
     ("wall", "А за лесом / их ждёт то, / чего они не ожидали. / Огромная *стена*. / Эмма: Это… *стена*? / Сбежать будет / гораздо труднее.", {"pause": 1.5}),
 ]
-TL, TOTAL = timeline(BEATS, rate=.16)
+# Вступление идёт под уже записанный голос из серии 1 (video/voice-1.mp3, рассказчик + существа): тайминг берём из записи.
+V1_A, V1_B, LEAD = 100.6, 131.4, .15   # кусок записи: от «К кузову подходят» до «Это ферма»
+COLD_PHR = [   # (начало, конец в записи, фраза кусками)
+    (100.76, 103.70, "К кузову подходят / *существа* / выше любого взрослого."),
+    (104.06, 105.41, "Они говорят / о вкусе."),
+    (105.71, 108.79, "Демон: Свежая. / Демон: Но не из лучших."),
+    (109.40, 114.44, "Демон: Лучших здесь / Демон: растят отдельно. / Демон: Трое, / Демон: у всех *высшие баллы*."),
+    (115.15, 116.42, "Демон: И долго / Демон: их ждать?"),
+    (116.96, 121.45, "Демон: Пусть *подрастут*. / Демон: Такие попадают на стол / Демон: раз в несколько лет."),
+    (122.57, 124.63, "И о том, / что лучшие / ещё *подрастают*."),
+    (124.99, 126.81, "Дети бегут назад, / не чувствуя ног."),
+    (127.27, 129.91, "Теперь они знают: / Грейс-Филд / не приют."),
+    (129.91, 131.23, "Это *ферма*."),
+]
+
+
+def _cold_beat():
+    from story_video import syl
+    cs = []
+    for a, b_, txt in COLD_PHR:
+        parts = [c.strip() for c in txt.split("/")]
+        w = [max(1, syl(c.split(": ", 1)[-1].replace("*", ""))) for c in parts]; t_ = a
+        for c, wi in zip(parts, w):
+            d = (b_ - a) * wi / sum(w); cs.append([t_ - V1_A + LEAD, t_ + d - V1_A + LEAD, c]); t_ += d
+    for k in range(len(cs) - 1):
+        cs[k][1] = cs[k + 1][0]
+    return ["cold", 0.0, V1_B - V1_A + LEAD + .3, BEATS[0][2], cs]
+
+
+_cb = _cold_beat()
+TL, TOTAL = timeline(BEATS[1:], rate=.16, lead=_cb[2])
+TL[0][1] = _cb[2]; TL.insert(0, _cb)
+COLD = {c[2]: c for c in _cb[4]}
 
 # ---------------------------------------------------------------- манга-фон
 MANGA_DEFS = (
@@ -143,20 +175,111 @@ def bedroom(Cm, D=11.0, Wd=10.0):
 
 
 # ---------------------------------------------------------------- сцены
-def s_cold(t, u, b):   # продолжение серии 1: маски существ снизу из-под грузовика, потом бег домой
-    k = shot(t, b, [.62])
-    if k == 0:
-        l = since(t, b, 0); m = ss(l / 6)
-        o = W.sky(NIGHT, 1500, 81, clouds=False, stars=True) + F.sun(560, 760, 900, "#ffd98a", .2)
-        o += F.blur(W.far_forest(F.CamM(540, 1480, 1400, 1.0), NIGHT, 60, 12, 82), 4)
-        o += monster(330, 1560, 930, 0, eye=.9) + monster(770, 1530, 860, 1, eye=.4, var=1)
-        o += '<path d="M-20 1540 L1100 1500 L1100 1960 L-20 1960 Z" fill="#161b26"/>'
-        o += '<path d="M-20 -20 L1100 -20 L1100 120 L-20 200 Z" fill="#07080d"/><path d="M-20 150 L1100 80" stroke="#151821" stroke-width="22"/>'
-        o += '<circle cx="-170" cy="1380" r="430" fill="#040508"/><circle cx="-170" cy="1380" r="250" fill="#0b0d13"/>'
-        o += '<rect x="1000" y="80" width="100" height="1250" fill="#06070b"/><circle cx="1120" cy="1420" r="260" fill="#040508"/>'
-        return E.fin(cam(o, 1.04 + .04 * m), dark=True)
-    if t >= b[4][-1][0] - .1:   # «Это ферма»: крупно шея Эммы, номер как бирка
-        l = t - b[4][-1][0]; m = ss(l / 1.3)
+_ENV = None
+
+
+def env(t):
+    """Громкость записанного голоса в момент t ролика (0..1): по ней существа открывают пасть и двигаются в такт речи."""
+    global _ENV
+    if _ENV is None:
+        try:
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(V1_A), "-t", str(V1_B - V1_A), "-i", os.path.join(HERE, "video", "voice-1.mp3"),
+                                  "-ac", "1", "-ar", "6000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+            x = np.frombuffer(raw, np.int16).astype(float); n = len(x) // 200
+            r = np.sqrt((x[:n * 200].reshape(n, 200) ** 2).mean(1)); _ENV = np.clip(r / (np.percentile(r, 95) + 1), 0, 1)
+        except Exception:
+            _ENV = np.zeros(1)
+    i = int((t - LEAD) * 30)
+    return float(_ENV[i]) if 0 <= i < len(_ENV) else 0.0
+
+
+def low_bg(tilt=0.0, sd=5):
+    """Ракурс снизу: ночное небо, стволы сходятся вверх к точке схода, кроны тёмные. tilt сдвигает точку схода."""
+    r = random.Random(sd); vx, vy = 540 + tilt, -2400
+    o = W.sky(NIGHT, 2400, 81, clouds=False, stars=True) + '<rect width="1080" height="1920" fill="#0a0e1a" opacity=".35"/>'
+    for i in range(9):
+        xb = -260 + i * 200 + r.uniform(-60, 60); wb = r.uniform(70, 130); f = .62
+        xt = xb + (vx - xb) * f; yt = 1920 + (vy - 1920) * f; wt = wb * (1 - f) * 1.1
+        o += f'<path d="M{xb - wb:.0f} 1960 L{xb + wb:.0f} 1960 L{xt + wt:.0f} {yt:.0f} L{xt - wt:.0f} {yt:.0f} Z" fill="#0c111d"/>'
+        o += f'<path d="M{xb + wb * .55:.0f} 1960 L{xt + wt * .5:.0f} {yt:.0f}" stroke="#1c2436" stroke-width="{wb * .18:.0f}"/>'
+    for i in range(14):   # кроны по краю неба
+        x = r.uniform(-100, 1180); y = r.uniform(-120, 260)
+        o += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r.uniform(120, 220):.0f}" fill="#070a12"/>'
+    return o + F.sun(540, 300, 900, "#c8d6ff", .12)
+
+
+def demon(x, y, h, var, t, speaking, spear=False, lean=0.0, look=0.0, walk=None):
+    """Существо: когда говорит, качает головой и маской в такт голосу, пасть открывается, свободная рука жестикулирует."""
+    e = env(t) if speaking else 0.0
+    hr = look + (5 * math.sin(t * 4.3) + 6 * e if speaking else 1.5 * math.sin(t * 1.3))
+    br = 6 * math.sin(t * 1.6)   # дыхание: плечи чуть поднимаются
+    return monster(x, y + br, h, step=walk if walk is not None else 0.0, eye=.5 + .5 * e if speaking else .25, lean=lean + (1.2 * e if speaking else 0),
+                   var=var, head_rot=hr, talk=e, spear=spear, arm=(.5 + .5 * math.sin(t * 2.2)) * min(1, e * 3) if speaking and not spear else 0,
+                   head_s=.82, stretch=1.12)
+
+
+def under_truck(t, feet):
+    """Вид из-под кузова наружу: днище сверху, колёса по бокам, в проёме ноги существ; на переднем плане затылки детей."""
+    Cm = F.CamM(540, 1000, 1300, .32, oz=0)
+    o = W.sky(NIGHT, 1000, 74, clouds=False, stars=True) + W.far_forest(Cm, NIGHT, 50, 13, 70) + W.ground(Cm, NIGHT, 1000, 75, tufts=70, flowers=0)
+    o += '<rect x="-200" y="-400" width="1480" height="2800" fill="#030409" opacity=".25"/>' + F.sun(540, 1100, 900, "#c8d6ff", .3)
+    o += f'<rect x="-20" y="900" width="1120" height="600" fill="#5a6890" opacity=".35"/>'   # лунный свет снаружи: силуэты ног читаются
+    o += feet
+    yb = Cm.p(0, .62, 3.2)[1]
+    o += f'<rect x="-20" y="-20" width="1120" height="{yb + 20:.0f}" fill="#040508"/><path d="M-20 {yb:.0f} L1100 {yb:.0f}" stroke="#12151d" stroke-width="14"/>'
+    o += f'<path d="M-20 {yb - 120:.0f} L1100 {yb - 150:.0f}" stroke="#0c0e14" stroke-width="30"/>'
+    for wx in (-150, 1230):
+        o += f'<rect x="{wx - 190}" y="{yb - 40:.0f}" width="380" height="{1500 - yb:.0f}" rx="120" fill="#050507"/><circle cx="{wx}" cy="{(yb + 1460) / 2:.0f}" r="110" fill="#0d0f13"/>'
+    o += '<rect y="1500" width="1080" height="440" fill="#07080c"/>'
+    o += C.char("Эмма", "back", "испуг", x=250, y=2900, s=4.2) + C.char("Норман", "back", "испуг", x=860, y=2880, s=4.0, flip=True)
+    return o + '<rect width="1080" height="1920" fill="#05060a" opacity=".22"/>', yb
+
+
+def s_cold(t, u, b):   # продолжение серии 1: существа у грузовика глазами детей снизу, разговор, бег домой, «Это ферма»
+    c = lambda txt: COLD[txt][0]
+    l1, l2, l3, l4 = c("Демон: Свежая."), c("Демон: Лучших здесь"), c("Демон: И долго"), c("Демон: Пусть *подрастут*.")
+    tw, trun, tfarm = c("И о том,"), c("Дети бегут назад,"), c("Это *ферма*.")
+    if t < 2.5:   # из-под грузовика: в проёме подходят огромные ноги, земля дрожит
+        l = t; p = ss(l / 2.2)
+        feet = demon(1250 - 640 * p, 1490, 1700, 0, t, False, spear=True, walk=l * 3.2 * (1 - p)) + demon(1550 - 700 * p, 1470, 1600, 1, t, False, walk=l * 3.2 * (1 - p) + 1)
+        o, _ = under_truck(t, feet)
+        return E.fin(cam(o, 1.0, 0, 6 * math.sin(l * 7) * (1 - p)), dark=True)
+    if t < l1 - .05:   # снизу вверх: камера поднимается от ног к маскам, существа выше деревьев, точка схода вверху
+        l = t - 2.5; p = ss(l / 2.4)
+        o = low_bg(-40 * p) + demon(330, 2080, 1380, 0, t, False, spear=True, lean=-3, look=8) + demon(800, 2040, 1300, 1, t, False, lean=4, look=-8)
+        o += '<path d="M-40 1960 L-40 1500 L260 1600 L420 1960 Z" fill="#040508"/>'   # край кузова снизу слева
+        return E.fin(cam(o, 1.25 - .25 * p, 0, 700 * (1 - p), 0, 540, 1900), dark=True)
+    if t < l2 - .3:   # первый говорит: крупно снизу, копьё, второй сбоку не в фокусе
+        l = t - l1
+        o = low_bg(30, 6) + F.blur(demon(960, 2200, 1500, 1, t, False, look=-10), 4) + demon(420, 2240, 1650, 0, t, True, spear=True, look=6)
+        return E.fin(cam(o, 1.02 + .03 * ss(l / 3), 0, 0, -2.5), dark=True)
+    if t < 11.3:   # второй отвечает, пасть с зубами двигается в такт
+        l = t - l2
+        o = low_bg(-30, 7) + F.blur(demon(110, 2200, 1500, 0, t, False, spear=True, look=10), 4) + demon(650, 2240, 1650, 1, t, True, look=-6)
+        return E.fin(cam(o, 1.02 + .03 * ss(l / 2.5), 0, 0, 2.5), dark=True)
+    if t < l3 - .3:   # под грузовиком: лица детей, за ними в полосе света ноги существ, голос продолжает
+        l = t - 11.3
+        o = '<rect width="1080" height="1920" fill="#07090f"/><rect x="-20" y="1180" width="1120" height="150" fill="#3a4258" opacity=".55"/>' + F.sun(540, 1250, 700, "#c8d6ff", .12)
+        o += demon(300, 1335, 700, 0, t, False, spear=True) + demon(760, 1330, 660, 1, t, True)
+        o += '<rect x="-20" y="0" width="1120" height="1180" fill="#040508"/><path d="M-20 1180 L1100 1180" stroke="#111420" stroke-width="16"/>'
+        o += '<rect y="1330" width="1080" height="600" fill="#0e1119"/>'
+        o += prone("Эмма", 330, 1880, 3.8, view="front") + prone("Норман", 770, 1860, 3.6, view="front", flip=True)
+        return E.fin(cam(o + '<rect width="1080" height="1920" fill="#05060a" opacity=".25"/>', 1.0 + .04 * ss(l / 3)), dark=True)
+    if t < l4 - .2:   # «И долго их ждать?»: оба снизу, первый наклоняется ко второму
+        l = t - l3 + .3
+        o = low_bg(0, 8) + demon(330, 2080, 1380, 0, t, True, spear=True, lean=6 * ss(l / .8), look=12) + demon(800, 2040, 1300, 1, t, False, look=-10)
+        return E.fin(cam(o, 1.0, 0, 0), dark=True)
+    if t < tw - .2:   # «Пусть подрастут…»: маска второго крупно снизу, медленный наезд
+        l = t - l4
+        o = low_bg(20, 9) + demon(560, 2700, 2150, 1, t, True, look=-4)
+        return E.fin(cam(o, 1.0 + .06 * ss(l / 4.5), 0, 0, -1.5), dark=True)
+    if t < trun - .05:   # из-под грузовика: существа разворачиваются и уходят
+        l = t - tw + .2; p = ss(l / 2.3)
+        feet = demon(610 + 760 * p, 1490 - 90 * p, 1700 - 500 * p, 0, t, False, spear=True, walk=l * 3) + demon(850 + 700 * p, 1470 - 90 * p, 1600 - 460 * p, 1, t, False, walk=l * 3 + 1)
+        o, _ = under_truck(t, feet)
+        return E.fin(cam(o, 1.0), dark=True)
+    if t >= tfarm - .1:   # «Это ферма»: крупно шея Эммы, номер как бирка
+        l = t - tfarm; m = ss(l / 1.3)
         o = '<rect width="1080" height="1920" fill="#1a2234"/>' + F.sun(540, 760, 700, "#9fb4d8", .35)
         o += C.char("Эмма", "three", "испуг", x=700, y=2110 - 30 * m, s=4.9 + .25 * m, flip=True)   # левой стороной шеи к нам
         a = ss((l - .25) / .4)   # лупа: номер на шее крупно
@@ -166,11 +289,11 @@ def s_cold(t, u, b):   # продолжение серии 1: маски сущ�
               '<defs><linearGradient id="nk" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient></defs>'
               + C.neck_num("63194", 280, 1088, 150, -.55, 66) + '<circle cx="250" cy="1060" r="155" fill="url(#nk)" transform="rotate(180 250 1060)"/></g>')
         return E.fin(o, dark=True)
-    l = since(t, b, .62); v = 2.8   # бег домой сбоку (как в серии 1)
+    l = (t - trun + .05); v = 2.8   # бег домой сбоку (как в серии 1)
     Cm = F.CamM(540, 1000, 1400, 1.0, ox=-14 + v * l, oz=-2)
     o = E.bg_estate(Cm, NIGHT, night=True, lit=.9, seed=91, path_on=False, mz=24) + W.fog(940, "#5a6688", .14)
-    o += E.walker(Cm, "Норман", t, b[1], -14.6 - v * (E.cut_at(b, .62) - b[1]), 4.6, v, run=True, view="side", emo="испуг")
-    o += E.walker(Cm, "Эмма", t, b[1], -13.2 - v * (E.cut_at(b, .62) - b[1]), 4.1, v, run=True, view="side", emo="испуг")
+    o += E.walker(Cm, "Норман", t, b[1], -14.6 - v * (trun - .05 - b[1]), 4.6, v, run=True, view="side", emo="испуг")
+    o += E.walker(Cm, "Эмма", t, b[1], -13.2 - v * (trun - .05 - b[1]), 4.1, v, run=True, view="side", emo="испуг")
     return E.fin(o + E.night_air(t, (0, 0), 16, 92), dark=True)
 
 
@@ -466,4 +589,17 @@ def frame(t):
 
 
 if __name__ == "__main__":
-    main(__file__, TL, TOTAL, frame, os.path.join(HERE, "video", "neverland-2.mp4"), os.path.join(HERE, "vframes2"))
+    out = os.path.join(HERE, "video", "neverland-2.mp4")
+    main(__file__, TL, TOTAL, frame, out, os.path.join(HERE, "vframes2"))
+    if not any(a in sys.argv for a in ("--seg", "--tl", "--frames")):   # вступление: записанный голос серии 1 + шаги, дальше пока тишина
+        sys.path.insert(0, os.path.join(HERE, "..", "bunker")); from p_audio import build_sfx
+        ev = [(.2 + .85 * i, "step_giant", .3 + .06 * i) for i in range(3)]
+        tw, trun = COLD["И о том,"][0], COLD["Дети бегут назад,"][0]
+        ev += [(tw + .85 * i, "step_giant", .5 - .1 * i) for i in range(3)]
+        ev += [(trun + .28 * i, "step_run", .07) for i in range(int((COLD["Это *ферма*."][0] - trun) / .28))]
+        fx = os.path.join(HERE, "video", "_sfx2.wav"); build_sfx(fx, TOTAL, ev); tmp = out.replace(".mp4", "_s.mp4")
+        vo = os.path.join(HERE, "video", "voice-1.mp3"); d = int(LEAD * 1000)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-i", fx, "-ss", str(V1_A), "-t", str(V1_B - V1_A), "-i", vo, "-filter_complex",
+                        f"[2:a]adelay={d}|{d},volume=1.0[v];[1:a]volume=.8[s];[s][v]amix=inputs=2:duration=first:normalize=0[a]",
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp], check=True)
+        os.replace(tmp, out); os.remove(fx); print("звук добавлен")
